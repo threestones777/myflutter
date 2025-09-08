@@ -5,7 +5,7 @@ class ProfilePage extends StatefulWidget {
     {
       "url":
           "https://cdn-www.huorong.cn/Public/Uploads/uploadfile/files/20240418/0418gongnengdianjihe.mp4",
-      "title": "Tailipai",
+      "title": "Tailipai777",
       "image":
           "https://cdn-www.huorong.cn/Public/Uploads/uploadfile/images/20240729/moshiqiehuan1.gif", // 添加图片URL
     },

@@ -23,6 +23,8 @@ dependencies:
   chewie: ^1.12.1
   image_picker: ^1.2.0
   webview_flutter: ^4.13.0
+  photo_view: ^0.15.0
+  cached_network_image: ^3.4.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -35,6 +37,7 @@ flutter:
   assets:
     # 或整个目录：
     - assets/
+    - assets/json/notes.json
     - lib/l10n/
 
 flutter_intl:

@@ -4,6 +4,7 @@ import 'language_provider.dart';
 import './carousel.dart';
 import './hot_events.dart';
 import './notes.dart';
+import './image.dart';
 
 class Index extends StatefulWidget {
   @override
@@ -124,13 +125,14 @@ class _IndexState extends State<Index> with TickerProviderStateMixin {
           ),
           // Tab content - using IndexedStack to maintain state
           SizedBox(
-            height: 300, // 设置一个固定高度以确保内容可滚动
+            // height: 300, // 设置一个固定高度以确保内容可滚动
             child: IndexedStack(
               index: _tabController.index,
               children: [
                 NotesPage(),
                 Center(child: Text("历史内容")),
-                Center(child: Text("图片内容")),
+                // Center(child: Text("历史内容")),
+                ImagePage(),
               ],
             ),
           ),
