@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+// import 'package:flutter/services.dart';
+import 'dart:io';
 import 'package:provider/provider.dart';
 import './index.dart';
 import './listPage.dart';
@@ -68,7 +70,7 @@ class _HomePageState extends State<HomePage> {
         type: BottomNavigationBarType.fixed,
         items: [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: '首页'),
-          BottomNavigationBarItem(icon: Icon(Icons.list), label: '列表'),
+          BottomNavigationBarItem(icon: Icon(Icons.list), label: 'GitHub用户'),
           BottomNavigationBarItem(icon: Icon(Icons.post_add), label: '表单'),
           BottomNavigationBarItem(icon: Icon(Icons.video_call), label: '我的视频'),
         ],
@@ -119,14 +121,28 @@ class _HomePageState extends State<HomePage> {
             },
           ),
           ListTile(
-            leading: Icon(Icons.settings),
+            leading: Icon(Icons.photo),
             title: Text('照片'),
             onTap: () {
               Navigator.pushNamed(context, '/photo');
             },
           ),
           ListTile(
-            leading: Icon(Icons.settings),
+            leading: Icon(Icons.chat),
+            title: Text('聊天'),
+            onTap: () {
+              Navigator.pushNamed(context, '/chat');
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.chat),
+            title: Text('404'),
+            onTap: () {
+              Navigator.pushNamed(context, '/chat7');
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.html),
             title: Text('网页'),
             onTap: () {
               Navigator.pushNamed(
@@ -153,8 +169,39 @@ class _HomePageState extends State<HomePage> {
             leading: Icon(Icons.exit_to_app),
             title: Text('退出'),
             onTap: () {
-              Navigator.pop(context);
+              _showExitConfirmationDialog(context);
             },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showExitConfirmationDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text("确认退出"),
+        content: Text("您确定要退出应用吗？"),
+        actions: [
+          Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min, // 让Row只占用最小空间
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text("取消"),
+                ),
+                SizedBox(width: 16), // 添加间距
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(context); // 关闭对话框
+                    exit(0); // 这会立即终止应用程序
+                  },
+                  child: Text("确认退出"),
+                ),
+              ],
+            ),
           ),
         ],
       ),

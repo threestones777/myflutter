@@ -15,93 +15,28 @@ class _ImagePageState extends State<ImagePage> {
   final List<String> imageUrls = [
     'https://cdn-www.huorong.cn/Public/Uploads/uploadfile/images/20250729/qiyebanwebduanbeijing.png', // 网络图片示例
     'assets/logo.jpg', // 本地图片示例
+    'https://cdn-www.huorong.cn/Public/Uploads/uploadfile/images/20250729/qiyebanwebduanbeijing.png', // 网络图片示例
+    'assets/logo.jpg', // 本地图片示例
+    'assets/card.jpeg', // 本地图片示例
+    'https://getbootstrap.com/docs/5.3/assets/img/favicons/android-chrome-192x192.png',
+    'https://gw.alipayobjects.com/zos/antfincdn/nc7Fc0XBg5/8a6844f5-a6ed-4630-9177-4fa5d0b7dd47.png',
   ];
 
   int currentIndex = 0;
-  late PageController _pageController;
-
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController(initialPage: currentIndex);
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  // 构建单个图片视图
-  PhotoViewGalleryPageOptions _buildItem(BuildContext context, int index) {
-    return PhotoViewGalleryPageOptions(
-      imageProvider: imageUrls[index].startsWith('http')
-          ? CachedNetworkImageProvider(imageUrls[index]) // 网络图片
-          : AssetImage(imageUrls[index]) as ImageProvider, // 本地图片
-      initialScale: PhotoViewComputedScale.contained,
-      minScale: PhotoViewComputedScale.contained * 0.8,
-      maxScale: PhotoViewComputedScale.covered * 2,
-      heroAttributes: PhotoViewHeroAttributes(tag: imageUrls[index]),
-    );
-  }
 
   // 图片查看器
   void _openGallery(int index) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => Scaffold(
-          backgroundColor: Colors.black,
-          body: Stack(
-            children: [
-              PhotoViewGallery.builder(
-                scrollPhysics: const BouncingScrollPhysics(),
-                builder: _buildItem,
-                itemCount: imageUrls.length,
-                backgroundDecoration: const BoxDecoration(
-                  color: Colors.black,
-                ),
-                pageController: _pageController,
-                onPageChanged: (index) {
-                  setState(() {
-                    currentIndex = index;
-                  });
-                },
-              ),
-              // 顶部关闭按钮
-              SafeArea(
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: IconButton(
-                      icon: const Icon(Icons.close,
-                          color: Colors.white, size: 30),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ),
-                ),
-              ),
-              // 底部指示器
-              if (imageUrls.length > 1)
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 20),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${currentIndex + 1} / ${imageUrls.length}',
-                      style: const TextStyle(color: Colors.white, fontSize: 16),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        builder: (context) => GalleryWidget(
+          imageUrls: imageUrls,
+          initialIndex: index,
+          onPageChanged: (index) {
+            setState(() {
+              currentIndex = index;
+            });
+          },
         ),
       ),
     );
@@ -124,7 +59,7 @@ class _ImagePageState extends State<ImagePage> {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
+              crossAxisCount: 4,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
             ),
@@ -153,35 +88,106 @@ class _ImagePageState extends State<ImagePage> {
               );
             },
           ),
-          const SizedBox(height: 20),
-          // 或者使用单个图片预览示例
-          const Text(
-            '单个图片预览示例:',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ],
+      ),
+    );
+  }
+}
+
+// 独立的画廊组件，管理自己的状态
+class GalleryWidget extends StatefulWidget {
+  final List<String> imageUrls;
+  final int initialIndex;
+  final ValueChanged<int> onPageChanged;
+
+  const GalleryWidget({
+    Key? key,
+    required this.imageUrls,
+    required this.initialIndex,
+    required this.onPageChanged,
+  }) : super(key: key);
+
+  @override
+  _GalleryWidgetState createState() => _GalleryWidgetState();
+}
+
+class _GalleryWidgetState extends State<GalleryWidget> {
+  late PageController _pageController;
+  late int currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    currentIndex = widget.initialIndex;
+    _pageController = PageController(initialPage: currentIndex);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  // 构建单个图片视图 - 现在这个方法在_GalleryWidgetState类中
+  PhotoViewGalleryPageOptions _buildItem(BuildContext context, int index) {
+    return PhotoViewGalleryPageOptions(
+      imageProvider: widget.imageUrls[index].startsWith('http')
+          ? CachedNetworkImageProvider(widget.imageUrls[index]) // 网络图片
+          : AssetImage(widget.imageUrls[index]) as ImageProvider, // 本地图片
+      initialScale: PhotoViewComputedScale.contained,
+      minScale: PhotoViewComputedScale.contained * 0.8,
+      maxScale: PhotoViewComputedScale.covered * 2,
+      heroAttributes: PhotoViewHeroAttributes(tag: widget.imageUrls[index]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          PhotoViewGallery.builder(
+            scrollPhysics: const BouncingScrollPhysics(),
+            builder: _buildItem, // 这里使用当前类中的_buildItem方法
+            itemCount: widget.imageUrls.length,
+            backgroundDecoration: const BoxDecoration(
+              color: Colors.black,
+            ),
+            pageController: _pageController,
+            onPageChanged: (index) {
+              setState(() {
+                currentIndex = index;
+              });
+              widget.onPageChanged(index);
+            },
           ),
-          const SizedBox(height: 10),
-          GestureDetector(
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => Scaffold(
-                  body: PhotoView(
-                    imageProvider: const AssetImage('assets/logo.jpg'),
-                    minScale: PhotoViewComputedScale.contained * 0.8,
-                    maxScale: PhotoViewComputedScale.covered * 2,
-                    heroAttributes:
-                        const PhotoViewHeroAttributes(tag: 'single_image'),
-                  ),
+          // 顶部关闭按钮
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white, size: 30),
+                  onPressed: () => Navigator.pop(context),
                 ),
               ),
             ),
-            child: Hero(
-              tag: 'single_image',
-              child: Image.asset(
-                'assets/logo.jpg',
-                width: double.infinity,
-                height: 200,
-                fit: BoxFit.cover,
+          ),
+          // 底部指示器
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.black54,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                '${currentIndex + 1} / ${widget.imageUrls.length}',
+                style: const TextStyle(color: Colors.white, fontSize: 16),
               ),
             ),
           ),
