@@ -70,17 +70,19 @@ class _WebViewPageState extends State<WebViewPage> {
           style: TextStyle(color: Colors.white),
         ),
       ),
-      body: Stack(
-        children: [
-          if (_isControllerInitialized && _controller != null)
-            WebViewWidget(controller: _controller!)
-          else
-            Center(child: CircularProgressIndicator()),
-          if (_isLoading)
-            Center(
-              child: CircularProgressIndicator(),
-            )
-        ],
+      body: SafeArea(
+        child: Stack(
+          children: [
+            if (_isControllerInitialized && _controller != null)
+              WebViewWidget(controller: _controller!)
+            else
+              Center(child: CircularProgressIndicator()),
+            if (_isLoading)
+              Center(
+                child: CircularProgressIndicator(),
+              )
+          ],
+        ),
       ),
     );
   }
