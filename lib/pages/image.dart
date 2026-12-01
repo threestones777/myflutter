@@ -1,3 +1,4 @@
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
@@ -49,8 +50,8 @@ class _ImagePageState extends State<ImagePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '图片列表',
+          Text(
+            AppLocalizations.of(context).imageList,
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 16),
@@ -80,10 +81,7 @@ class _ImagePageState extends State<ImagePage> {
                           errorWidget: (context, url, error) =>
                               const Icon(Icons.error),
                         )
-                      : Image.asset(
-                          imageUrls[index],
-                          fit: BoxFit.cover,
-                        ),
+                      : Image.asset(imageUrls[index], fit: BoxFit.cover),
                 ),
               );
             },
@@ -152,9 +150,7 @@ class _GalleryWidgetState extends State<GalleryWidget> {
               scrollPhysics: const BouncingScrollPhysics(),
               builder: _buildItem, // 这里使用当前类中的_buildItem方法
               itemCount: widget.imageUrls.length,
-              backgroundDecoration: const BoxDecoration(
-                color: Colors.black,
-              ),
+              backgroundDecoration: const BoxDecoration(color: Colors.black),
               pageController: _pageController,
               onPageChanged: (index) {
                 setState(() {
@@ -170,8 +166,11 @@ class _GalleryWidgetState extends State<GalleryWidget> {
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
                   child: IconButton(
-                    icon:
-                        const Icon(Icons.close, color: Colors.white, size: 30),
+                    icon: const Icon(
+                      Icons.close,
+                      color: Colors.white,
+                      size: 30,
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ),
@@ -182,8 +181,10 @@ class _GalleryWidgetState extends State<GalleryWidget> {
               alignment: Alignment.bottomCenter,
               child: Container(
                 margin: const EdgeInsets.only(bottom: 20),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black54,
                   borderRadius: BorderRadius.circular(20),

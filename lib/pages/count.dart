@@ -1,4 +1,5 @@
 // lib/pages/count.dart
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -11,7 +12,7 @@ class CountPage extends StatelessWidget {
       create: (context) => CounterState(),
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Counter'),
+          title: Text(AppLocalizations.of(context).counterTitle),
         ),
         body: const Center(
           child: CounterDisplay(),
@@ -45,7 +46,7 @@ class CounterDisplay extends StatelessWidget {
   Widget build(BuildContext context) {
     final counter = context.watch<CounterState>();
     return Text(
-      'Count: ${counter.count}',
+      AppLocalizations.of(context).counterValue(counter.count.toString()),
       style: Theme.of(context).textTheme.displayLarge,
     );
   }
@@ -57,20 +58,21 @@ class CounterButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final counter = context.read<CounterState>();
+    final l10n = AppLocalizations.of(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
         FloatingActionButton(
           heroTag: 'decrement',
           onPressed: counter.decrement,
-          tooltip: 'Decrement',
+          tooltip: l10n.counterDecrement,
           child: const Icon(Icons.remove),
         ),
         const SizedBox(width: 16),
         FloatingActionButton(
           heroTag: 'increment',
           onPressed: counter.increment,
-          tooltip: 'Increment',
+          tooltip: l10n.counterIncrement,
           child: const Icon(Icons.add),
         ),
       ],

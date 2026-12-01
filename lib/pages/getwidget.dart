@@ -1,5 +1,6 @@
 // GFAppBar in GetWidget 7 looks up the Flutter SDK's ScaffoldState.
 import 'package:flutter/material.dart' as legacy show Scaffold; // ignore: deprecated_member_use
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:getwidget/getwidget.dart';
 
@@ -13,6 +14,7 @@ class GetWidgetPage extends StatefulWidget {
 class _GetWidgetPageState extends State<GetWidgetPage> {
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return legacy.Scaffold(
       appBar: GFAppBar(
         leading: GFIconButton(
@@ -26,7 +28,7 @@ class _GetWidgetPageState extends State<GetWidgetPage> {
           type: GFButtonType.transparent,
         ),
         // searchBar: true,
-        title: Text("GF Appbar"),
+        title: Text(l10n.getWidgetAppBar),
         actions: <Widget>[
           GFIconButton(
             icon: Icon(
@@ -48,18 +50,17 @@ class _GetWidgetPageState extends State<GetWidgetPage> {
               children: [
                 GFButton(
                   onPressed: () {},
-                  text: "primary",
+                  text: l10n.getWidgetPrimary,
                   shape: GFButtonShape.pills,
                 ),
                 GFListTile(
                     color: Colors.grey,
-                    titleText: 'Title',
-                    subTitleText:
-                        'Lorem ipsum dolor sit amet, consectetur adipiscing',
+                    titleText: l10n.getWidgetTitle,
+                    subTitleText: l10n.getWidgetSubtitle,
                     icon: Icon(Icons.favorite)),
                 GestureDetector(
                     onTap: () => GFToast.showToast(
-                        'GetFlutter is an open source library that comes with pre-build 1000+ UI components.',
+                        l10n.getWidgetToastMessage,
                         context,
                         toastPosition: GFToastPosition.TOP,
                         textStyle:
@@ -84,9 +85,9 @@ class _GetWidgetPageState extends State<GetWidgetPage> {
                           ]),
                       child: GFListTile(
                           color: Colors.pinkAccent,
-                          title: const Text(
-                            'Show Toast with trailing',
-                            style: TextStyle(color: GFColors.WHITE),
+                          title: Text(
+                            l10n.getWidgetShowToast,
+                            style: const TextStyle(color: GFColors.WHITE),
                           ),
                           icon: Icon(
                             Icons.forward,

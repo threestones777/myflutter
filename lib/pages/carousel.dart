@@ -1,3 +1,4 @@
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 
@@ -8,29 +9,30 @@ class CustomCarousel extends StatefulWidget {
 
 class _CustomCarouselDemoState extends State<CustomCarousel> {
   int _current = 0;
-  final List<Widget> customItems = [
-    _buildCustomCard(
-      title: "Flutter开发",
-      subtitle: "跨平台应用开发框架",
-      color: Colors.blue,
-      icon: Icons.code,
-    ),
-    _buildCustomCard(
-      title: "Dart语言",
-      subtitle: "面向对象的编程语言",
-      color: Colors.green,
-      icon: Icons.language,
-    ),
-    _buildCustomCard(
-      title: "UI设计",
-      subtitle: "美观的用户界面",
-      color: Colors.orange,
-      icon: Icons.design_services,
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final customItems = [
+      _buildCustomCard(
+        title: l10n.flutterDevelopment,
+        subtitle: l10n.flutterDescription,
+        color: Colors.blue,
+        icon: Icons.code,
+      ),
+      _buildCustomCard(
+        title: l10n.dartLanguage,
+        subtitle: l10n.dartDescription,
+        color: Colors.green,
+        icon: Icons.language,
+      ),
+      _buildCustomCard(
+        title: l10n.uiDesign,
+        subtitle: l10n.uiDesignDescription,
+        color: Colors.orange,
+        icon: Icons.design_services,
+      ),
+    ];
     return Column(
       children: [
         CarouselSlider(
@@ -79,10 +81,7 @@ class _CustomCarouselDemoState extends State<CustomCarousel> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            color,
-            Colors.blue,
-          ],
+          colors: [color, Colors.blue],
         ),
         borderRadius: BorderRadius.circular(16.0),
         boxShadow: [
@@ -93,28 +92,35 @@ class _CustomCarouselDemoState extends State<CustomCarousel> {
           ),
         ],
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 60, color: Colors.white),
-          SizedBox(height: 20),
-          Text(
-            title,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 24.0,
-              fontWeight: FontWeight.bold,
+      child: LayoutBuilder(
+        builder: (context, constraints) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: constraints.maxWidth,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 60, color: Colors.white),
+                SizedBox(height: 20),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24.0,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 10),
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white, fontSize: 16.0),
+                ),
+              ],
             ),
           ),
-          SizedBox(height: 10),
-          Text(
-            subtitle,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 16.0,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

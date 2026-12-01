@@ -1,3 +1,4 @@
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -8,6 +9,7 @@ class NotFoundPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -28,11 +30,11 @@ class NotFoundPage extends StatelessWidget {
               ),
               const Spacer(flex: 2),
               ErrorInfo(
-                title: "Lost in Space!",
+                title: l10n.notFoundTitle,
                 description:
-                    "The page you are looking for seems to be missing. Please go back or visit the homepage.",
+                    l10n.notFoundDescription,
                 // button: you can pass your custom button,
-                btnText: "Back to home",
+                btnText: l10n.notFoundHome,
                 press: () {
                   Navigator.pop(context);
                 },
@@ -93,7 +95,7 @@ class ErrorInfo extends StatelessWidget {
                       foregroundColor: Colors.white,
                       shape: const RoundedRectangleBorder(
                           borderRadius: BorderRadius.all(Radius.circular(8)))),
-                  child: Text(btnText ?? "Retry".toUpperCase()),
+                  child: Text(btnText ?? AppLocalizations.of(context).videoRetry.toUpperCase()),
                 ),
             const SizedBox(height: 16),
           ],

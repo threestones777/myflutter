@@ -1,3 +1,4 @@
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 // 启动页组件
@@ -55,7 +56,7 @@ class _SplashScreenState extends State<SplashScreen> {
             SizedBox(height: 10),
             // 版本信息
             Text(
-              'Version 1.0.0',
+              AppLocalizations.of(context).splashVersion('1.0.0'),
               style: TextStyle(
                 color: Colors.white70,
                 fontSize: 16,

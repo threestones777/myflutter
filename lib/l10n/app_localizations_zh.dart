@@ -1,0 +1,536 @@
+// ignore_for_file: deprecated_member_use
+
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Chinese (`zh`).
+class AppLocalizationsZh extends AppLocalizations {
+  AppLocalizationsZh([String locale = 'zh']) : super(locale);
+
+  @override
+  String get hello => '你好';
+
+  @override
+  String get welcome => '欢迎使用Flutter';
+
+  @override
+  String get settings => '设置';
+
+  @override
+  String get language => '语言';
+
+  @override
+  String get theme => '主题';
+
+  @override
+  String get logout => '退出登录';
+
+  @override
+  String userWelcome(String name) {
+    return '你好$name！';
+  }
+
+  @override
+  String unreadMessages(int count) {
+    return '你有$count条未读消息';
+  }
+
+  @override
+  String get selectLanguage => '选择语言';
+
+  @override
+  String get cancel => '取消';
+
+  @override
+  String get confirm => '确认';
+
+  @override
+  String get chinese => '中文';
+
+  @override
+  String get english => '英文';
+
+  @override
+  String get home => '首页';
+
+  @override
+  String get githubUsers => 'GitHub用户';
+
+  @override
+  String get form => '表单';
+
+  @override
+  String get myVideos => '我的视频';
+
+  @override
+  String get menuTitle => '菜单标题';
+
+  @override
+  String get personalProfile => '个人资料';
+
+  @override
+  String get photos => '照片';
+
+  @override
+  String get chat => '聊天';
+
+  @override
+  String get oneTimePassword => '一次性密码';
+
+  @override
+  String get productDetails => '产品详情';
+
+  @override
+  String get webPage => '网页';
+
+  @override
+  String get notes => '笔记';
+
+  @override
+  String get video => '视频';
+
+  @override
+  String get exitApp => '退出';
+
+  @override
+  String get confirmExit => '确认退出';
+
+  @override
+  String get exitQuestion => '您确定要退出应用吗？';
+
+  @override
+  String currentLanguage(String name) {
+    return '当前语言: $name';
+  }
+
+  @override
+  String get history => '历史';
+
+  @override
+  String get images => '图片';
+
+  @override
+  String get historyContent => '历史内容';
+
+  @override
+  String get imageList => '图片列表';
+
+  @override
+  String get searchHint => '请输入搜索内容...';
+
+  @override
+  String get headlineLakers => '浓眉哥拒绝湖人续约 | 武汉通报肺炎事件';
+
+  @override
+  String get headlineIran => '伊朗或有第三轮袭击 | 大众cc老款图片';
+
+  @override
+  String get headlineApple => '苹果呼吸灯怎么设置 | 红旗H9全球首秀';
+
+  @override
+  String get headlineVolvo => '武汉肺炎事件后续 | 沃尔沃xc70图片';
+
+  @override
+  String get headlineBeijing => '北京户口申请条件 | 红旗H9汽车';
+
+  @override
+  String get headlineSpurs => '武汉新型冠状病毒 | 马刺';
+
+  @override
+  String get flutterDevelopment => 'Flutter开发';
+
+  @override
+  String get flutterDescription => '跨平台应用开发框架';
+
+  @override
+  String get dartLanguage => 'Dart语言';
+
+  @override
+  String get dartDescription => '面向对象的编程语言';
+
+  @override
+  String get uiDesign => 'UI设计';
+
+  @override
+  String get uiDesignDescription => '美观的用户界面';
+
+  @override
+  String get invalidNoteFormat => '无效的 JSON 格式';
+
+  @override
+  String noteLoadFailed(String error) {
+    return '加载失败: $error';
+  }
+
+  @override
+  String get noNotesFound => '没有找到笔记';
+
+  @override
+  String get untitled => '无标题';
+
+  @override
+  String searchLoadFailed(String error) {
+    return '加载失败: $error';
+  }
+
+  @override
+  String get searchNotice => '提示';
+
+  @override
+  String get searchEnterQuery => '请输入搜索内容';
+
+  @override
+  String get searchTitle => 'GitHub用户搜索';
+
+  @override
+  String get githubSearchHint => '输入用户名搜索';
+
+  @override
+  String get searchButton => '搜索';
+
+  @override
+  String get searchNoUsers => '没有找到相关用户';
+
+  @override
+  String searchTotal(String count) {
+    return '总计：$count';
+  }
+
+  @override
+  String get searchLinkUnavailable => '无法打开链接';
+
+  @override
+  String searchLinkError(String error) {
+    return '发生错误: $error';
+  }
+
+  @override
+  String get photoTitle => '照片';
+
+  @override
+  String get photoPrompt => '请选择图片或拍照';
+
+  @override
+  String get photoTake => '拍照';
+
+  @override
+  String get photoChoose => '选择照片';
+
+  @override
+  String videoLoadFailed(String error) {
+    return '视频加载失败: $error';
+  }
+
+  @override
+  String get videoTitle => '视频';
+
+  @override
+  String get videoRetry => '重试';
+
+  @override
+  String get videoNotReady => '视频控制器未就绪';
+
+  @override
+  String get profileVideos => '视频';
+
+  @override
+  String get profileIntro => '阿斯UN搜没下来司机时代楷模那些';
+
+  @override
+  String get profileQuark => '夸克';
+
+  @override
+  String get profileViewDetails => '点击查看详情';
+
+  @override
+  String get notFoundTitle => '页面走丢了！';
+
+  @override
+  String get notFoundDescription => '找不到你要访问的页面，请返回上一页或前往首页。';
+
+  @override
+  String get notFoundHome => '返回首页';
+
+  @override
+  String get secondCommon => '常用功能';
+
+  @override
+  String get secondFollowing => '关注';
+
+  @override
+  String get secondNotifications => '消息通知';
+
+  @override
+  String get secondFavorites => '收藏';
+
+  @override
+  String get secondHistory => '阅读历史';
+
+  @override
+  String get secondMore => '更多功能';
+
+  @override
+  String get secondMembership => '超级会员';
+
+  @override
+  String get secondCharity => '圆梦公益';
+
+  @override
+  String get secondNightMode => '夜间模式';
+
+  @override
+  String get secondComments => '评论';
+
+  @override
+  String get secondLikes => '点赞';
+
+  @override
+  String get secondScan => '扫一扫';
+
+  @override
+  String get secondAds => '广告推广';
+
+  @override
+  String splashVersion(String version) {
+    return '版本 $version';
+  }
+
+  @override
+  String rechargePrimaryAccount(String amount) {
+    return '主账户 (余额: $amount)';
+  }
+
+  @override
+  String rechargeReserveAccount(String amount) {
+    return '备用账户 (余额: $amount)';
+  }
+
+  @override
+  String get rechargeVipAccount => 'VIP专户';
+
+  @override
+  String get rechargeStandardAccount => '普通专户';
+
+  @override
+  String get rechargePromotionAccount => '活动专户';
+
+  @override
+  String get rechargePayment => '扣款账户';
+
+  @override
+  String get rechargeDestination => '充值专户';
+
+  @override
+  String get rechargeSelectPayment => '请选择扣款账户';
+
+  @override
+  String get rechargeSelectDestination => '请选择充值专户';
+
+  @override
+  String get rechargeAmount => '充值金额';
+
+  @override
+  String get rechargeEnterAmount => '请输入充值金额';
+
+  @override
+  String get rechargeCurrency => '元';
+
+  @override
+  String get rechargeInvalidNumber => '请输入有效的数字';
+
+  @override
+  String get rechargePositiveAmount => '充值金额必须大于0';
+
+  @override
+  String get rechargeExceedsBalance => '充值金额不能超过账户余额';
+
+  @override
+  String get rechargeReceived => '到账金额';
+
+  @override
+  String get rechargeSubmit => '确认充值';
+
+  @override
+  String get rechargeUseBalance => '全部充值';
+
+  @override
+  String get rechargeSelectPaymentFirst => '请先选择扣款账户';
+
+  @override
+  String get rechargeConfirmTitle => '充值确认';
+
+  @override
+  String get rechargeConfirmQuestion => '确定要进行充值操作吗？';
+
+  @override
+  String get rechargeSuccess => '充值成功';
+
+  @override
+  String get rechargeToggle => '切换';
+
+  @override
+  String get rechargeActive => '激活';
+
+  @override
+  String get rechargeFailed => '失败';
+
+  @override
+  String rechargePaymentSummary(String account) {
+    return '扣款账户: $account';
+  }
+
+  @override
+  String rechargeDestinationSummary(String account) {
+    return '充值专户: $account';
+  }
+
+  @override
+  String rechargeAmountSummary(String amount) {
+    return '充值金额: $amount 元';
+  }
+
+  @override
+  String rechargeReceivedSummary(String amount) {
+    return '到账金额: $amount 元';
+  }
+
+  @override
+  String get chatSupport => '技术支持';
+
+  @override
+  String get chatOnline => '在线';
+
+  @override
+  String get chatStart => '开始对话';
+
+  @override
+  String get chatMessageHint => '输入消息...';
+
+  @override
+  String get chatChooseEmoji => '选择表情';
+
+  @override
+  String get otpTitle => '验证码验证';
+
+  @override
+  String get otpResend => '重新发送验证码';
+
+  @override
+  String get otpContinue => '继续';
+
+  @override
+  String otpCodeSent(String phoneNumber, String timeRemaining) {
+    return '验证码已发送至 $phoneNumber。\n有效时间还剩 $timeRemaining。';
+  }
+
+  @override
+  String get myProfileSales => '销售总额';
+
+  @override
+  String get myProfileBrandBank => '品牌库';
+
+  @override
+  String get myProfileBranches => '分店数量';
+
+  @override
+  String get myProfileRedeemed => '已兑换卡片总数';
+
+  @override
+  String get myProfileReceived => '已收到';
+
+  @override
+  String get myProfileSent => '已发送';
+
+  @override
+  String get myProfileFriends => '好友';
+
+  @override
+  String get myProfileHistory => '历史记录';
+
+  @override
+  String get productAddToCart => '加入购物车';
+
+  @override
+  String get productMoreDetails => '查看更多详情';
+
+  @override
+  String get getWidgetAppBar => 'GF 应用栏';
+
+  @override
+  String get getWidgetPrimary => '主要按钮';
+
+  @override
+  String get getWidgetTitle => '标题';
+
+  @override
+  String get getWidgetSubtitle => '示例列表项说明';
+
+  @override
+  String get getWidgetShowToast => '显示带图标的提示';
+
+  @override
+  String get getWidgetToastMessage => 'GetFlutter 是一个开源库，提供 1000 多个界面组件。';
+
+  @override
+  String get counterTitle => '计数器';
+
+  @override
+  String get counterDecrement => '减一';
+
+  @override
+  String get counterIncrement => '加一';
+
+  @override
+  String counterValue(String value) {
+    return '计数：$value';
+  }
+
+  @override
+  String get wordFavorites => '收藏';
+
+  @override
+  String get wordLike => '喜欢';
+
+  @override
+  String get wordNext => '下一组';
+
+  @override
+  String get wordNoFavorites => '暂无收藏。';
+
+  @override
+  String wordFavoritesCount(String count) {
+    return '收藏（$count）';
+  }
+
+  @override
+  String get peopleName => '姓名';
+
+  @override
+  String get peopleAge => '年龄';
+
+  @override
+  String get peopleOccupation => '职业';
+
+  @override
+  String get peopleEngineer => '工程师';
+
+  @override
+  String get peopleDesigner => '设计师';
+
+  @override
+  String get productDemoController => 'PS4™ 无线控制器';
+
+  @override
+  String get productDemoPants => 'Nike 男士白色运动裤';
+
+  @override
+  String get productDemoGloves => 'Polygon XC Omega 手套';
+
+  @override
+  String get productDemoControllerDescription =>
+      '使用 PS4™ 无线控制器，既能精准操控游戏，也能分享游戏过程……';
+}

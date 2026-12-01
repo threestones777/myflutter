@@ -1,3 +1,4 @@
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:web_socket_channel/io.dart';
@@ -220,7 +221,7 @@ class _ChatPageState extends State<ChatPage> {
           Container(
             padding: EdgeInsets.all(8),
             child: Text(
-              '选择表情',
+              AppLocalizations.of(context).chatChooseEmoji,
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
@@ -262,6 +263,7 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       key: _scaffoldKey,
       appBar: AppBar(
@@ -285,11 +287,11 @@ class _ChatPageState extends State<ChatPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '技术支持',
+                  l10n.chatSupport,
                   style: TextStyle(color: Colors.white, fontSize: 16),
                 ),
                 Text(
-                  '在线',
+                  l10n.chatOnline,
                   style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
@@ -335,7 +337,7 @@ class _ChatPageState extends State<ChatPage> {
                             Icon(Icons.chat, size: 64, color: Colors.grey),
                             SizedBox(height: 16),
                             Text(
-                              '开始对话',
+                              l10n.chatStart,
                               style: TextStyle(
                                 fontSize: 18,
                                 color: Colors.grey,
@@ -440,7 +442,7 @@ class _ChatPageState extends State<ChatPage> {
               child: TextField(
                 controller: _messageController,
                 decoration: InputDecoration(
-                  hintText: '输入消息...',
+                  hintText: AppLocalizations.of(context).chatMessageHint,
                   border: InputBorder.none,
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -492,6 +494,12 @@ class ChatMessage {
 
 void main() {
   runApp(MaterialApp(
+    locale: const Locale('zh'),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      ...GlobalMaterialLocalizations.delegates,
+    ],
     home: ChatPage(),
     theme: ThemeData(
       primaryColor: Color(0xFF1c3c31),

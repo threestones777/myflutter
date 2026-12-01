@@ -1,3 +1,4 @@
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
@@ -66,7 +67,7 @@ class _MyVideoPlayerState extends State<MyVideoPlayer> {
     } catch (error) {
       setState(() {
         _isLoading = false;
-        _errorMessage = '视频加载失败: $error';
+        _errorMessage = error.toString();
       });
     }
   }
@@ -85,7 +86,7 @@ class _MyVideoPlayerState extends State<MyVideoPlayer> {
           );
         }),
         title: Text(
-          '视频',
+          AppLocalizations.of(context).videoTitle,
           style: TextStyle(color: Colors.white),
         ),
       ),
@@ -112,11 +113,11 @@ class _MyVideoPlayerState extends State<MyVideoPlayer> {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(_errorMessage!),
+          Text(AppLocalizations.of(context).videoLoadFailed(_errorMessage!)),
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: _initializePlayer,
-            child: const Text('重试'),
+            child: Text(AppLocalizations.of(context).videoRetry),
           ),
         ],
       );
@@ -124,7 +125,7 @@ class _MyVideoPlayerState extends State<MyVideoPlayer> {
 
     if (_chewieController == null ||
         !_chewieController!.videoPlayerController.value.isInitialized) {
-      return const Text('视频控制器未就绪');
+      return Text(AppLocalizations.of(context).videoNotReady);
     }
 
     return Chewie(controller: _chewieController!);

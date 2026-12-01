@@ -4,6 +4,8 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:intaroado/pages/photo.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'localized_app.dart';
+
 class _GalleryOnlyPicker extends ImagePickerPlatform {
   @override
   bool supportsImageSource(ImageSource source) => source == ImageSource.gallery;
@@ -27,7 +29,7 @@ void main() {
     ImagePickerPlatform.instance = _GalleryOnlyPicker();
     addTearDown(() => ImagePickerPlatform.instance = previous);
 
-    await tester.pumpWidget(MaterialApp(home: ImagePickerWidget()));
+    await tester.pumpWidget(localizedApp(ImagePickerWidget()));
     final camera = tester.widget<ElevatedButton>(
       find.widgetWithText(ElevatedButton, '拍照'),
     );

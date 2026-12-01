@@ -1,14 +1,29 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LanguageProvider extends ChangeNotifier {
-  int _selectedLang = 0;
+  LanguageProvider(this._preferences)
+    : _locale = _preferences?.getString(_preferenceKey) == 'en'
+          ? const Locale('en')
+          : const Locale('zh');
 
-  int get selectedLang => _selectedLang;
+  static const _preferenceKey = 'languageCode';
+  final SharedPreferences? _preferences;
+  Locale _locale;
 
-  List<String> get langs => ["中文", "英文"];
+  Locale get locale => _locale;
 
-  void changeLanguage(int newLang) {
-    _selectedLang = newLang;
-    notifyListeners(); // 通知所有监听者
+  Future<void> changeLanguage(Locale value) async {
+    if (_locale == value ||
+        (value.languageCode != 'en' && value.languageCode != 'zh')) {
+      return;
+    }
+    _locale = value;
+    notifyListeners();
+    try {
+      await _preferences?.setString(_preferenceKey, value.languageCode);
+    } on Exception catch (error) {
+      debugPrint('Could not save the selected language: $error');
+    }
   }
 }

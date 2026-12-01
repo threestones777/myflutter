@@ -1,67 +1,29 @@
-import 'package:material_ui/material_ui.dart';
 import 'dart:convert';
+
+import 'package:intaroado/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
 class NotesPage extends StatefulWidget {
   const NotesPage({super.key});
-
-  // 修改方法以支持数组和对象两种格式
-  Future<dynamic> loadJsonData(BuildContext context, String path) async {
-    try {
-      final String jsonString =
-          await DefaultAssetBundle.of(context).loadString(path);
-      return jsonDecode(jsonString);
-    } catch (e) {
-      throw Exception('Failed to load JSON from $path: $e');
-    }
-  }
 
   @override
   State<NotesPage> createState() => _NotesPageState();
 }
 
 class _NotesPageState extends State<NotesPage> {
-  List<dynamic> _notes = [];
-  bool _isLoading = true;
-  String _error = '';
+  AssetBundle? _bundle;
+  late Future<dynamic> _notesData;
 
   @override
-  void initState() {
-    super.initState();
-    _loadNotes();
-  }
-
-  Future<void> _loadNotes() async {
-    try {
-      final data = await widget.loadJsonData(context, 'assets/json/notes.json');
-
-      // 处理两种可能的 JSON 格式
-      if (data is List<dynamic>) {
-        // 如果是数组格式: [{}, {}, ...]
-        setState(() {
-          _notes = data;
-          _isLoading = false;
-        });
-      } else if (data is Map<String, dynamic> && data.containsKey('notes')) {
-        // 如果是对象格式: {"notes": [{}, {}, ...]}
-        setState(() {
-          _notes = data['notes'] ?? [];
-          _isLoading = false;
-        });
-      } else {
-        setState(() {
-          _error = '无效的 JSON 格式';
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      setState(() {
-        _error = '加载失败: $e';
-        _isLoading = false;
-      });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bundle = DefaultAssetBundle.of(context);
+    if (bundle != _bundle) {
+      _bundle = bundle;
+      _notesData = bundle.loadString('assets/json/notes.json').then(jsonDecode);
     }
   }
 
-  // 其他方法保持不变...
   Color _getColorFromHex(String hexColor) {
     hexColor = hexColor.replaceAll("#", "");
     if (hexColor.length == 6) {
@@ -77,31 +39,53 @@ class _NotesPageState extends State<NotesPage> {
         children: [
           Padding(
             padding: const EdgeInsets.all(16.0),
-            child: _buildContent(),
-          )
+            child: FutureBuilder<dynamic>(
+              future: _notesData,
+              builder: _buildContent,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildContent() {
-    if (_isLoading) {
-      return Center(child: CircularProgressIndicator());
+  Widget _buildContent(BuildContext context, AsyncSnapshot<dynamic> snapshot) {
+    final l10n = AppLocalizations.of(context);
+    if (snapshot.connectionState != ConnectionState.done) {
+      return const Center(child: CircularProgressIndicator());
     }
 
-    if (_error.isNotEmpty) {
-      return Center(child: Text(_error, style: TextStyle(color: Colors.red)));
+    if (snapshot.hasError) {
+      return Center(
+        child: Text(
+          l10n.noteLoadFailed(snapshot.error.toString()),
+          style: const TextStyle(color: Colors.red),
+        ),
+      );
     }
 
-    if (_notes.isEmpty) {
-      return Center(child: Text('没有找到笔记'));
+    final data = snapshot.data;
+    final notes = data is Map<String, dynamic> && data.containsKey('notes')
+        ? data['notes'] ?? []
+        : data;
+    if (notes is! List<dynamic>) {
+      return Center(
+        child: Text(
+          l10n.invalidNoteFormat,
+          style: const TextStyle(color: Colors.red),
+        ),
+      );
+    }
+
+    if (notes.isEmpty) {
+      return Center(child: Text(l10n.noNotesFound));
     }
 
     return Wrap(
       spacing: 16.0,
       runSpacing: 16.0,
       alignment: WrapAlignment.spaceBetween,
-      children: _notes.map((note) {
+      children: notes.map((note) {
         return _buildNoteButton(note);
       }).toList(),
     );
@@ -113,7 +97,13 @@ class _NotesPageState extends State<NotesPage> {
       return Container();
     }
 
-    final String title = note['title'] ?? '无标题';
+    final translatedTitle = Localizations.localeOf(context).languageCode == 'en'
+        ? note['titleEn']
+        : null;
+    final String title =
+        translatedTitle ??
+        note['title'] ??
+        AppLocalizations.of(context).untitled;
     final String url = note['url'] ?? '';
     final String colorHex = note['color'] ?? '#4285F4';
     final Color color = _getColorFromHex(colorHex);
@@ -124,16 +114,14 @@ class _NotesPageState extends State<NotesPage> {
           Navigator.pushNamed(
             context,
             '/html',
-            arguments: {
-              'title': title,
-              'url': url,
-            },
+            arguments: {'title': title, 'url': url},
           );
         }
       },
       child: Container(
         width: (MediaQuery.of(context).size.width - 48) / 2,
-        height: 60.0,
+        constraints: const BoxConstraints(minHeight: 60),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(12.0),

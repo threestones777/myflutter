@@ -4,6 +4,8 @@ import 'package:intaroado/main.dart' as app;
 import 'package:intaroado/pages/image.dart';
 import 'package:intaroado/pages/splash_screen.dart';
 
+import 'localized_app.dart';
+
 void main() {
   testWidgets('Startup opens the home page after the splash screen', (
     tester,
@@ -24,9 +26,7 @@ void main() {
   testWidgets('Gallery opens the selected copy of a repeated image', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: ImagePage())),
-    );
+    await tester.pumpWidget(localizedApp(const ImagePage()));
     final logos = find.image(const AssetImage('assets/logo.jpg'));
     expect(logos, findsNWidgets(2));
 
@@ -67,9 +67,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
 
-    await tester.tap(find.text('Show Toast with trailing'));
+    await tester.tap(find.text('显示带图标的提示'));
     await tester.pump();
-    expect(find.textContaining('1000+ UI components'), findsOneWidget);
+    expect(find.textContaining('1000 多个界面组件'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
 }

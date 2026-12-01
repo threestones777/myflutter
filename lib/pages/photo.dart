@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ImagePickerWidget extends StatefulWidget {
@@ -22,14 +23,15 @@ class _ImagePickerState extends State<ImagePickerWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final imageBytes = _imageBytes;
     return Scaffold(
-      appBar: AppBar(title: Text('照片')),
+      appBar: AppBar(title: Text(l10n.photoTitle)),
       body: SingleChildScrollView(
         child: Column(
           children: [
             if (imageBytes == null)
-              Center(child: SizedBox(height: 200, child: Text('请选择图片或拍照')))
+              Center(child: SizedBox(height: 200, child: Text(l10n.photoPrompt)))
             else
               Image.memory(
                 imageBytes,
@@ -41,11 +43,11 @@ class _ImagePickerState extends State<ImagePickerWidget> {
               onPressed: _picker.supportsImageSource(ImageSource.camera)
                   ? () => _pickImage(ImageSource.camera)
                   : null,
-              child: Text('拍照'),
+              child: Text(l10n.photoTake),
             ),
             ElevatedButton(
               onPressed: () => _pickImage(ImageSource.gallery),
-              child: Text('选择照片'),
+              child: Text(l10n.photoChoose),
             ),
           ],
         ),

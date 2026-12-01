@@ -1,4 +1,5 @@
 import 'package:english_words/english_words.dart';
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +14,12 @@ class Word extends StatelessWidget {
       create: (context) => MyAppState(),
       child: MaterialApp(
         title: 'wzl',
+        locale: Localizations.maybeLocaleOf(context) ?? const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         theme: ThemeData(
           useMaterial3: true,
           colorScheme: ColorScheme.fromSeed(seedColor: Color(0xFF1c3c31)),
@@ -50,6 +57,7 @@ class _MyHomePageState extends State<MyHomePage> {
   var selectedIndex = 0;
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     Widget page;
     switch (selectedIndex) {
       case 0:
@@ -74,15 +82,15 @@ class _MyHomePageState extends State<MyHomePage> {
                 destinations: [
                   NavigationRailDestination(
                     icon: Icon(Icons.home),
-                    label: Text('Home'),
+                    label: Text(l10n.home),
                   ),
                   NavigationRailDestination(
                     icon: Icon(Icons.favorite),
-                    label: Text('Favorites'),
+                    label: Text(l10n.wordFavorites),
                   ),
                   NavigationRailDestination(
                     icon: Icon(Icons.favorite),
-                    label: Text('count'),
+                    label: Text(l10n.counterTitle),
                   ),
                 ],
                 selectedIndex: selectedIndex,
@@ -109,6 +117,7 @@ class _MyHomePageState extends State<MyHomePage> {
 class GeneratorPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     var appState = context.watch<MyAppState>();
     var pair = appState.current;
 
@@ -143,14 +152,14 @@ class GeneratorPage extends StatelessWidget {
                   appState.toggleFavorite();
                 },
                 icon: Icon(icon),
-                label: Text('Like'),
+                label: Text(l10n.wordLike),
               ),
               SizedBox(width: 10),
               ElevatedButton(
                 onPressed: () {
                   appState.getNext();
                 },
-                child: Text('Next'),
+                child: Text(l10n.wordNext),
               ),
             ],
           ),
@@ -163,11 +172,12 @@ class GeneratorPage extends StatelessWidget {
 class FavoritesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     var appState = context.watch<MyAppState>();
 
     if (appState.favorites.isEmpty) {
       return Center(
-        child: Text('No favorites yet.'),
+        child: Text(l10n.wordNoFavorites),
       );
     }
 
@@ -175,8 +185,9 @@ class FavoritesPage extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.all(20),
-          child: Text('You have '
-              '${appState.favorites.length} favorites:'),
+          child: Text(
+            l10n.wordFavoritesCount(appState.favorites.length.toString()),
+          ),
         ),
         for (var pair in appState.favorites)
           ListTile(

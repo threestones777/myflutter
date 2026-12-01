@@ -1,7 +1,9 @@
-import 'package:material_ui/material_ui.dart';
-// import 'package:flutter/services.dart';
 import 'dart:io';
+
+import 'package:intaroado/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import './index.dart';
 import './list_page.dart';
 import './recharge.dart';
@@ -18,7 +20,8 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final languageProvider = Provider.of<LanguageProvider>(context);
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context);
 
     final List<Widget> pages = [
       Index(),
@@ -28,37 +31,36 @@ class _HomePageState extends State<HomePage> {
     ];
     return Scaffold(
       appBar: AppBar(
-        leading: Builder(builder: (context) {
-          return IconButton(
-            icon: Icon(Icons.dashboard, color: Colors.white), //自定义图标
-            onPressed: () {
-              // 打开抽屉菜单
-              Scaffold.of(context).openDrawer();
-            },
-          );
-        }),
-        title: Text(
-          'InTaroAdo',
-          style: TextStyle(color: Color(0xFFc4f8e7)),
+        leading: Builder(
+          builder: (context) {
+            return IconButton(
+              icon: Icon(Icons.dashboard, color: Colors.white), //自定义图标
+              onPressed: () {
+                // 打开抽屉菜单
+                Scaffold.of(context).openDrawer();
+              },
+            );
+          },
         ),
+        title: Text('InTaroAdo', style: TextStyle(color: Color(0xFFc4f8e7))),
         backgroundColor: Color(0xFF1c3c31),
         actions: [
-          Row(
-            children: [
-              Text(
-                languageProvider.langs[languageProvider.selectedLang],
-                style: TextStyle(color: Color(0xFFc4f8e7)),
+          Tooltip(
+            message: l10n.selectLanguage,
+            child: TextButton(
+              onPressed: () => _showLanguageDialog(context, locale),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    locale.languageCode == 'zh' ? l10n.chinese : l10n.english,
+                    style: const TextStyle(color: Color(0xFFc4f8e7)),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.language, color: Colors.white),
+                ],
               ),
-              IconButton(
-                icon: Icon(
-                  Icons.language,
-                  color: Color(0xFFffffff),
-                ),
-                onPressed: () {
-                  _showShareDialog(context, languageProvider);
-                },
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -69,10 +71,16 @@ class _HomePageState extends State<HomePage> {
         currentIndex: _currentIndex,
         type: BottomNavigationBarType.fixed,
         items: [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: '首页'),
-          BottomNavigationBarItem(icon: Icon(Icons.list), label: 'GitHub用户'),
-          BottomNavigationBarItem(icon: Icon(Icons.post_add), label: '表单'),
-          BottomNavigationBarItem(icon: Icon(Icons.video_call), label: '我的视频'),
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: l10n.home),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.list),
+            label: l10n.githubUsers,
+          ),
+          BottomNavigationBarItem(icon: Icon(Icons.post_add), label: l10n.form),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.video_call),
+            label: l10n.myVideos,
+          ),
         ],
         selectedItemColor: Color(0xFFc4f8e7),
         unselectedItemColor: Colors.white,
@@ -84,10 +92,7 @@ class _HomePageState extends State<HomePage> {
       ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: Color(0xFF1c3c31),
-        child: Icon(
-          Icons.settings,
-          color: Color(0xFFc4f8e7),
-        ),
+        child: Icon(Icons.settings, color: Color(0xFFc4f8e7)),
         onPressed: () {
           Navigator.pushNamed(context, '/second');
         },
@@ -97,39 +102,35 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildDrawer(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Drawer(
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
           DrawerHeader(
-            decoration: BoxDecoration(
-              color: Color(0xFF1c3c31),
-            ),
+            decoration: BoxDecoration(color: Color(0xFF1c3c31)),
             child: Text(
-              '菜单标题',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-              ),
+              l10n.menuTitle,
+              style: TextStyle(color: Colors.white, fontSize: 24),
             ),
           ),
           ListTile(
             leading: Icon(Icons.settings),
-            title: Text('个人资料'),
+            title: Text(l10n.personalProfile),
             onTap: () {
               Navigator.pushNamed(context, '/myProfile');
             },
           ),
           ListTile(
             leading: Icon(Icons.photo),
-            title: Text('照片'),
+            title: Text(l10n.photos),
             onTap: () {
               Navigator.pushNamed(context, '/photo');
             },
           ),
           ListTile(
             leading: Icon(Icons.chat),
-            title: Text('聊天'),
+            title: Text(l10n.chat),
             onTap: () {
               Navigator.pushNamed(context, '/chat');
             },
@@ -143,27 +144,27 @@ class _HomePageState extends State<HomePage> {
           ),
           ListTile(
             leading: Icon(Icons.password),
-            title: Text('一次性密码'),
+            title: Text(l10n.oneTimePassword),
             onTap: () {
               Navigator.pushNamed(context, '/otp');
             },
           ),
           ListTile(
             leading: Icon(Icons.book_online),
-            title: Text('产品详情'),
+            title: Text(l10n.productDetails),
             onTap: () {
               Navigator.pushNamed(context, '/productDetails');
             },
           ),
           ListTile(
             leading: Icon(Icons.html),
-            title: Text('网页'),
+            title: Text(l10n.webPage),
             onTap: () {
               Navigator.pushNamed(
                 context,
                 '/html',
                 arguments: {
-                  'title': "笔记",
+                  'title': l10n.notes,
                   'url': "https://share.note.youdao.com/s/Fj4O4upm",
                 },
               );
@@ -171,7 +172,7 @@ class _HomePageState extends State<HomePage> {
           ),
           ListTile(
             leading: Icon(Icons.video_call),
-            title: Text('视频'),
+            title: Text(l10n.video),
             onTap: () {
               setState(() {
                 Navigator.pop(context);
@@ -188,7 +189,7 @@ class _HomePageState extends State<HomePage> {
           ),
           ListTile(
             leading: Icon(Icons.exit_to_app),
-            title: Text('退出'),
+            title: Text(l10n.exitApp),
             onTap: () {
               _showExitConfirmationDialog(context);
             },
@@ -199,11 +200,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _showExitConfirmationDialog(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text("确认退出"),
-        content: Text("您确定要退出应用吗？"),
+        title: Text(l10n.confirmExit),
+        content: Text(l10n.exitQuestion),
         actions: [
           Center(
             child: Row(
@@ -211,7 +213,7 @@ class _HomePageState extends State<HomePage> {
               children: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: Text("取消"),
+                  child: Text(l10n.cancel),
                 ),
                 SizedBox(width: 16), // 添加间距
                 TextButton(
@@ -219,7 +221,7 @@ class _HomePageState extends State<HomePage> {
                     Navigator.pop(context); // 关闭对话框
                     exit(0); // 这会立即终止应用程序
                   },
-                  child: Text("确认退出"),
+                  child: Text(l10n.confirmExit),
                 ),
               ],
             ),
@@ -229,59 +231,53 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  void _showShareDialog(
-      BuildContext context, LanguageProvider languageProvider) {
-    showDialog(
+  Future<void> _showLanguageDialog(BuildContext context, Locale locale) async {
+    var selection = locale;
+    final result = await showDialog<Locale>(
       context: context,
-      builder: (context) {
-        int tempSelectedIndex = languageProvider.selectedLang;
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return AlertDialog(
-              backgroundColor: Color(0xFFffffff),
-              title: Text(
-                "选择语言",
-                style: TextStyle(color: Color(0xFF1c3c31)),
-              ),
-              content: RadioGroup<int>(
-                groupValue: tempSelectedIndex,
-                onChanged: (value) {
-                  if (value != null) setState(() => tempSelectedIndex = value);
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: languageProvider.langs.asMap().entries.map((entry) {
-                    return RadioListTile<int>(
-                      title: Text(
-                        entry.value,
-                        style: TextStyle(color: Color(0xFF1c3c31)),
-                      ),
-                      value: entry.key,
-                      activeColor: Color(0xFF1c3c31),
-                    );
-                  }).toList(),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(
-                    "取消",
-                    style: TextStyle(color: Color(0xFF1c3c31)),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final l10n = AppLocalizations.of(context);
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            title: Text(l10n.selectLanguage),
+            content: RadioGroup<Locale>(
+              groupValue: selection,
+              onChanged: (value) {
+                if (value != null) setDialogState(() => selection = value);
+              },
+              child: const Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RadioListTile<Locale>(
+                    value: Locale('zh'),
+                    title: Text('中文'),
+                    activeColor: Color(0xFF1c3c31),
                   ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    languageProvider.changeLanguage(tempSelectedIndex);
-                    Navigator.pop(context);
-                  },
-                  child: Text("确认", style: TextStyle(color: Color(0xFF1c3c31))),
-                ),
-              ],
-            );
-          },
-        );
-      },
+                  RadioListTile<Locale>(
+                    value: Locale('en'),
+                    title: Text('English'),
+                    activeColor: Color(0xFF1c3c31),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(l10n.cancel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, selection),
+                child: Text(l10n.confirm),
+              ),
+            ],
+          );
+        },
+      ),
     );
+    if (result != null && context.mounted) {
+      context.read<LanguageProvider>().changeLanguage(result);
+    }
   }
 }

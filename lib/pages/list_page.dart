@@ -1,3 +1,4 @@
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:dio/dio.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -50,7 +51,7 @@ class _ListPageState extends State<ListPage> {
       });
     } catch (e) {
       setState(() {
-        _error = '加载失败: $e';
+        _error = e.toString();
       });
     } finally {
       setState(() {
@@ -66,12 +67,12 @@ class _ListPageState extends State<ListPage> {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text('提示'),
-          content: Text('请输入搜索内容'),
+          title: Text(AppLocalizations.of(context).searchNotice),
+          content: Text(AppLocalizations.of(context).searchEnterQuery),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text('确定'),
+              child: Text(MaterialLocalizations.of(context).okButtonLabel),
             ),
           ],
         ),
@@ -91,9 +92,10 @@ class _ListPageState extends State<ListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text('GitHub用户搜索'),
+        title: Text(l10n.searchTitle),
       ),
       body: Column(
         children: [
@@ -106,7 +108,7 @@ class _ListPageState extends State<ListPage> {
                   child: TextField(
                     controller: _searchController,
                     decoration: InputDecoration(
-                      hintText: '输入用户名搜索',
+                      hintText: l10n.githubSearchHint,
                       border: OutlineInputBorder(),
                       contentPadding: EdgeInsets.symmetric(horizontal: 12),
                       suffixIcon: _searchController.text.isNotEmpty
@@ -122,7 +124,7 @@ class _ListPageState extends State<ListPage> {
                 SizedBox(width: 8),
                 ElevatedButton(
                   onPressed: _performSearch,
-                  child: Text('搜索'),
+                  child: Text(l10n.searchButton),
                 ),
               ],
             ),
@@ -134,7 +136,7 @@ class _ListPageState extends State<ListPage> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  "总计：$_total",
+                  l10n.searchTotal(_total),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -157,12 +159,13 @@ class _ListPageState extends State<ListPage> {
   }
 
   Widget _buildBody() {
+    final l10n = AppLocalizations.of(context);
     if (_isLoading) {
       return Center(child: CircularProgressIndicator());
     }
 
     if (_error.isNotEmpty) {
-      return Center(child: Text(_error));
+      return Center(child: Text(l10n.searchLoadFailed(_error)));
     }
 
     if (_data.isEmpty) {
@@ -178,7 +181,7 @@ class _ListPageState extends State<ListPage> {
           SizedBox(
             height: 20,
           ),
-          Text('没有找到相关用户'),
+          Text(l10n.searchNoUsers),
         ],
       ));
     }
@@ -308,13 +311,13 @@ class _ListPageState extends State<ListPage> {
                     );
                   } else if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('无法打开链接')),
+                      SnackBar(content: Text(AppLocalizations.of(context).searchLinkUnavailable)),
                     );
                   }
                 } catch (e) {
                   if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('发生错误: $e')),
+                    SnackBar(content: Text(AppLocalizations.of(context).searchLinkError(e.toString()))),
                   );
                 }
               },

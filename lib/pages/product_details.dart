@@ -1,3 +1,4 @@
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -6,7 +7,8 @@ class ProductDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final product = demoProducts[0];
+    final l10n = AppLocalizations.of(context);
+    final product = demoProducts(l10n)[0];
     return Scaffold(
       extendBody: true,
       extendBodyBehindAppBar: true,
@@ -103,7 +105,7 @@ class ProductDetailsScreen extends StatelessWidget {
                 ),
               ),
               onPressed: () {},
-              child: const Text("Add To Cart"),
+              child: Text(l10n.productAddToCart),
             ),
           ),
         ),
@@ -291,15 +293,15 @@ class ProductDescription extends StatelessWidget {
           ),
           child: GestureDetector(
             onTap: () {},
-            child: const Row(
+            child: Row(
               children: [
                 Text(
-                  "See More Detail",
-                  style: TextStyle(
+                  AppLocalizations.of(context).productMoreDetails,
+                  style: const TextStyle(
                       fontWeight: FontWeight.w600, color: Color(0xFFFF7643)),
                 ),
-                SizedBox(width: 5),
-                Icon(
+                const SizedBox(width: 5),
+                const Icon(
                   Icons.arrow_forward_ios,
                   size: 12,
                   color: Color(0xFFFF7643),
@@ -458,7 +460,7 @@ class Product {
 
 // Our demo Products
 
-List<Product> demoProducts = [
+List<Product> demoProducts(AppLocalizations l10n) => [
   Product(
     id: 1,
     images: [
@@ -473,9 +475,9 @@ List<Product> demoProducts = [
       const Color(0xFFDECB9C),
       Colors.white,
     ],
-    title: "Wireless Controller for PS4™",
+    title: l10n.productDemoController,
     price: 64.99,
-    description: description,
+    description: l10n.productDemoControllerDescription,
     rating: 4.8,
     isFavourite: true,
     isPopular: true,
@@ -491,9 +493,9 @@ List<Product> demoProducts = [
       const Color(0xFFDECB9C),
       Colors.white,
     ],
-    title: "Nike Sport White - Man Pant",
+    title: l10n.productDemoPants,
     price: 50.5,
-    description: description,
+    description: l10n.productDemoControllerDescription,
     rating: 4.1,
     isPopular: true,
   ),
@@ -508,9 +510,9 @@ List<Product> demoProducts = [
       const Color(0xFFDECB9C),
       Colors.white,
     ],
-    title: "Gloves XC Omega - Polygon",
+    title: l10n.productDemoGloves,
     price: 36.55,
-    description: description,
+    description: l10n.productDemoControllerDescription,
     rating: 4.1,
     isFavourite: true,
     isPopular: true,
@@ -526,17 +528,14 @@ List<Product> demoProducts = [
       const Color(0xFFDECB9C),
       Colors.white,
     ],
-    title: "Gloves XC Omega - Polygon",
+    title: l10n.productDemoGloves,
     price: 36.55,
-    description: description,
+    description: l10n.productDemoControllerDescription,
     rating: 4.1,
     isFavourite: false,
     isPopular: true,
   ),
 ];
-
-const String description =
-    "Wireless Controller for PS4™ gives you what you want in your gaming from over precision control your games to sharing …";
 
 const starIcon =
     '''<svg width="13" height="12" viewBox="0 0 13 12" fill="none" xmlns="http://www.w3.org/2000/svg">

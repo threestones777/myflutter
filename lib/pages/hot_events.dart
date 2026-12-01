@@ -1,19 +1,10 @@
 import 'dart:async';
 
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 顶部搜索框组件，带文字轮播效果，可切换为真实搜索框
 class SearchInput extends StatefulWidget {
-  /// 输入框内滚动内容
-  final List<String> titles = [
-    '浓眉哥拒绝湖人续约 | 武汉通报肺炎事件',
-    '伊朗或有第三轮袭击 | 大众cc老款图片',
-    '苹果呼吸灯怎么设置 | 红旗H9全球首秀',
-    '武汉肺炎事件后续 | 沃尔沃xc70图片',
-    '北京户口申请条件 | 红旗H9汽车',
-    '武汉新型冠状病毒 | 马刺'
-  ];
-
   @override
   State<StatefulWidget> createState() => _SearchInputState();
 }
@@ -45,19 +36,11 @@ class _SearchInputState extends State<SearchInput>
     _animationController = AnimationController(
       duration: _animationDuration,
       vsync: this,
-    )
-      ..addListener(() => setState(() {}))
-      ..addStatusListener(_handleAnimationStatus);
+    )..addStatusListener(_handleAnimationStatus);
 
     // 定义淡入淡出动画
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: Curves.easeInOut,
-      ),
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
     );
   }
 
@@ -166,8 +149,8 @@ class _SearchInputState extends State<SearchInput>
             child: TextField(
               controller: _searchController,
               focusNode: _searchFocusNode,
-              decoration: const InputDecoration(
-                hintText: '请输入搜索内容...',
+              decoration: InputDecoration(
+                hintText: AppLocalizations.of(context).searchHint,
                 hintStyle: TextStyle(color: Colors.grey),
                 border: InputBorder.none,
                 contentPadding: EdgeInsets.zero,
@@ -191,16 +174,22 @@ class _SearchInputState extends State<SearchInput>
 
   /// 构建动画标题（淡入淡出效果）
   Widget _buildAnimatedTitle() {
-    final title = widget.titles[_currentIndex % widget.titles.length];
+    final l10n = AppLocalizations.of(context);
+    final titles = [
+      l10n.headlineLakers,
+      l10n.headlineIran,
+      l10n.headlineApple,
+      l10n.headlineVolvo,
+      l10n.headlineBeijing,
+      l10n.headlineSpurs,
+    ];
+    final title = titles[_currentIndex % titles.length];
 
-    return Opacity(
-      opacity: _fadeAnimation.value,
+    return FadeTransition(
+      opacity: _fadeAnimation,
       child: Text(
         title,
-        style: const TextStyle(
-          color: Colors.black54,
-          fontSize: 16,
-        ),
+        style: const TextStyle(color: Colors.black54, fontSize: 16),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

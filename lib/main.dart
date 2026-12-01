@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'l10n/app_localizations.dart';
 import './pages/language_provider.dart';
 import './pages/home_page.dart';
 import './pages/second_page.dart';
@@ -14,18 +17,35 @@ import 'pages/product_details.dart';
 import 'pages/my_profile.dart';
 import 'pages/getwidget.dart';
 
-void main() => runApp(const MyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences? preferences;
+  try {
+    preferences = await SharedPreferences.getInstance();
+  } on Exception catch (error) {
+    debugPrint('Could not load the language preference: $error');
+  }
+  runApp(MyApp(preferences: preferences));
+}
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.preferences});
+
+  final SharedPreferences? preferences;
 
   static const _themeColor = Colors.teal; //当前路由主题色
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (context) => LanguageProvider(),
-      child: MaterialApp(
+      create: (context) => LanguageProvider(preferences),
+      builder: (context, _) => MaterialApp(
+        locale: context.watch<LanguageProvider>().locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         title: 'InTaroAdo',
         theme: ThemeData(
           scaffoldBackgroundColor: Color(0xffffffff),
@@ -51,21 +71,24 @@ class MyApp extends StatelessWidget {
           '/productDetails': (context) => ProductDetailsScreen(),
           '/html': (context) {
             // 从路由参数中获取视频地址
-            final arguments = ModalRoute.of(context)!.settings.arguments
-                as Map<String, dynamic>?;
+            final arguments =
+                ModalRoute.of(context)!.settings.arguments
+                    as Map<String, dynamic>?;
             final url = arguments?['url'] as String? ?? '';
             final title = arguments?['title'] as String? ?? '';
             return WebViewPage(title: title, url: url);
           },
           '/video': (context) {
             // 从路由参数中获取视频地址
-            final arguments = ModalRoute.of(context)!.settings.arguments
-                as Map<String, dynamic>?;
+            final arguments =
+                ModalRoute.of(context)!.settings.arguments
+                    as Map<String, dynamic>?;
             final videoUrl = arguments?['videoUrl'] as String? ?? '';
             return MyVideoPlayer(videoUrl: videoUrl);
           },
           // GetWidget 7 reads the legacy Material theme and localizations.
-          '/getwidget': (context) => const MaterialUiCompatibilityBridge( // ignore: deprecated_member_use
+          // ignore: deprecated_member_use
+          '/getwidget': (context) => const MaterialUiCompatibilityBridge(
             child: GetWidgetPage(),
           ),
         },

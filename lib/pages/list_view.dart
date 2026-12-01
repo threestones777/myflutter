@@ -1,8 +1,10 @@
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 class Lists extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Column(
       children: <Widget>[
         //Flex的两个子widget按1：2来占据水平空间
@@ -11,43 +13,47 @@ class Lists extends StatelessWidget {
           children: [
             TableRow(
               children: [
-                TableCell(child: Text('姓名', textAlign: TextAlign.center)),
-                TableCell(child: Text('年龄', textAlign: TextAlign.center)),
-                TableCell(child: Text('职业', textAlign: TextAlign.center)),
+                TableCell(
+                    child: Text(l10n.peopleName, textAlign: TextAlign.center)),
+                TableCell(
+                    child: Text(l10n.peopleAge, textAlign: TextAlign.center)),
+                TableCell(
+                    child: Text(l10n.peopleOccupation,
+                        textAlign: TextAlign.center)),
               ],
             ),
             TableRow(
               children: [
                 TableCell(child: Text('张三')),
                 TableCell(child: Text('28')),
-                TableCell(child: Text('工程师')),
+                TableCell(child: Text(l10n.peopleEngineer)),
               ],
             ),
             TableRow(
               children: [
                 TableCell(child: Text('李四')),
                 TableCell(child: Text('32')),
-                TableCell(child: Text('设计师')),
+                TableCell(child: Text(l10n.peopleDesigner)),
               ],
             ),
           ],
         ),
         DataTable(
           columns: [
-            DataColumn(label: Text('姓名')),
-            DataColumn(label: Text('年龄')),
-            DataColumn(label: Text('职业')),
+            DataColumn(label: Text(l10n.peopleName)),
+            DataColumn(label: Text(l10n.peopleAge)),
+            DataColumn(label: Text(l10n.peopleOccupation)),
           ],
           rows: [
             DataRow(cells: [
               DataCell(Text('张三')),
               DataCell(Text('28')),
-              DataCell(Text('工程师')),
+              DataCell(Text(l10n.peopleEngineer)),
             ]),
             DataRow(cells: [
               DataCell(Text('李四')),
               DataCell(Text('32')),
-              DataCell(Text('设计师')),
+              DataCell(Text(l10n.peopleDesigner)),
             ]),
           ],
         ),
@@ -59,10 +65,14 @@ class Lists extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                      flex: 2, child: Text('姓名', textAlign: TextAlign.left)),
-                  Expanded(child: Text('年龄', textAlign: TextAlign.left)),
+                      flex: 2,
+                      child: Text(l10n.peopleName, textAlign: TextAlign.left)),
                   Expanded(
-                      flex: 4, child: Text('职业', textAlign: TextAlign.left)),
+                      child: Text(l10n.peopleAge, textAlign: TextAlign.left)),
+                  Expanded(
+                      flex: 4,
+                      child: Text(l10n.peopleOccupation,
+                          textAlign: TextAlign.left)),
                 ],
               ),
             ),
@@ -81,7 +91,10 @@ class Lists extends StatelessWidget {
                       Expanded(flex: 2, child: Text(index == 0 ? '张三' : '李四')),
                       Expanded(child: Text(index == 0 ? '28' : '32')),
                       Expanded(
-                          flex: 4, child: Text(index == 0 ? '工程师' : '设计师')),
+                          flex: 4,
+                          child: Text(index == 0
+                              ? l10n.peopleEngineer
+                              : l10n.peopleDesigner)),
                     ],
                   ),
                 );

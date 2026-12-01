@@ -1,3 +1,4 @@
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:dio/dio.dart';
 
@@ -6,6 +7,7 @@ final dio = Dio();
 class SecondPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Color(0xFF1c3c31),
@@ -18,7 +20,7 @@ class SecondPage extends StatelessWidget {
           );
         }),
         title: Text(
-          '设置',
+          l10n.settings,
           style: TextStyle(color: Colors.white),
         ),
       ),
@@ -50,7 +52,7 @@ class SecondPage extends StatelessWidget {
                     ),
                     Padding(
                       padding: EdgeInsets.only(left: 15, top: 10),
-                      child: Text('常用功能', style: TextStyle(fontSize: 18)),
+                      child: Text(l10n.secondCommon, style: TextStyle(fontSize: 18)),
                     ),
                     SizedBox(
                       height: 30,
@@ -58,10 +60,10 @@ class SecondPage extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: <Widget>[
-                        _buildFuncItem(Icons.hearing, '关注'),
-                        _buildFuncItem(Icons.notifications_none, '消息通知'),
-                        _buildFuncItem(Icons.star_border, '收藏'),
-                        _buildFuncItem(Icons.history, '阅读历史'),
+                        _buildFuncItem(Icons.hearing, l10n.secondFollowing),
+                        _buildFuncItem(Icons.notifications_none, l10n.secondNotifications),
+                        _buildFuncItem(Icons.star_border, l10n.secondFavorites),
+                        _buildFuncItem(Icons.history, l10n.secondHistory),
                       ],
                     ),
                     SizedBox(
@@ -70,10 +72,10 @@ class SecondPage extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: <Widget>[
-                        _buildFuncItem(Icons.hearing, '关注'),
-                        _buildFuncItem(Icons.notifications_none, '消息通知'),
-                        _buildFuncItem(Icons.star_border, '收藏'),
-                        _buildFuncItem(Icons.history, '阅读历史'),
+                        _buildFuncItem(Icons.hearing, l10n.secondFollowing),
+                        _buildFuncItem(Icons.notifications_none, l10n.secondNotifications),
+                        _buildFuncItem(Icons.star_border, l10n.secondFavorites),
+                        _buildFuncItem(Icons.history, l10n.secondHistory),
                       ],
                     ),
                     SizedBox(
@@ -82,7 +84,7 @@ class SecondPage extends StatelessWidget {
                     Padding(
                       padding: EdgeInsets.only(left: 15, top: 10),
                       child: Text(
-                        '更多功能',
+                        l10n.secondMore,
                         style: TextStyle(fontSize: 18),
                       ),
                     ),
@@ -92,10 +94,10 @@ class SecondPage extends StatelessWidget {
                     Table(
                       children: <TableRow>[
                         TableRow(children: <Widget>[
-                          _buildFuncItem(Icons.memory, '超级会员'),
-                          _buildFuncItem(Icons.public, '圆梦公益'),
-                          _buildFuncItem(Icons.merge_type, '夜间模式'),
-                          _buildFuncItem(Icons.comment, '评论'),
+                          _buildFuncItem(Icons.memory, l10n.secondMembership),
+                          _buildFuncItem(Icons.public, l10n.secondCharity),
+                          _buildFuncItem(Icons.merge_type, l10n.secondNightMode),
+                          _buildFuncItem(Icons.comment, l10n.secondComments),
                         ]),
                         TableRow(children: <Widget>[
                           Container(
@@ -106,10 +108,10 @@ class SecondPage extends StatelessWidget {
                           Container(),
                         ]),
                         TableRow(children: <Widget>[
-                          _buildFuncItem(Icons.favorite_border, '点赞'),
-                          _buildFuncItem(Icons.scanner, '扫一扫'),
-                          _buildFuncItem(Icons.fingerprint, '广告推广'),
-                          _buildFuncItem(Icons.fingerprint, '广告推广'),
+                          _buildFuncItem(Icons.favorite_border, l10n.secondLikes),
+                          _buildFuncItem(Icons.scanner, l10n.secondScan),
+                          _buildFuncItem(Icons.fingerprint, l10n.secondAds),
+                          _buildFuncItem(Icons.fingerprint, l10n.secondAds),
                         ]),
                         TableRow(children: <Widget>[
                           Container(
@@ -120,10 +122,10 @@ class SecondPage extends StatelessWidget {
                           Container(),
                         ]),
                         TableRow(children: <Widget>[
-                          _buildFuncItem(Icons.favorite_border, '点赞'),
-                          _buildFuncItem(Icons.scanner, '扫一扫'),
-                          _buildFuncItem(Icons.fingerprint, '广告推广'),
-                          _buildFuncItem(Icons.fingerprint, '广告推广'),
+                          _buildFuncItem(Icons.favorite_border, l10n.secondLikes),
+                          _buildFuncItem(Icons.scanner, l10n.secondScan),
+                          _buildFuncItem(Icons.fingerprint, l10n.secondAds),
+                          _buildFuncItem(Icons.fingerprint, l10n.secondAds),
                         ]),
                       ],
                     ),

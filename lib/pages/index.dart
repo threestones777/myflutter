@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-import 'language_provider.dart';
+import 'package:intaroado/l10n/app_localizations.dart';
+
 import './carousel.dart';
 import './hot_events.dart';
 import './notes.dart';
@@ -13,12 +13,11 @@ class Index extends StatefulWidget {
 
 class _IndexState extends State<Index> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  List tabs = ["笔记", "历史", "图片"];
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: tabs.length, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(() {
       setState(() {}); // Update the UI when tab changes
     });
@@ -32,7 +31,10 @@ class _IndexState extends State<Index> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final languageProvider = Provider.of<LanguageProvider>(context);
+    final l10n = AppLocalizations.of(context);
+    final language = Localizations.localeOf(context).languageCode == 'zh'
+        ? l10n.chinese
+        : l10n.english;
 
     return SingleChildScrollView(
       child: Column(
@@ -56,17 +58,11 @@ class _IndexState extends State<Index> with SingleTickerProviderStateMixin {
                 ),
                 Expanded(
                   flex: 4,
-                  child: SizedBox(
-                    height: 80.0,
-                    child: SearchInput(),
-                  ),
+                  child: SizedBox(height: 80.0, child: SearchInput()),
                 ),
                 Expanded(
                   flex: 1,
-                  child: SizedBox(
-                    height: 50.0,
-                    child: Icon(Icons.favorite),
-                  ),
+                  child: SizedBox(height: 50.0, child: Icon(Icons.favorite)),
                 ),
               ],
             ),
@@ -83,7 +79,7 @@ class _IndexState extends State<Index> with SingleTickerProviderStateMixin {
           // Current language display
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text("当前语言: ${languageProvider.selectedLang}"),
+            child: Text(l10n.currentLanguage(language)),
           ),
 
           // Tab bar
@@ -95,7 +91,11 @@ class _IndexState extends State<Index> with SingleTickerProviderStateMixin {
             // 底部指示器颜色
             indicatorColor: Color(0xFF1c3c31),
             controller: _tabController,
-            tabs: tabs.map((e) => Tab(text: e)).toList(),
+            tabs: [
+              Tab(text: l10n.notes),
+              Tab(text: l10n.history),
+              Tab(text: l10n.images),
+            ],
           ),
           // Tab content - using IndexedStack to maintain state
           SizedBox(
@@ -104,8 +104,7 @@ class _IndexState extends State<Index> with SingleTickerProviderStateMixin {
               index: _tabController.index,
               children: [
                 NotesPage(),
-                Center(child: Text("历史内容")),
-                // Center(child: Text("历史内容")),
+                Center(child: Text(l10n.historyContent)),
                 ImagePage(),
               ],
             ),

@@ -1,7 +1,8 @@
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ProfilePage extends StatefulWidget {
-  final List<Map<String, Object>> list = [
+  List<Map<String, Object>> videos(AppLocalizations l10n) => [
     {
       "url":
           "https://cdn-www.huorong.cn/Public/Uploads/uploadfile/files/20240418/0418gongnengdianjihe.mp4",
@@ -19,7 +20,7 @@ class ProfilePage extends StatefulWidget {
     {
       "url":
           "https://image.uc.cn/s/uae/g/3o/broccoli/resource/202506/531ddfc18cb838cd.mp4",
-      "title": "夸克",
+      "title": l10n.profileQuark,
       "image":
           "https://broccoli-static.quark.cn/file/others/2025/7/dec374c8e29d8f0be0f6c43a0eb6bd17.png",
     },
@@ -53,6 +54,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return SingleChildScrollView(
       child: Column(
         children: [
@@ -81,12 +83,12 @@ class _ProfilePageState extends State<ProfilePage> {
                   child: Image.asset("assets/logo.jpg", width: 60.0),
                 ),
                 const SizedBox(height: 10),
-                const Text('视频',
+                Text(l10n.profileVideos,
                     style: TextStyle(
                         color: Colors.white,
                         fontSize: 36,
                         fontWeight: FontWeight.w800)),
-                const Text('阿斯UN搜没下来司机时代楷模那些',
+                Text(l10n.profileIntro,
                     style: TextStyle(color: Color(0xFFc4f8e7), fontSize: 12)),
               ],
             ),
@@ -101,7 +103,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     spacing: 0,
                     runSpacing: 16.0,
                     alignment: WrapAlignment.spaceBetween,
-                    children: widget.list.asMap().entries.map((entry) {
+                    children: widget.videos(l10n).asMap().entries.map((entry) {
                       final index = entry.key;
                       final item = entry.value;
                       final isOddIndex =
@@ -193,7 +195,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   const SizedBox(height: 4),
                   // 可以添加更多信息
                   Text(
-                    '点击查看详情',
+                    AppLocalizations.of(context).profileViewDetails,
                     style: TextStyle(
                       fontSize: 12,
                       color: Colors.grey[500],

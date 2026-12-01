@@ -1,3 +1,4 @@
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 class MyProfilePage extends StatefulWidget {
@@ -10,6 +11,7 @@ class MyProfilePage extends StatefulWidget {
 class _MyProfilePageState extends State<MyProfilePage> {
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -31,18 +33,18 @@ class _MyProfilePageState extends State<MyProfilePage> {
                       width: 100.0,
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Hello Faisal !!',
-                      style: TextStyle(
+                    Text(
+                      l10n.userWelcome('Faisal'),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'Your Overall Sales',
-                      style: TextStyle(
+                    Text(
+                      l10n.myProfileSales,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 16,
                       ),
@@ -69,21 +71,21 @@ class _MyProfilePageState extends State<MyProfilePage> {
                       _buildStatCard(
                         colors: const [Color(0xFFFFA726), Color(0xFFff5c3a)],
                         value: '87',
-                        label: 'Brand Bank',
+                        label: l10n.myProfileBrandBank,
                         textColor: Colors.white,
                       ),
                       const SizedBox(height: 8),
                       _buildStatCard(
                         colors: const [Color(0xFFc270f0), Color(0xFFd96ce2)],
                         value: '40',
-                        label: 'Number Of Branches',
+                        label: l10n.myProfileBranches,
                         textColor: Colors.white,
                       ),
                       const SizedBox(height: 8),
                       _buildStatCard(
                         colors: const [Color(0xFF26d4ef), Color(0xFF00d0f1)],
                         value: '120',
-                        label: 'Total Redeemed Cards',
+                        label: l10n.myProfileRedeemed,
                         textColor: Colors.white,
                       ),
                       const SizedBox(height: 16),
@@ -96,31 +98,31 @@ class _MyProfilePageState extends State<MyProfilePage> {
                             _buildBottomButton(
                               icon: Icons.card_giftcard,
                               value: '24',
-                              label: 'Received',
+                              label: l10n.myProfileReceived,
                             ),
                             const SizedBox(width: 12), // 按钮间距
                             _buildBottomButton(
                               icon: Icons.credit_card,
                               value: '20',
-                              label: 'Sent',
+                              label: l10n.myProfileSent,
                             ),
                             const SizedBox(width: 12), // 按钮间距
                             _buildBottomButton(
                               icon: Icons.people,
                               value: '120',
-                              label: 'Friends',
+                              label: l10n.myProfileFriends,
                             ),
                             const SizedBox(width: 12), // 按钮间距
                             _buildBottomButton(
                               icon: Icons.settings,
                               value: '15',
-                              label: 'Settings',
+                              label: l10n.settings,
                             ),
                             const SizedBox(width: 12), // 按钮间距
                             _buildBottomButton(
                               icon: Icons.history,
                               value: '45',
-                              label: 'History',
+                              label: l10n.myProfileHistory,
                             ),
                           ],
                         ),

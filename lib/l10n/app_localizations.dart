@@ -1,0 +1,1107 @@
+// ignore_for_file: deprecated_member_use
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_en.dart';
+import 'app_localizations_zh.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('zh'),
+  ];
+
+  /// No description provided for @hello.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello'**
+  String get hello;
+
+  /// No description provided for @welcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Flutter'**
+  String get welcome;
+
+  /// No description provided for @settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// No description provided for @language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get language;
+
+  /// No description provided for @theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get theme;
+
+  /// No description provided for @logout.
+  ///
+  /// In en, this message translates to:
+  /// **'Logout'**
+  String get logout;
+
+  /// Welcome message with user name
+  ///
+  /// In en, this message translates to:
+  /// **'Hello {name}!'**
+  String userWelcome(String name);
+
+  /// Message count notification
+  ///
+  /// In en, this message translates to:
+  /// **'You have {count} unread messages'**
+  String unreadMessages(int count);
+
+  /// No description provided for @selectLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Select language'**
+  String get selectLanguage;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get confirm;
+
+  /// No description provided for @chinese.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese'**
+  String get chinese;
+
+  /// No description provided for @english.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get english;
+
+  /// No description provided for @home.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get home;
+
+  /// No description provided for @githubUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub users'**
+  String get githubUsers;
+
+  /// No description provided for @form.
+  ///
+  /// In en, this message translates to:
+  /// **'Form'**
+  String get form;
+
+  /// No description provided for @myVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'My videos'**
+  String get myVideos;
+
+  /// No description provided for @menuTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Menu'**
+  String get menuTitle;
+
+  /// No description provided for @personalProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal profile'**
+  String get personalProfile;
+
+  /// No description provided for @photos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get photos;
+
+  /// No description provided for @chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get chat;
+
+  /// No description provided for @oneTimePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time password'**
+  String get oneTimePassword;
+
+  /// No description provided for @productDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Product details'**
+  String get productDetails;
+
+  /// No description provided for @webPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Web page'**
+  String get webPage;
+
+  /// No description provided for @notes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get notes;
+
+  /// No description provided for @video.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get video;
+
+  /// No description provided for @exitApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit'**
+  String get exitApp;
+
+  /// No description provided for @confirmExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm exit'**
+  String get confirmExit;
+
+  /// No description provided for @exitQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to exit the app?'**
+  String get exitQuestion;
+
+  /// No description provided for @currentLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Current language: {name}'**
+  String currentLanguage(String name);
+
+  /// No description provided for @history.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get history;
+
+  /// No description provided for @images.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get images;
+
+  /// No description provided for @historyContent.
+  ///
+  /// In en, this message translates to:
+  /// **'History content'**
+  String get historyContent;
+
+  /// No description provided for @imageList.
+  ///
+  /// In en, this message translates to:
+  /// **'Image list'**
+  String get imageList;
+
+  /// No description provided for @searchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a search term...'**
+  String get searchHint;
+
+  /// No description provided for @headlineLakers.
+  ///
+  /// In en, this message translates to:
+  /// **'Anthony Davis declines Lakers extension | Wuhan reports pneumonia outbreak'**
+  String get headlineLakers;
+
+  /// No description provided for @headlineIran.
+  ///
+  /// In en, this message translates to:
+  /// **'Iran may launch a third round of attacks | Photos of older Volkswagen CC models'**
+  String get headlineIran;
+
+  /// No description provided for @headlineApple.
+  ///
+  /// In en, this message translates to:
+  /// **'How to set up Apple\'s breathing light | Hongqi H9 makes its global debut'**
+  String get headlineApple;
+
+  /// No description provided for @headlineVolvo.
+  ///
+  /// In en, this message translates to:
+  /// **'Update on the Wuhan pneumonia outbreak | Volvo XC70 photos'**
+  String get headlineVolvo;
+
+  /// No description provided for @headlineBeijing.
+  ///
+  /// In en, this message translates to:
+  /// **'Beijing household registration requirements | Hongqi H9 sedan'**
+  String get headlineBeijing;
+
+  /// No description provided for @headlineSpurs.
+  ///
+  /// In en, this message translates to:
+  /// **'Wuhan novel coronavirus | San Antonio Spurs'**
+  String get headlineSpurs;
+
+  /// No description provided for @flutterDevelopment.
+  ///
+  /// In en, this message translates to:
+  /// **'Flutter development'**
+  String get flutterDevelopment;
+
+  /// No description provided for @flutterDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'A cross-platform app framework'**
+  String get flutterDescription;
+
+  /// No description provided for @dartLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Dart language'**
+  String get dartLanguage;
+
+  /// No description provided for @dartDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'An object-oriented programming language'**
+  String get dartDescription;
+
+  /// No description provided for @uiDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'UI design'**
+  String get uiDesign;
+
+  /// No description provided for @uiDesignDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Beautiful user interfaces'**
+  String get uiDesignDescription;
+
+  /// No description provided for @invalidNoteFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid JSON format'**
+  String get invalidNoteFormat;
+
+  /// No description provided for @noteLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load notes: {error}'**
+  String noteLoadFailed(String error);
+
+  /// No description provided for @noNotesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes found'**
+  String get noNotesFound;
+
+  /// No description provided for @untitled.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled'**
+  String get untitled;
+
+  /// No description provided for @searchLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load users: {error}'**
+  String searchLoadFailed(String error);
+
+  /// No description provided for @searchNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Notice'**
+  String get searchNotice;
+
+  /// No description provided for @searchEnterQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a search term'**
+  String get searchEnterQuery;
+
+  /// No description provided for @searchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub user search'**
+  String get searchTitle;
+
+  /// No description provided for @githubSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by username'**
+  String get githubSearchHint;
+
+  /// No description provided for @searchButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get searchButton;
+
+  /// No description provided for @searchNoUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching users found'**
+  String get searchNoUsers;
+
+  /// No description provided for @searchTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total: {count}'**
+  String searchTotal(String count);
+
+  /// No description provided for @searchLinkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the link'**
+  String get searchLinkUnavailable;
+
+  /// No description provided for @searchLinkError.
+  ///
+  /// In en, this message translates to:
+  /// **'An error occurred: {error}'**
+  String searchLinkError(String error);
+
+  /// No description provided for @photoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get photoTitle;
+
+  /// No description provided for @photoPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a photo or take one'**
+  String get photoPrompt;
+
+  /// No description provided for @photoTake.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get photoTake;
+
+  /// No description provided for @photoChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a photo'**
+  String get photoChoose;
+
+  /// No description provided for @videoLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load video: {error}'**
+  String videoLoadFailed(String error);
+
+  /// No description provided for @videoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get videoTitle;
+
+  /// No description provided for @videoRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get videoRetry;
+
+  /// No description provided for @videoNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'The video player is not ready'**
+  String get videoNotReady;
+
+  /// No description provided for @profileVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos'**
+  String get profileVideos;
+
+  /// No description provided for @profileIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse the video collection'**
+  String get profileIntro;
+
+  /// No description provided for @profileQuark.
+  ///
+  /// In en, this message translates to:
+  /// **'Quark'**
+  String get profileQuark;
+
+  /// No description provided for @profileViewDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap for details'**
+  String get profileViewDetails;
+
+  /// No description provided for @notFoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost in Space!'**
+  String get notFoundTitle;
+
+  /// No description provided for @notFoundDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'The page you are looking for seems to be missing. Please go back or visit the homepage.'**
+  String get notFoundDescription;
+
+  /// No description provided for @notFoundHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to home'**
+  String get notFoundHome;
+
+  /// No description provided for @secondCommon.
+  ///
+  /// In en, this message translates to:
+  /// **'Common features'**
+  String get secondCommon;
+
+  /// No description provided for @secondFollowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Following'**
+  String get secondFollowing;
+
+  /// No description provided for @secondNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get secondNotifications;
+
+  /// No description provided for @secondFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get secondFavorites;
+
+  /// No description provided for @secondHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading history'**
+  String get secondHistory;
+
+  /// No description provided for @secondMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More features'**
+  String get secondMore;
+
+  /// No description provided for @secondMembership.
+  ///
+  /// In en, this message translates to:
+  /// **'Premium membership'**
+  String get secondMembership;
+
+  /// No description provided for @secondCharity.
+  ///
+  /// In en, this message translates to:
+  /// **'Dreams charity'**
+  String get secondCharity;
+
+  /// No description provided for @secondNightMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Night mode'**
+  String get secondNightMode;
+
+  /// No description provided for @secondComments.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get secondComments;
+
+  /// No description provided for @secondLikes.
+  ///
+  /// In en, this message translates to:
+  /// **'Likes'**
+  String get secondLikes;
+
+  /// No description provided for @secondScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan'**
+  String get secondScan;
+
+  /// No description provided for @secondAds.
+  ///
+  /// In en, this message translates to:
+  /// **'Advertising'**
+  String get secondAds;
+
+  /// No description provided for @splashVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String splashVersion(String version);
+
+  /// No description provided for @rechargePrimaryAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary account (balance: {amount})'**
+  String rechargePrimaryAccount(String amount);
+
+  /// No description provided for @rechargeReserveAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserve account (balance: {amount})'**
+  String rechargeReserveAccount(String amount);
+
+  /// No description provided for @rechargeVipAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'VIP account'**
+  String get rechargeVipAccount;
+
+  /// No description provided for @rechargeStandardAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard account'**
+  String get rechargeStandardAccount;
+
+  /// No description provided for @rechargePromotionAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Promotional account'**
+  String get rechargePromotionAccount;
+
+  /// No description provided for @rechargePayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment account'**
+  String get rechargePayment;
+
+  /// No description provided for @rechargeDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Recharge account'**
+  String get rechargeDestination;
+
+  /// No description provided for @rechargeSelectPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a payment account'**
+  String get rechargeSelectPayment;
+
+  /// No description provided for @rechargeSelectDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a recharge account'**
+  String get rechargeSelectDestination;
+
+  /// No description provided for @rechargeAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Recharge amount'**
+  String get rechargeAmount;
+
+  /// No description provided for @rechargeEnterAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the recharge amount'**
+  String get rechargeEnterAmount;
+
+  /// No description provided for @rechargeCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'CNY'**
+  String get rechargeCurrency;
+
+  /// No description provided for @rechargeInvalidNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid number'**
+  String get rechargeInvalidNumber;
+
+  /// No description provided for @rechargePositiveAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'The amount must be greater than zero'**
+  String get rechargePositiveAmount;
+
+  /// No description provided for @rechargeExceedsBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'The amount exceeds the account balance'**
+  String get rechargeExceedsBalance;
+
+  /// No description provided for @rechargeReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount received'**
+  String get rechargeReceived;
+
+  /// No description provided for @rechargeSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm recharge'**
+  String get rechargeSubmit;
+
+  /// No description provided for @rechargeUseBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Use full balance'**
+  String get rechargeUseBalance;
+
+  /// No description provided for @rechargeSelectPaymentFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a payment account first'**
+  String get rechargeSelectPaymentFirst;
+
+  /// No description provided for @rechargeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm recharge'**
+  String get rechargeConfirmTitle;
+
+  /// No description provided for @rechargeConfirmQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to proceed with this recharge?'**
+  String get rechargeConfirmQuestion;
+
+  /// No description provided for @rechargeSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Recharge successful'**
+  String get rechargeSuccess;
+
+  /// No description provided for @rechargeToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle'**
+  String get rechargeToggle;
+
+  /// No description provided for @rechargeActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get rechargeActive;
+
+  /// No description provided for @rechargeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get rechargeFailed;
+
+  /// No description provided for @rechargePaymentSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment account: {account}'**
+  String rechargePaymentSummary(String account);
+
+  /// No description provided for @rechargeDestinationSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Recharge account: {account}'**
+  String rechargeDestinationSummary(String account);
+
+  /// No description provided for @rechargeAmountSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Recharge amount: {amount} CNY'**
+  String rechargeAmountSummary(String amount);
+
+  /// No description provided for @rechargeReceivedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount received: {amount} CNY'**
+  String rechargeReceivedSummary(String amount);
+
+  /// No description provided for @chatSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical support'**
+  String get chatSupport;
+
+  /// No description provided for @chatOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get chatOnline;
+
+  /// No description provided for @chatStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a conversation'**
+  String get chatStart;
+
+  /// No description provided for @chatMessageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a message…'**
+  String get chatMessageHint;
+
+  /// No description provided for @chatChooseEmoji.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an emoji'**
+  String get chatChooseEmoji;
+
+  /// No description provided for @otpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OTP Verification'**
+  String get otpTitle;
+
+  /// No description provided for @otpResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend code'**
+  String get otpResend;
+
+  /// No description provided for @otpContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get otpContinue;
+
+  /// No description provided for @otpCodeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent your code to {phoneNumber}.\nIt expires in {timeRemaining}.'**
+  String otpCodeSent(String phoneNumber, String timeRemaining);
+
+  /// No description provided for @myProfileSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Overall Sales'**
+  String get myProfileSales;
+
+  /// No description provided for @myProfileBrandBank.
+  ///
+  /// In en, this message translates to:
+  /// **'Brand Bank'**
+  String get myProfileBrandBank;
+
+  /// No description provided for @myProfileBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'Number Of Branches'**
+  String get myProfileBranches;
+
+  /// No description provided for @myProfileRedeemed.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Redeemed Cards'**
+  String get myProfileRedeemed;
+
+  /// No description provided for @myProfileReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get myProfileReceived;
+
+  /// No description provided for @myProfileSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get myProfileSent;
+
+  /// No description provided for @myProfileFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends'**
+  String get myProfileFriends;
+
+  /// No description provided for @myProfileHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get myProfileHistory;
+
+  /// No description provided for @productAddToCart.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to cart'**
+  String get productAddToCart;
+
+  /// No description provided for @productMoreDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'See more details'**
+  String get productMoreDetails;
+
+  /// No description provided for @getWidgetAppBar.
+  ///
+  /// In en, this message translates to:
+  /// **'GF Appbar'**
+  String get getWidgetAppBar;
+
+  /// No description provided for @getWidgetPrimary.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary'**
+  String get getWidgetPrimary;
+
+  /// No description provided for @getWidgetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get getWidgetTitle;
+
+  /// No description provided for @getWidgetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample list item description'**
+  String get getWidgetSubtitle;
+
+  /// No description provided for @getWidgetShowToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Show toast with trailing icon'**
+  String get getWidgetShowToast;
+
+  /// No description provided for @getWidgetToastMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'GetFlutter is an open source library with 1000+ UI components.'**
+  String get getWidgetToastMessage;
+
+  /// No description provided for @counterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Counter'**
+  String get counterTitle;
+
+  /// No description provided for @counterDecrement.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrement'**
+  String get counterDecrement;
+
+  /// No description provided for @counterIncrement.
+  ///
+  /// In en, this message translates to:
+  /// **'Increment'**
+  String get counterIncrement;
+
+  /// No description provided for @counterValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Count: {value}'**
+  String counterValue(String value);
+
+  /// No description provided for @wordFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get wordFavorites;
+
+  /// No description provided for @wordLike.
+  ///
+  /// In en, this message translates to:
+  /// **'Like'**
+  String get wordLike;
+
+  /// No description provided for @wordNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get wordNext;
+
+  /// No description provided for @wordNoFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'No favorites yet.'**
+  String get wordNoFavorites;
+
+  /// No description provided for @wordFavoritesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites ({count})'**
+  String wordFavoritesCount(String count);
+
+  /// No description provided for @peopleName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get peopleName;
+
+  /// No description provided for @peopleAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Age'**
+  String get peopleAge;
+
+  /// No description provided for @peopleOccupation.
+  ///
+  /// In en, this message translates to:
+  /// **'Occupation'**
+  String get peopleOccupation;
+
+  /// No description provided for @peopleEngineer.
+  ///
+  /// In en, this message translates to:
+  /// **'Engineer'**
+  String get peopleEngineer;
+
+  /// No description provided for @peopleDesigner.
+  ///
+  /// In en, this message translates to:
+  /// **'Designer'**
+  String get peopleDesigner;
+
+  /// No description provided for @productDemoController.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless Controller for PS4™'**
+  String get productDemoController;
+
+  /// No description provided for @productDemoPants.
+  ///
+  /// In en, this message translates to:
+  /// **'Nike Sport White - Man Pant'**
+  String get productDemoPants;
+
+  /// No description provided for @productDemoGloves.
+  ///
+  /// In en, this message translates to:
+  /// **'Gloves XC Omega - Polygon'**
+  String get productDemoGloves;
+
+  /// No description provided for @productDemoControllerDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'The wireless controller for PS4™ lets you play with precision and share your gameplay…'**
+  String get productDemoControllerDescription;
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['en', 'zh'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return AppLocalizationsEn();
+    case 'zh':
+      return AppLocalizationsZh();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

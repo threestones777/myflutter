@@ -1,3 +1,4 @@
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -5,13 +6,14 @@ class OtpScreen extends StatelessWidget {
   const OtpScreen({super.key});
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        title: const Text(
-          "OTP Verification",
-          style: TextStyle(color: Color(0xFF757575)),
+        title: Text(
+          l10n.otpTitle,
+          style: const TextStyle(color: Color(0xFF757575)),
         ),
       ),
       body: SafeArea(
@@ -23,19 +25,19 @@ class OtpScreen extends StatelessWidget {
               child: Column(
                 children: [
                   const SizedBox(height: 16),
-                  const Text(
-                    "OTP Verification",
-                    style: TextStyle(
+                  Text(
+                    l10n.otpTitle,
+                    style: const TextStyle(
                       color: Colors.black,
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    "We sent your code to +1 898 860 *** \nThis code will expired in 00:30",
+                  Text(
+                    l10n.otpCodeSent('+1 898 860 ***', '00:30'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF757575)),
+                    style: const TextStyle(color: Color(0xFF757575)),
                   ),
                   // const SizedBox(height: 16),
                   SizedBox(height: MediaQuery.of(context).size.height * 0.1),
@@ -43,9 +45,9 @@ class OtpScreen extends StatelessWidget {
                   SizedBox(height: MediaQuery.of(context).size.height * 0.2),
                   TextButton(
                     onPressed: () {},
-                    child: const Text(
-                      "Resend OTP Code",
-                      style: TextStyle(color: Color(0xFF757575)),
+                    child: Text(
+                      l10n.otpResend,
+                      style: const TextStyle(color: Color(0xFF757575)),
                     ),
                   ),
                 ],
@@ -68,6 +70,7 @@ class OtpForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Form(
       child: Column(
         children: [
@@ -200,7 +203,7 @@ class OtpForm extends StatelessWidget {
                 borderRadius: BorderRadius.all(Radius.circular(16)),
               ),
             ),
-            child: const Text("Continue"),
+            child: Text(l10n.otpContinue),
           )
         ],
       ),
