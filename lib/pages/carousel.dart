@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 
 class CustomCarousel extends StatefulWidget {
   @override
-  _CustomCarouselDemoState createState() => _CustomCarouselDemoState();
+  State<CustomCarousel> createState() => _CustomCarouselDemoState();
 }
 
 class _CustomCarouselDemoState extends State<CustomCarousel> {

@@ -1,13 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:cached_network_image/cached_network_image.dart'; // 可选
 
 class ImagePage extends StatefulWidget {
-  const ImagePage({Key? key}) : super(key: key);
+  const ImagePage({super.key});
 
   @override
-  _ImagePageState createState() => _ImagePageState();
+  State<ImagePage> createState() => _ImagePageState();
 }
 
 class _ImagePageState extends State<ImagePage> {
@@ -68,7 +68,7 @@ class _ImagePageState extends State<ImagePage> {
               return GestureDetector(
                 onTap: () => _openGallery(index),
                 child: Hero(
-                  tag: imageUrls[index],
+                  tag: index,
                   child: imageUrls[index].startsWith('http')
                       ? CachedNetworkImage(
                           imageUrl: imageUrls[index],
@@ -101,14 +101,14 @@ class GalleryWidget extends StatefulWidget {
   final ValueChanged<int> onPageChanged;
 
   const GalleryWidget({
-    Key? key,
+    super.key,
     required this.imageUrls,
     required this.initialIndex,
     required this.onPageChanged,
-  }) : super(key: key);
+  });
 
   @override
-  _GalleryWidgetState createState() => _GalleryWidgetState();
+  State<GalleryWidget> createState() => _GalleryWidgetState();
 }
 
 class _GalleryWidgetState extends State<GalleryWidget> {
@@ -137,7 +137,7 @@ class _GalleryWidgetState extends State<GalleryWidget> {
       initialScale: PhotoViewComputedScale.contained,
       minScale: PhotoViewComputedScale.contained * 0.8,
       maxScale: PhotoViewComputedScale.covered * 2,
-      heroAttributes: PhotoViewHeroAttributes(tag: widget.imageUrls[index]),
+      heroAttributes: PhotoViewHeroAttributes(tag: index),
     );
   }
 

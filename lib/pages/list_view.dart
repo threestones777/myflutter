@@ -1,12 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'language_provider.dart';
-import 'package:dio/dio.dart';
+import 'package:material_ui/material_ui.dart';
 
 class Lists extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final languageProvider = Provider.of<LanguageProvider>(context);
     return Column(
       children: <Widget>[
         //Flex的两个子widget按1：2来占据水平空间

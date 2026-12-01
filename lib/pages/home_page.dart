@@ -1,16 +1,16 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 // import 'package:flutter/services.dart';
 import 'dart:io';
 import 'package:provider/provider.dart';
 import './index.dart';
-import './listPage.dart';
+import './list_page.dart';
 import './recharge.dart';
 import './profile.dart';
 import 'language_provider.dart';
 
 class HomePage extends StatefulWidget {
   @override
-  _HomePageState createState() => _HomePageState();
+  State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
@@ -115,9 +115,9 @@ class _HomePageState extends State<HomePage> {
           ),
           ListTile(
             leading: Icon(Icons.settings),
-            title: Text('设置'),
+            title: Text('个人资料'),
             onTap: () {
-              Navigator.pushNamed(context, '/second');
+              Navigator.pushNamed(context, '/myProfile');
             },
           ),
           ListTile(
@@ -135,10 +135,24 @@ class _HomePageState extends State<HomePage> {
             },
           ),
           ListTile(
-            leading: Icon(Icons.chat),
+            leading: Icon(Icons.dangerous),
             title: Text('404'),
             onTap: () {
               Navigator.pushNamed(context, '/chat7');
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.password),
+            title: Text('一次性密码'),
+            onTap: () {
+              Navigator.pushNamed(context, '/otp');
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.book_online),
+            title: Text('产品详情'),
+            onTap: () {
+              Navigator.pushNamed(context, '/productDetails');
             },
           ),
           ListTile(
@@ -163,6 +177,13 @@ class _HomePageState extends State<HomePage> {
                 Navigator.pop(context);
                 _currentIndex = 3;
               });
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.widgets),
+            title: Text('UI-GetWidget'),
+            onTap: () {
+              Navigator.pushNamed(context, '/getwidget');
             },
           ),
           ListTile(
@@ -222,22 +243,24 @@ class _HomePageState extends State<HomePage> {
                 "选择语言",
                 style: TextStyle(color: Color(0xFF1c3c31)),
               ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: languageProvider.langs.asMap().entries.map((entry) {
-                  return RadioListTile<int>(
-                    title: Text(
-                      entry.value,
-                      style: TextStyle(color: Color(0xFF1c3c31)),
-                    ),
-                    value: entry.key,
-                    groupValue: tempSelectedIndex,
-                    onChanged: (value) {
-                      setState(() => tempSelectedIndex = value!);
-                    },
-                    activeColor: Color(0xFF1c3c31),
-                  );
-                }).toList(),
+              content: RadioGroup<int>(
+                groupValue: tempSelectedIndex,
+                onChanged: (value) {
+                  if (value != null) setState(() => tempSelectedIndex = value);
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: languageProvider.langs.asMap().entries.map((entry) {
+                    return RadioListTile<int>(
+                      title: Text(
+                        entry.value,
+                        style: TextStyle(color: Color(0xFF1c3c31)),
+                      ),
+                      value: entry.key,
+                      activeColor: Color(0xFF1c3c31),
+                    );
+                  }).toList(),
+                ),
               ),
               actions: [
                 TextButton(

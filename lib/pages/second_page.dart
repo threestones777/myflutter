@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:dio/dio.dart';
 
 final dio = Dio();
@@ -142,15 +142,10 @@ class SecondPage extends StatelessWidget {
 }
 
 Widget _buildFuncItem(IconData iconData, String txt) {
-  return Container(
-    child: Column(
-      children: <Widget>[
-        Icon(
-          iconData,
-          size: 30,
-        ),
-        Text(txt)
-      ],
-    ),
+  return Column(
+    children: <Widget>[
+      Icon(iconData, size: 30),
+      Text(txt),
+    ],
   );
 }

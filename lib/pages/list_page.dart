@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:dio/dio.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class ListPage extends StatefulWidget {
   @override
-  _ListPageState createState() => _ListPageState();
+  State<ListPage> createState() => _ListPageState();
 }
 
 class _ListPageState extends State<ListPage> {
@@ -46,7 +46,7 @@ class _ListPageState extends State<ListPage> {
           'https://api.github.com/search/users?q=$_searchQuery&per_page=100');
       setState(() {
         _data = response.data['items'];
-        _total = response.data['total_count'].toString() ?? "0"; // 获取总记录数
+        _total = response.data['total_count']?.toString() ?? "0"; // 获取总记录数
       });
     } catch (e) {
       setState(() {
@@ -149,10 +149,10 @@ class _ListPageState extends State<ListPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        child: Icon(Icons.refresh),
-        onPressed: _loadData,
-      ),
+      // floatingActionButton: FloatingActionButton(
+      //   child: Icon(Icons.refresh),
+      //   onPressed: _loadData,
+      // ),
     );
   }
 
@@ -166,7 +166,21 @@ class _ListPageState extends State<ListPage> {
     }
 
     if (_data.isEmpty) {
-      return Center(child: Text('没有找到相关用户'));
+      return Center(
+          child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.no_accounts,
+            color: Colors.redAccent,
+            size: 64,
+          ),
+          SizedBox(
+            height: 20,
+          ),
+          Text('没有找到相关用户'),
+        ],
+      ));
     }
 
     return SingleChildScrollView(
@@ -215,10 +229,19 @@ class _ListPageState extends State<ListPage> {
                     fullscreenDialog: true,
                     builder: (context) => Scaffold(
                       appBar: AppBar(
-                        title: Text(item['login']),
-                        leading: IconButton(
-                          icon: Icon(Icons.close),
-                          onPressed: () => Navigator.pop(context),
+                        backgroundColor: Color(0xFF1c3c31),
+                        leading: Builder(builder: (context) {
+                          return IconButton(
+                            icon: Icon(Icons.reply_all,
+                                color: Colors.white), //自定义图标
+                            onPressed: () {
+                              Navigator.pop(context); //返回
+                            },
+                          );
+                        }),
+                        title: Text(
+                          item['login'],
+                          style: TextStyle(color: Colors.white),
                         ),
                       ),
                       body: Center(
@@ -264,7 +287,7 @@ class _ListPageState extends State<ListPage> {
 
             // ID
             Text(
-              'ID: ${item['id']}',
+              '${item['id']}',
               style: TextStyle(
                 fontSize: 12,
                 color: Colors.grey[600],
@@ -283,12 +306,13 @@ class _ListPageState extends State<ListPage> {
                       Uri.parse(url),
                       mode: LaunchMode.externalApplication,
                     );
-                  } else {
+                  } else if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text('无法打开链接')),
                     );
                   }
                 } catch (e) {
+                  if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text('发生错误: $e')),
                   );

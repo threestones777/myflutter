@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // 启动页组件
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  _SplashScreenState createState() => _SplashScreenState();
+  State<SplashScreen> createState() => _SplashScreenState();
 }
 
 class _SplashScreenState extends State<SplashScreen> {
@@ -15,9 +15,11 @@ class _SplashScreenState extends State<SplashScreen> {
     _navigateToHome();
   }
 
-  _navigateToHome() async {
+  Future<void> _navigateToHome() async {
     // 模拟初始化过程，延迟2秒
     await Future.delayed(const Duration(seconds: 2));
+
+    if (!mounted) return;
 
     // 使用 pushNamedAndRemoveUntil 清除所有路由，跳转到首页
     Navigator.of(context).pushNamedAndRemoveUntil(

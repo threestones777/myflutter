@@ -1,5 +1,16 @@
+fun RepositoryHandler.aliyunMirrors() {
+    maven("https://maven.aliyun.com/repository/google")
+    maven("https://maven.aliyun.com/repository/central")
+}
+
 allprojects {
+    buildscript.repositories {
+        aliyunMirrors()
+        google()
+        mavenCentral()
+    }
     repositories {
+        aliyunMirrors()
         google()
         mavenCentral()
     }

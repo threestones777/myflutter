@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class RechargeFormPage extends StatefulWidget {
   const RechargeFormPage({super.key});
@@ -61,7 +61,7 @@ class _RechargeFormPageState extends State<RechargeFormPage> {
                     labelText: '扣款账户',
                     border: OutlineInputBorder(),
                   ),
-                  value: _selectedPaymentAccount,
+                  initialValue: _selectedPaymentAccount,
                   items: _paymentAccounts.map((account) {
                     return DropdownMenuItem(
                       value: account,
@@ -90,7 +90,7 @@ class _RechargeFormPageState extends State<RechargeFormPage> {
                     labelText: '充值专户',
                     border: OutlineInputBorder(),
                   ),
-                  value: _selectedRechargeAccount,
+                  initialValue: _selectedRechargeAccount,
                   items: _rechargeAccounts.map((account) {
                     return DropdownMenuItem(
                       value: account,

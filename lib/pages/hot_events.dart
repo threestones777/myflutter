@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 
 /// 顶部搜索框组件，带文字轮播效果，可切换为真实搜索框
 class SearchInput extends StatefulWidget {
@@ -21,6 +23,7 @@ class _SearchInputState extends State<SearchInput>
   static const _animationDuration = Duration(milliseconds: 800);
   static const _carouselDelay = Duration(seconds: 3);
 
+  Timer? _carouselTimer;
   int _currentIndex = 0;
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
@@ -34,8 +37,6 @@ class _SearchInputState extends State<SearchInput>
     _setupAnimations();
     _setupFocusListener();
 
-    // 启动首次轮播延迟
-    // _startCarouselWithDelay();
     _animationController.forward();
   }
 
@@ -72,7 +73,8 @@ class _SearchInputState extends State<SearchInput>
   /// 处理动画状态变化
   void _handleAnimationStatus(AnimationStatus status) {
     if (status == AnimationStatus.completed && !_isSearchActive) {
-      Future.delayed(_carouselDelay, () {
+      _carouselTimer?.cancel();
+      _carouselTimer = Timer(_carouselDelay, () {
         if (mounted) {
           _animationController.reverse().then((_) {
             if (mounted) {
@@ -85,17 +87,9 @@ class _SearchInputState extends State<SearchInput>
     }
   }
 
-  /// 延迟启动轮播
-  void _startCarouselWithDelay() {
-    Future.delayed(_carouselDelay, () {
-      if (mounted && !_isSearchActive) {
-        _animationController.forward();
-      }
-    });
-  }
-
   /// 激活搜索模式
   void _activateSearch() {
+    _carouselTimer?.cancel();
     setState(() => _isSearchActive = true);
     FocusScope.of(context).requestFocus(_searchFocusNode);
   }
@@ -215,6 +209,7 @@ class _SearchInputState extends State<SearchInput>
 
   @override
   void dispose() {
+    _carouselTimer?.cancel();
     _animationController.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();

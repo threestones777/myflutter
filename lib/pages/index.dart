@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'language_provider.dart';
 import './carousel.dart';
@@ -8,15 +8,12 @@ import './image.dart';
 
 class Index extends StatefulWidget {
   @override
-  _IndexState createState() => _IndexState();
+  State<Index> createState() => _IndexState();
 }
 
-class _IndexState extends State<Index> with TickerProviderStateMixin {
+class _IndexState extends State<Index> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   List tabs = ["笔记", "历史", "图片"];
-  // 在_IndexState类中添加一个AnimationController
-  late AnimationController _animationController;
-  late Animation<double> _fadeAnimation;
 
   @override
   void initState() {
@@ -25,34 +22,11 @@ class _IndexState extends State<Index> with TickerProviderStateMixin {
     _tabController.addListener(() {
       setState(() {}); // Update the UI when tab changes
     });
-
-    // 初始化动画控制器
-    _animationController = AnimationController(
-      duration: Duration(milliseconds: 500),
-      vsync: this,
-    );
-
-    // 初始化淡入动画
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: Curves.easeIn,
-      ),
-    );
-
-    // 当切换到新闻标签时启动动画
-    _tabController.addListener(() {
-      if (_tabController.index == 0) {
-        _animationController.reset();
-        _animationController.forward();
-      }
-    });
   }
 
   @override
   void dispose() {
     _tabController.dispose();
-    _animationController.dispose();
     super.dispose();
   }
 

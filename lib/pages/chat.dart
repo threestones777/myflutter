@@ -1,12 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:web_socket_channel/io.dart';
 
 class ChatPage extends StatefulWidget {
-  const ChatPage({Key? key}) : super(key: key);
+  const ChatPage({super.key});
 
   @override
-  _ChatPageState createState() => _ChatPageState();
+  State<ChatPage> createState() => _ChatPageState();
 }
 
 class _ChatPageState extends State<ChatPage> {
@@ -321,8 +321,8 @@ class _ChatPageState extends State<ChatPage> {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Color(0xFF1c3c31).withOpacity(0.7),
-                      Color(0xFF1c3c31).withOpacity(0.4),
+                      Color(0xFF1c3c31).withValues(alpha: 0.7),
+                      Color(0xFF1c3c31).withValues(alpha: 0.4),
                       Colors.grey.shade100,
                     ],
                   ),
