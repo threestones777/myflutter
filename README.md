@@ -1,15 +1,19 @@
 # myflutter
 
-项目使用 Flutter 3.50.1、Dart 3.14.0 和 JDK 21。Flutter 版本固定在 `.fvmrc`。新检出项目时，可用 FVM 执行 `fvm install` 和 `fvm use 3.50.1` 来准备项目 SDK。
+项目使用全局 Flutter 3.50.1、Dart 3.14.0 和 JDK 21。将 Flutter SDK 的 `bin` 目录加入 `PATH`，并在 Android Studio 和 VS Code 中选择同一套 Flutter SDK。
 
 在项目根目录运行：
 
 ```sh
-.fvm/flutter_sdk/bin/flutter pub get
-.fvm/flutter_sdk/bin/flutter run
+flutter pub get
+flutter run
 ```
 
-Android Studio 的 Flutter SDK 路径选项目下的 `.fvm/flutter_sdk`。
+打包 Android ARM64 安装包：
+
+```sh
+flutter build apk --release --target-platform android-arm64 --split-per-abi
+```
 
 ## Getting Started
 

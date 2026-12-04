@@ -555,84 +555,6 @@ abstract class AppLocalizations {
   /// **'Back to home'**
   String get notFoundHome;
 
-  /// No description provided for @secondCommon.
-  ///
-  /// In en, this message translates to:
-  /// **'Common features'**
-  String get secondCommon;
-
-  /// No description provided for @secondFollowing.
-  ///
-  /// In en, this message translates to:
-  /// **'Following'**
-  String get secondFollowing;
-
-  /// No description provided for @secondNotifications.
-  ///
-  /// In en, this message translates to:
-  /// **'Notifications'**
-  String get secondNotifications;
-
-  /// No description provided for @secondFavorites.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorites'**
-  String get secondFavorites;
-
-  /// No description provided for @secondHistory.
-  ///
-  /// In en, this message translates to:
-  /// **'Reading history'**
-  String get secondHistory;
-
-  /// No description provided for @secondMore.
-  ///
-  /// In en, this message translates to:
-  /// **'More features'**
-  String get secondMore;
-
-  /// No description provided for @secondMembership.
-  ///
-  /// In en, this message translates to:
-  /// **'Premium membership'**
-  String get secondMembership;
-
-  /// No description provided for @secondCharity.
-  ///
-  /// In en, this message translates to:
-  /// **'Dreams charity'**
-  String get secondCharity;
-
-  /// No description provided for @secondNightMode.
-  ///
-  /// In en, this message translates to:
-  /// **'Night mode'**
-  String get secondNightMode;
-
-  /// No description provided for @secondComments.
-  ///
-  /// In en, this message translates to:
-  /// **'Comments'**
-  String get secondComments;
-
-  /// No description provided for @secondLikes.
-  ///
-  /// In en, this message translates to:
-  /// **'Likes'**
-  String get secondLikes;
-
-  /// No description provided for @secondScan.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan'**
-  String get secondScan;
-
-  /// No description provided for @secondAds.
-  ///
-  /// In en, this message translates to:
-  /// **'Advertising'**
-  String get secondAds;
-
   /// No description provided for @splashVersion.
   ///
   /// In en, this message translates to:
@@ -1070,6 +992,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The wireless controller for PS4™ lets you play with precision and share your gameplay…'**
   String get productDemoControllerDescription;
+
+  /// No description provided for @networkControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Network control'**
+  String get networkControl;
+
+  /// No description provided for @networkAllowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow all'**
+  String get networkAllowAll;
+
+  /// No description provided for @networkBlockAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Block all'**
+  String get networkBlockAll;
+
+  /// No description provided for @networkBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block internet access'**
+  String get networkBlock;
+
+  /// No description provided for @networkAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Internet allowed'**
+  String get networkAllow;
+
+  /// No description provided for @networkNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
+  String get networkNotInstalled;
+
+  /// No description provided for @networkJd.
+  ///
+  /// In en, this message translates to:
+  /// **'JD'**
+  String get networkJd;
+
+  /// No description provided for @networkMeituan.
+  ///
+  /// In en, this message translates to:
+  /// **'Meituan'**
+  String get networkMeituan;
+
+  /// No description provided for @networkTaobao.
+  ///
+  /// In en, this message translates to:
+  /// **'Taobao'**
+  String get networkTaobao;
+
+  /// No description provided for @networkFlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Taobao Instant Commerce'**
+  String get networkFlash;
+
+  /// No description provided for @networkTaobaoDeals.
+  ///
+  /// In en, this message translates to:
+  /// **'Taobao Deals'**
+  String get networkTaobaoDeals;
+
+  /// No description provided for @networkBaiduDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Baidu Netdisk'**
+  String get networkBaiduDrive;
+
+  /// No description provided for @networkQuark.
+  ///
+  /// In en, this message translates to:
+  /// **'Quark'**
+  String get networkQuark;
+
+  /// No description provided for @networkNeteaseMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'NetEase Cloud Music'**
+  String get networkNeteaseMusic;
+
+  /// No description provided for @networkXunlei.
+  ///
+  /// In en, this message translates to:
+  /// **'Xunlei'**
+  String get networkXunlei;
+
+  /// No description provided for @networkInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'No apps are blocked'**
+  String get networkInactive;
+
+  /// No description provided for @networkActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Internet blocked for {count} apps'**
+  String networkActive(int count);
+
+  /// No description provided for @networkInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Network control was interrupted. Restore saved rules to resume.'**
+  String get networkInterrupted;
+
+  /// No description provided for @networkRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore rules'**
+  String get networkRestore;
+
+  /// No description provided for @networkSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN settings'**
+  String get networkSettings;
+
+  /// No description provided for @networkLockdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off “Block connections without VPN” in Android settings to allow other apps to connect.'**
+  String get networkLockdown;
+
+  /// No description provided for @networkPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN permission was not granted.'**
+  String get networkPermissionDenied;
+
+  /// No description provided for @networkApplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update network access. Try again.'**
+  String get networkApplyFailed;
+
+  /// No description provided for @networkLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read network control status.'**
+  String get networkLoadFailed;
+
+  /// No description provided for @networkRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get networkRetry;
+
+  /// No description provided for @networkAndroidOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Network control is available on Android.'**
+  String get networkAndroidOnly;
 }
 
 class _AppLocalizationsDelegate

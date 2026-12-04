@@ -262,45 +262,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notFoundHome => 'Back to home';
 
   @override
-  String get secondCommon => 'Common features';
-
-  @override
-  String get secondFollowing => 'Following';
-
-  @override
-  String get secondNotifications => 'Notifications';
-
-  @override
-  String get secondFavorites => 'Favorites';
-
-  @override
-  String get secondHistory => 'Reading history';
-
-  @override
-  String get secondMore => 'More features';
-
-  @override
-  String get secondMembership => 'Premium membership';
-
-  @override
-  String get secondCharity => 'Dreams charity';
-
-  @override
-  String get secondNightMode => 'Night mode';
-
-  @override
-  String get secondComments => 'Comments';
-
-  @override
-  String get secondLikes => 'Likes';
-
-  @override
-  String get secondScan => 'Scan';
-
-  @override
-  String get secondAds => 'Advertising';
-
-  @override
   String splashVersion(String version) {
     return 'Version $version';
   }
@@ -541,4 +502,87 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get productDemoControllerDescription =>
       'The wireless controller for PS4™ lets you play with precision and share your gameplay…';
+
+  @override
+  String get networkControl => 'Network control';
+
+  @override
+  String get networkAllowAll => 'Allow all';
+
+  @override
+  String get networkBlockAll => 'Block all';
+
+  @override
+  String get networkBlock => 'Block internet access';
+
+  @override
+  String get networkAllow => 'Internet allowed';
+
+  @override
+  String get networkNotInstalled => 'Not installed';
+
+  @override
+  String get networkJd => 'JD';
+
+  @override
+  String get networkMeituan => 'Meituan';
+
+  @override
+  String get networkTaobao => 'Taobao';
+
+  @override
+  String get networkFlash => 'Taobao Instant Commerce';
+
+  @override
+  String get networkTaobaoDeals => 'Taobao Deals';
+
+  @override
+  String get networkBaiduDrive => 'Baidu Netdisk';
+
+  @override
+  String get networkQuark => 'Quark';
+
+  @override
+  String get networkNeteaseMusic => 'NetEase Cloud Music';
+
+  @override
+  String get networkXunlei => 'Xunlei';
+
+  @override
+  String get networkInactive => 'No apps are blocked';
+
+  @override
+  String networkActive(int count) {
+    return 'Internet blocked for $count apps';
+  }
+
+  @override
+  String get networkInterrupted =>
+      'Network control was interrupted. Restore saved rules to resume.';
+
+  @override
+  String get networkRestore => 'Restore rules';
+
+  @override
+  String get networkSettings => 'VPN settings';
+
+  @override
+  String get networkLockdown =>
+      'Turn off “Block connections without VPN” in Android settings to allow other apps to connect.';
+
+  @override
+  String get networkPermissionDenied => 'VPN permission was not granted.';
+
+  @override
+  String get networkApplyFailed =>
+      'Could not update network access. Try again.';
+
+  @override
+  String get networkLoadFailed => 'Could not read network control status.';
+
+  @override
+  String get networkRetry => 'Retry';
+
+  @override
+  String get networkAndroidOnly => 'Network control is available on Android.';
 }

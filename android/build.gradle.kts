@@ -3,6 +3,10 @@ fun RepositoryHandler.aliyunMirrors() {
     maven("https://maven.aliyun.com/repository/central")
 }
 
+val useFlutterEngineMirror =
+    providers.environmentVariable("FLUTTER_STORAGE_BASE_URL").orNull.isNullOrBlank() &&
+        !providers.gradleProperty("local-engine-repo").isPresent
+
 allprojects {
     buildscript.repositories {
         aliyunMirrors()
@@ -10,6 +14,12 @@ allprojects {
         mavenCentral()
     }
     repositories {
+        // Android Studio builds may not inherit the mirror configured in the terminal.
+        if (useFlutterEngineMirror) {
+            maven("https://storage.flutter-io.cn/download.flutter.io") {
+                content { includeGroup("io.flutter") }
+            }
+        }
         aliyunMirrors()
         google()
         mavenCentral()

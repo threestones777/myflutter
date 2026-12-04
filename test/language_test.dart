@@ -28,25 +28,50 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final preferences = await SharedPreferences.getInstance();
       await openHome(tester, preferences);
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byTooltip('选择语言'), findsNothing);
       expect(find.text('当前语言: 中文'), findsOneWidget);
-      await tapAndAnimate(tester, find.byTooltip('选择语言'));
+      final menu = find.byIcon(Icons.menu);
+      final navigation = find.byType(BottomNavigationBar);
+      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.byTooltip('设置'), findsNothing);
+      expect(
+        tester.getCenter(menu).dx,
+        greaterThan(tester.getCenter(navigation).dx),
+      );
+      expect(
+        tester.getCenter(menu).dy,
+        lessThan(tester.getTopLeft(navigation).dy),
+      );
+
+      await tapAndAnimate(tester, find.text('历史'));
+      await tapAndAnimate(tester, menu);
+      await tapAndAnimate(tester, find.widgetWithText(ListTile, '设置'));
+      expect(find.text('设置'), findsOneWidget);
+      expect(find.byType(ListTile), findsOneWidget);
+      expect(find.widgetWithText(ListTile, '中文'), findsOneWidget);
+
+      await tapAndAnimate(tester, find.text('语言'));
       await tapAndAnimate(tester, find.text('English'));
       await tapAndAnimate(tester, find.text('取消'));
-      expect(find.text('首页'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, '中文'), findsOneWidget);
       expect(preferences.getString('languageCode'), isNull);
 
-      await tapAndAnimate(tester, find.byTooltip('选择语言'));
+      await tapAndAnimate(tester, find.text('语言'));
       await tapAndAnimate(tester, find.text('English'));
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('首页'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, '中文'), findsOneWidget);
       expect(preferences.getString('languageCode'), isNull);
 
-      await tapAndAnimate(tester, find.text('历史'));
-      await tapAndAnimate(tester, find.byTooltip('选择语言'));
+      await tapAndAnimate(tester, find.text('语言'));
       await tapAndAnimate(tester, find.text('English'));
       await tapAndAnimate(tester, find.text('确认'));
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'English'), findsOneWidget);
+      await tapAndAnimate(tester, find.byType(BackButton));
+      expect(find.byType(Drawer), findsNothing);
       expect(find.text('Current language: English'), findsOneWidget);
       expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 1);
       expect(find.text('History'), findsOneWidget);
@@ -58,10 +83,12 @@ void main() {
       await preferences.reload();
       await openHome(tester, preferences);
       expect(find.text('Current language: English'), findsOneWidget);
-      await tapAndAnimate(tester, find.byTooltip('Select language'));
+      await tapAndAnimate(tester, menu);
+      await tapAndAnimate(tester, find.widgetWithText(ListTile, 'Settings'));
+      await tapAndAnimate(tester, find.text('Language'));
       await tapAndAnimate(tester, find.text('中文'));
       await tapAndAnimate(tester, find.text('Confirm'));
-      expect(find.text('当前语言: 中文'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, '中文'), findsOneWidget);
       expect(preferences.getString('languageCode'), 'zh');
     },
   );

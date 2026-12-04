@@ -1,153 +1,103 @@
 import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:dio/dio.dart';
+import 'package:provider/provider.dart';
 
-final dio = Dio();
+import 'language_provider.dart';
 
 class SecondPage extends StatelessWidget {
+  const SecondPage({super.key});
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context);
+
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F6F5),
       appBar: AppBar(
-        backgroundColor: Color(0xFF1c3c31),
-        leading: Builder(builder: (context) {
-          return IconButton(
-            icon: Icon(Icons.reply_all, color: Colors.white), //自定义图标
-            onPressed: () {
-              Navigator.pop(context); //返回
-            },
-          );
-        }),
-        title: Text(
-          l10n.settings,
-          style: TextStyle(color: Colors.white),
-        ),
+        backgroundColor: const Color(0xFF1c3c31),
+        foregroundColor: Colors.white,
+        title: Text(l10n.settings),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              Container(
-                width: double.infinity, // 宽度100%
-                height: 300,
-                decoration: BoxDecoration(
-                  image: DecorationImage(
-                    image: AssetImage('assets/vip.jpeg'), // 本地图片
-                    fit: BoxFit.cover, // 图片填充方式
-                  ),
-                ),
-                child: Center(
-                    child: Text('王振磊',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.white, fontSize: 36))),
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              margin: EdgeInsets.zero,
+              color: Colors.white,
+              elevation: 0,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
               ),
-              Container(
-                color: Colors.white,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      height: 30,
-                    ),
-                    Padding(
-                      padding: EdgeInsets.only(left: 15, top: 10),
-                      child: Text(l10n.secondCommon, style: TextStyle(fontSize: 18)),
-                    ),
-                    SizedBox(
-                      height: 30,
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: <Widget>[
-                        _buildFuncItem(Icons.hearing, l10n.secondFollowing),
-                        _buildFuncItem(Icons.notifications_none, l10n.secondNotifications),
-                        _buildFuncItem(Icons.star_border, l10n.secondFavorites),
-                        _buildFuncItem(Icons.history, l10n.secondHistory),
-                      ],
-                    ),
-                    SizedBox(
-                      height: 30,
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: <Widget>[
-                        _buildFuncItem(Icons.hearing, l10n.secondFollowing),
-                        _buildFuncItem(Icons.notifications_none, l10n.secondNotifications),
-                        _buildFuncItem(Icons.star_border, l10n.secondFavorites),
-                        _buildFuncItem(Icons.history, l10n.secondHistory),
-                      ],
-                    ),
-                    SizedBox(
-                      height: 30,
-                    ),
-                    Padding(
-                      padding: EdgeInsets.only(left: 15, top: 10),
-                      child: Text(
-                        l10n.secondMore,
-                        style: TextStyle(fontSize: 18),
-                      ),
-                    ),
-                    SizedBox(
-                      height: 30,
-                    ),
-                    Table(
-                      children: <TableRow>[
-                        TableRow(children: <Widget>[
-                          _buildFuncItem(Icons.memory, l10n.secondMembership),
-                          _buildFuncItem(Icons.public, l10n.secondCharity),
-                          _buildFuncItem(Icons.merge_type, l10n.secondNightMode),
-                          _buildFuncItem(Icons.comment, l10n.secondComments),
-                        ]),
-                        TableRow(children: <Widget>[
-                          Container(
-                            height: 30,
-                          ),
-                          Container(),
-                          Container(),
-                          Container(),
-                        ]),
-                        TableRow(children: <Widget>[
-                          _buildFuncItem(Icons.favorite_border, l10n.secondLikes),
-                          _buildFuncItem(Icons.scanner, l10n.secondScan),
-                          _buildFuncItem(Icons.fingerprint, l10n.secondAds),
-                          _buildFuncItem(Icons.fingerprint, l10n.secondAds),
-                        ]),
-                        TableRow(children: <Widget>[
-                          Container(
-                            height: 30,
-                          ),
-                          Container(),
-                          Container(),
-                          Container(),
-                        ]),
-                        TableRow(children: <Widget>[
-                          _buildFuncItem(Icons.favorite_border, l10n.secondLikes),
-                          _buildFuncItem(Icons.scanner, l10n.secondScan),
-                          _buildFuncItem(Icons.fingerprint, l10n.secondAds),
-                          _buildFuncItem(Icons.fingerprint, l10n.secondAds),
-                        ]),
-                      ],
-                    ),
-                    SizedBox(
-                      height: 300,
-                    ),
-                  ],
+              child: ListTile(
+                leading: Icon(
+                  Icons.language,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
+                title: Text(l10n.language),
+                subtitle: Text(
+                  locale.languageCode == 'zh' ? l10n.chinese : l10n.english,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showLanguageDialog(context, locale),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
-}
 
-Widget _buildFuncItem(IconData iconData, String txt) {
-  return Column(
-    children: <Widget>[
-      Icon(iconData, size: 30),
-      Text(txt),
-    ],
-  );
+  Future<void> _showLanguageDialog(BuildContext context, Locale locale) async {
+    var selection = locale;
+    final result = await showDialog<Locale>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final l10n = AppLocalizations.of(context);
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            title: Text(l10n.selectLanguage),
+            content: RadioGroup<Locale>(
+              groupValue: selection,
+              onChanged: (value) {
+                if (value != null) setDialogState(() => selection = value);
+              },
+              child: const Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RadioListTile<Locale>(
+                    value: Locale('zh'),
+                    title: Text('中文'),
+                    activeColor: Color(0xFF1c3c31),
+                  ),
+                  RadioListTile<Locale>(
+                    value: Locale('en'),
+                    title: Text('English'),
+                    activeColor: Color(0xFF1c3c31),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(l10n.cancel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, selection),
+                child: Text(l10n.confirm),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (result != null && context.mounted) {
+      await context.read<LanguageProvider>().changeLanguage(result);
+    }
+  }
 }

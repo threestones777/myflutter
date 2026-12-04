@@ -136,19 +136,6 @@
   "notFoundTitle": "Lost in Space!",
   "notFoundDescription": "The page you are looking for seems to be missing. Please go back or visit the homepage.",
   "notFoundHome": "Back to home",
-  "secondCommon": "Common features",
-  "secondFollowing": "Following",
-  "secondNotifications": "Notifications",
-  "secondFavorites": "Favorites",
-  "secondHistory": "Reading history",
-  "secondMore": "More features",
-  "secondMembership": "Premium membership",
-  "secondCharity": "Dreams charity",
-  "secondNightMode": "Night mode",
-  "secondComments": "Comments",
-  "secondLikes": "Likes",
-  "secondScan": "Scan",
-  "secondAds": "Advertising",
   "splashVersion": "Version {version}",
   "@splashVersion": {
     "placeholders": {
@@ -294,5 +281,38 @@
   "productDemoController": "Wireless Controller for PS4™",
   "productDemoPants": "Nike Sport White - Man Pant",
   "productDemoGloves": "Gloves XC Omega - Polygon",
-  "productDemoControllerDescription": "The wireless controller for PS4™ lets you play with precision and share your gameplay…"
+  "productDemoControllerDescription": "The wireless controller for PS4™ lets you play with precision and share your gameplay…",
+  "networkControl": "Network control",
+  "networkAllowAll": "Allow all",
+  "networkBlockAll": "Block all",
+  "networkBlock": "Block internet access",
+  "networkAllow": "Internet allowed",
+  "networkNotInstalled": "Not installed",
+  "networkJd": "JD",
+  "networkMeituan": "Meituan",
+  "networkTaobao": "Taobao",
+  "networkFlash": "Taobao Instant Commerce",
+  "networkTaobaoDeals": "Taobao Deals",
+  "networkBaiduDrive": "Baidu Netdisk",
+  "networkQuark": "Quark",
+  "networkNeteaseMusic": "NetEase Cloud Music",
+  "networkXunlei": "Xunlei",
+  "networkInactive": "No apps are blocked",
+  "networkActive": "Internet blocked for {count} apps",
+  "networkInterrupted": "Network control was interrupted. Restore saved rules to resume.",
+  "networkRestore": "Restore rules",
+  "networkSettings": "VPN settings",
+  "networkLockdown": "Turn off “Block connections without VPN” in Android settings to allow other apps to connect.",
+  "networkPermissionDenied": "VPN permission was not granted.",
+  "networkApplyFailed": "Could not update network access. Try again.",
+  "networkLoadFailed": "Could not read network control status.",
+  "networkRetry": "Retry",
+  "networkAndroidOnly": "Network control is available on Android.",
+  "@networkActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

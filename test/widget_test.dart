@@ -50,7 +50,16 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.dashboard));
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(Drawer), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(Drawer), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.menu));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     final demo = find.text('UI-GetWidget');

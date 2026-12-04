@@ -1,14 +1,13 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import './index.dart';
 import './list_page.dart';
-import './recharge.dart';
+import './network_control.dart';
 import './profile.dart';
-import 'language_provider.dart';
 
 class HomePage extends StatefulWidget {
   @override
@@ -16,185 +15,191 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  static const _navigationColor = Color(0xFF1c3c31);
+  static const _actionColor = Color(0xFFc4f8e7);
+
   int _currentIndex = 0;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final locale = Localizations.localeOf(context);
 
     final List<Widget> pages = [
       Index(),
       ListPage(),
-      RechargeFormPage(),
+      const NetworkControlPage(),
       ProfilePage(),
     ];
-    return Scaffold(
-      appBar: AppBar(
-        leading: Builder(
-          builder: (context) {
-            return IconButton(
-              icon: Icon(Icons.dashboard, color: Colors.white), //自定义图标
-              onPressed: () {
-                // 打开抽屉菜单
-                Scaffold.of(context).openDrawer();
-              },
-            );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+      child: Scaffold(
+        drawer: _buildDrawer(context),
+        body: SafeArea(
+          bottom: false,
+          child: ColoredBox(color: Colors.white, child: pages[_currentIndex]),
+        ),
+        bottomNavigationBar: BottomNavigationBar(
+          backgroundColor: _navigationColor,
+          currentIndex: _currentIndex,
+          type: BottomNavigationBarType.fixed,
+          items: [
+            BottomNavigationBarItem(icon: Icon(Icons.home), label: l10n.home),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.list),
+              label: l10n.githubUsers,
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.wifi),
+              label: l10n.networkControl,
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.video_call),
+              label: l10n.myVideos,
+            ),
+          ],
+          selectedItemColor: _actionColor,
+          unselectedItemColor: Colors.white,
+          onTap: (index) {
+            setState(() {
+              _currentIndex = index;
+            });
           },
         ),
-        title: Text('InTaroAdo', style: TextStyle(color: Color(0xFFc4f8e7))),
-        backgroundColor: Color(0xFF1c3c31),
-        actions: [
-          Tooltip(
-            message: l10n.selectLanguage,
-            child: TextButton(
-              onPressed: () => _showLanguageDialog(context, locale),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    locale.languageCode == 'zh' ? l10n.chinese : l10n.english,
-                    style: const TextStyle(color: Color(0xFFc4f8e7)),
-                  ),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.language, color: Colors.white),
-                ],
-              ),
-            ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+        floatingActionButton: Builder(
+          builder: (context) => FloatingActionButton(
+            heroTag: null,
+            tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
+            backgroundColor: _navigationColor,
+            foregroundColor: _actionColor,
+            onPressed: Scaffold.of(context).openDrawer,
+            child: const Icon(Icons.menu),
           ),
-        ],
+        ),
       ),
-      drawer: _buildDrawer(context),
-      body: Container(color: Colors.white, child: pages[_currentIndex]),
-      bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: Color(0xFF1c3c31),
-        currentIndex: _currentIndex,
-        type: BottomNavigationBarType.fixed,
-        items: [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: l10n.home),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.list),
-            label: l10n.githubUsers,
-          ),
-          BottomNavigationBarItem(icon: Icon(Icons.post_add), label: l10n.form),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.video_call),
-            label: l10n.myVideos,
-          ),
-        ],
-        selectedItemColor: Color(0xFFc4f8e7),
-        unselectedItemColor: Colors.white,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: Color(0xFF1c3c31),
-        child: Icon(Icons.settings, color: Color(0xFFc4f8e7)),
-        onPressed: () {
-          Navigator.pushNamed(context, '/second');
-        },
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 
   Widget _buildDrawer(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Drawer(
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          DrawerHeader(
-            decoration: BoxDecoration(color: Color(0xFF1c3c31)),
-            child: Text(
-              l10n.menuTitle,
-              style: TextStyle(color: Colors.white, fontSize: 24),
+    return Builder(
+      builder: (drawerContext) => PopScope<void>(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) Scaffold.of(drawerContext).closeDrawer();
+        },
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: const SystemUiOverlayStyle(
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
+          ),
+          child: Drawer(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                DrawerHeader(
+                  decoration: const BoxDecoration(color: _navigationColor),
+                  child: Text(
+                    l10n.menuTitle,
+                    style: TextStyle(color: Colors.white, fontSize: 24),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.settings_outlined),
+                  title: Text(l10n.settings),
+                  onTap: () {
+                    Scaffold.of(drawerContext).closeDrawer();
+                    Navigator.pushNamed(drawerContext, '/second');
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(l10n.personalProfile),
+                  onTap: () {
+                    Navigator.pushNamed(context, '/myProfile');
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.photo),
+                  title: Text(l10n.photos),
+                  onTap: () {
+                    Navigator.pushNamed(context, '/photo');
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.chat),
+                  title: Text(l10n.chat),
+                  onTap: () {
+                    Navigator.pushNamed(context, '/chat');
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.dangerous),
+                  title: Text('404'),
+                  onTap: () {
+                    Navigator.pushNamed(context, '/chat7');
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.password),
+                  title: Text(l10n.oneTimePassword),
+                  onTap: () {
+                    Navigator.pushNamed(context, '/otp');
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.book_online),
+                  title: Text(l10n.productDetails),
+                  onTap: () {
+                    Navigator.pushNamed(context, '/productDetails');
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.html),
+                  title: Text(l10n.webPage),
+                  onTap: () {
+                    Navigator.pushNamed(
+                      context,
+                      '/html',
+                      arguments: {
+                        'title': l10n.notes,
+                        'url': "https://share.note.youdao.com/s/Fj4O4upm",
+                      },
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.video_call),
+                  title: Text(l10n.video),
+                  onTap: () {
+                    setState(() {
+                      Navigator.pop(context);
+                      _currentIndex = 3;
+                    });
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.widgets),
+                  title: Text('UI-GetWidget'),
+                  onTap: () {
+                    Navigator.pushNamed(context, '/getwidget');
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.exit_to_app),
+                  title: Text(l10n.exitApp),
+                  onTap: () {
+                    _showExitConfirmationDialog(context);
+                  },
+                ),
+              ],
             ),
           ),
-          ListTile(
-            leading: Icon(Icons.settings),
-            title: Text(l10n.personalProfile),
-            onTap: () {
-              Navigator.pushNamed(context, '/myProfile');
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.photo),
-            title: Text(l10n.photos),
-            onTap: () {
-              Navigator.pushNamed(context, '/photo');
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.chat),
-            title: Text(l10n.chat),
-            onTap: () {
-              Navigator.pushNamed(context, '/chat');
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.dangerous),
-            title: Text('404'),
-            onTap: () {
-              Navigator.pushNamed(context, '/chat7');
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.password),
-            title: Text(l10n.oneTimePassword),
-            onTap: () {
-              Navigator.pushNamed(context, '/otp');
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.book_online),
-            title: Text(l10n.productDetails),
-            onTap: () {
-              Navigator.pushNamed(context, '/productDetails');
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.html),
-            title: Text(l10n.webPage),
-            onTap: () {
-              Navigator.pushNamed(
-                context,
-                '/html',
-                arguments: {
-                  'title': l10n.notes,
-                  'url': "https://share.note.youdao.com/s/Fj4O4upm",
-                },
-              );
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.video_call),
-            title: Text(l10n.video),
-            onTap: () {
-              setState(() {
-                Navigator.pop(context);
-                _currentIndex = 3;
-              });
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.widgets),
-            title: Text('UI-GetWidget'),
-            onTap: () {
-              Navigator.pushNamed(context, '/getwidget');
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.exit_to_app),
-            title: Text(l10n.exitApp),
-            onTap: () {
-              _showExitConfirmationDialog(context);
-            },
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -229,55 +234,5 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
     );
-  }
-
-  Future<void> _showLanguageDialog(BuildContext context, Locale locale) async {
-    var selection = locale;
-    final result = await showDialog<Locale>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final l10n = AppLocalizations.of(context);
-          return AlertDialog(
-            backgroundColor: Colors.white,
-            title: Text(l10n.selectLanguage),
-            content: RadioGroup<Locale>(
-              groupValue: selection,
-              onChanged: (value) {
-                if (value != null) setDialogState(() => selection = value);
-              },
-              child: const Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RadioListTile<Locale>(
-                    value: Locale('zh'),
-                    title: Text('中文'),
-                    activeColor: Color(0xFF1c3c31),
-                  ),
-                  RadioListTile<Locale>(
-                    value: Locale('en'),
-                    title: Text('English'),
-                    activeColor: Color(0xFF1c3c31),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(l10n.cancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, selection),
-                child: Text(l10n.confirm),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    if (result != null && context.mounted) {
-      context.read<LanguageProvider>().changeLanguage(result);
-    }
   }
 }

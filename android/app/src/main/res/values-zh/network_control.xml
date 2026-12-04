@@ -1,0 +1,4 @@
+<resources>
+    <string name="network_control_session">联网控制</string>
+    <string name="network_control_notification">应用联网规则正在生效</string>
+</resources>

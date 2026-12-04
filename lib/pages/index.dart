@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
 
 import './carousel.dart';
-import './hot_events.dart';
 import './notes.dart';
 import './image.dart';
 
@@ -39,37 +38,6 @@ class _IndexState extends State<Index> with SingleTickerProviderStateMixin {
     return SingleChildScrollView(
       child: Column(
         children: <Widget>[
-          // Header with logo, search, and favorite
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20.0, 10),
-            child: Flex(
-              direction: Axis.horizontal,
-              children: <Widget>[
-                Expanded(
-                  flex: 1,
-                  child: SizedBox(
-                    height: 50.0,
-                    child: Image.asset(
-                      'assets/logo.jpg',
-                      width: 45,
-                      height: 45,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: 4,
-                  child: SizedBox(height: 80.0, child: SearchInput()),
-                ),
-                Expanded(
-                  flex: 1,
-                  child: SizedBox(height: 50.0, child: Icon(Icons.favorite)),
-                ),
-              ],
-            ),
-          ),
-
-          SizedBox(height: 20),
-
           // Carousel
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20.0, 10),

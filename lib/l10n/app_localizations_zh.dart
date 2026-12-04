@@ -256,45 +256,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notFoundHome => '返回首页';
 
   @override
-  String get secondCommon => '常用功能';
-
-  @override
-  String get secondFollowing => '关注';
-
-  @override
-  String get secondNotifications => '消息通知';
-
-  @override
-  String get secondFavorites => '收藏';
-
-  @override
-  String get secondHistory => '阅读历史';
-
-  @override
-  String get secondMore => '更多功能';
-
-  @override
-  String get secondMembership => '超级会员';
-
-  @override
-  String get secondCharity => '圆梦公益';
-
-  @override
-  String get secondNightMode => '夜间模式';
-
-  @override
-  String get secondComments => '评论';
-
-  @override
-  String get secondLikes => '点赞';
-
-  @override
-  String get secondScan => '扫一扫';
-
-  @override
-  String get secondAds => '广告推广';
-
-  @override
   String splashVersion(String version) {
     return '版本 $version';
   }
@@ -533,4 +494,85 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get productDemoControllerDescription =>
       '使用 PS4™ 无线控制器，既能精准操控游戏，也能分享游戏过程……';
+
+  @override
+  String get networkControl => '联网控制';
+
+  @override
+  String get networkAllowAll => '全部允许联网';
+
+  @override
+  String get networkBlockAll => '全部禁止联网';
+
+  @override
+  String get networkBlock => '禁止联网';
+
+  @override
+  String get networkAllow => '允许联网';
+
+  @override
+  String get networkNotInstalled => '未安装';
+
+  @override
+  String get networkJd => '京东';
+
+  @override
+  String get networkMeituan => '美团';
+
+  @override
+  String get networkTaobao => '淘宝';
+
+  @override
+  String get networkFlash => '淘宝闪购';
+
+  @override
+  String get networkTaobaoDeals => '淘宝特价版';
+
+  @override
+  String get networkBaiduDrive => '百度网盘';
+
+  @override
+  String get networkQuark => '夸克';
+
+  @override
+  String get networkNeteaseMusic => '网易云音乐';
+
+  @override
+  String get networkXunlei => '迅雷';
+
+  @override
+  String get networkInactive => '当前没有应用被断网';
+
+  @override
+  String networkActive(int count) {
+    return '已阻止 $count 个应用联网';
+  }
+
+  @override
+  String get networkInterrupted => '联网控制已中断，可恢复已保存的规则。';
+
+  @override
+  String get networkRestore => '恢复规则';
+
+  @override
+  String get networkSettings => 'VPN 设置';
+
+  @override
+  String get networkLockdown =>
+      '请在 Android 的 VPN 设置中关闭「无 VPN 时阻止连接」，让其他应用正常联网。';
+
+  @override
+  String get networkPermissionDenied => '未获得 VPN 授权。';
+
+  @override
+  String get networkApplyFailed => '更新联网权限失败，请重试。';
+
+  @override
+  String get networkLoadFailed => '无法读取联网控制状态。';
+
+  @override
+  String get networkRetry => '重试';
+
+  @override
+  String get networkAndroidOnly => '联网控制支持 Android。';
 }
