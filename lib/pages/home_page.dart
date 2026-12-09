@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
+import './call_blocker.dart';
 import './index.dart';
-import './list_page.dart';
 import './network_control.dart';
 import './novel_shelf.dart';
 
@@ -26,7 +26,7 @@ class _HomePageState extends State<HomePage> {
 
     final List<Widget> pages = [
       Index(),
-      ListPage(),
+      const CallBlockerPage(),
       const NetworkControlPage(),
       const NovelShelfPage(),
     ];
@@ -49,8 +49,8 @@ class _HomePageState extends State<HomePage> {
           items: [
             BottomNavigationBarItem(icon: Icon(Icons.home), label: l10n.home),
             BottomNavigationBarItem(
-              icon: Icon(Icons.list),
-              label: l10n.githubUsers,
+              icon: Icon(Icons.shield_outlined),
+              label: l10n.callBlocker,
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.wifi),

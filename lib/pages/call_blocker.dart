@@ -1,0 +1,1784 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:intaroado/l10n/app_localizations.dart';
+import 'package:intaroado/services/call_blocker_service.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _navColor = Color(0xFF1C3C31);
+const _navDeep = Color(0xFF143229);
+const _mint = Color(0xFFC4F8E7);
+const _accent = Color(0xFF1C6E64);
+const _tint = Color(0xFFE7F3EF);
+const _background = Color(0xFFF3F6F5);
+const _border = Color(0xFFE3E9E7);
+const _field = Color(0xFFF2F5F4);
+const _textPrimary = Color(0xFF1D2925);
+const _textSecondary = Color(0xFF5F6C68);
+const _muted = Color(0xFF8A9591);
+const _warning = Color(0xFFFFB38A);
+const _dangerTint = Color(0xFFFBEAEA);
+const _danger = Color(0xFFB34A42);
+const _hintStyle = TextStyle(fontSize: 12, color: _textSecondary, height: 1.4);
+
+class CallBlockerPage extends StatefulWidget {
+  const CallBlockerPage({super.key});
+
+  @override
+  State<CallBlockerPage> createState() => _CallBlockerPageState();
+}
+
+class _CallBlockerPageState extends State<CallBlockerPage>
+    with WidgetsBindingObserver {
+  static const _service = CallBlockerService();
+
+  bool _loading = true;
+  bool _loadError = false;
+  bool _supported = CallBlockerService.isSupportedPlatform;
+  bool _toggling = false;
+  bool _refreshing = false;
+  bool _catalogMissing = false;
+
+  bool _enabled = false;
+  bool _roleHeld = false;
+  List<String> _prefixes = [];
+  List<String> _exact = [];
+  List<String> _whitelist = [];
+  Set<String> _citiesMobile = {};
+  Set<String> _citiesLandline = {};
+  List<BlockLogRecord> _log = [];
+  List<CallBlockerCity> _cities = [];
+  final Map<String, CallBlockerCity> _cityIndex = {};
+  CallBlockerCatalog? _catalog;
+
+  final TextEditingController _citySearch = TextEditingController();
+  String _cityQuery = '';
+  int _saveSequence = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (CallBlockerService.isSupportedPlatform) {
+      WidgetsBinding.instance.addObserver(this);
+      _service.setEventHandler(_onNativeCall);
+      unawaited(_load());
+    }
+  }
+
+  @override
+  void dispose() {
+    if (CallBlockerService.isSupportedPlatform) {
+      WidgetsBinding.instance.removeObserver(this);
+      _service.setEventHandler(null);
+    }
+    _citySearch.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_toggling) {
+      unawaited(_refreshFromNative());
+    }
+  }
+
+  Future<void> _onNativeCall(MethodCall call) async {
+    if (call.method == 'blockLogChanged' && mounted) {
+      await _refreshFromNative();
+    }
+  }
+
+  Future<void> _load() async {
+    try {
+      final state = await _service.getState();
+      if (!mounted) return;
+      _applyState(state, notify: false);
+      setState(() => _loading = false);
+      if (state.supported) unawaited(_loadCities());
+    } on MissingPluginException {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadError = true;
+        });
+      }
+    } on PlatformException {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadError = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadError = true;
+        });
+      }
+    }
+  }
+
+  void _retry() {
+    setState(() {
+      _loading = true;
+      _loadError = false;
+    });
+    unawaited(_load());
+  }
+
+  Future<void> _loadCities() async {
+    try {
+      final catalog = await _service.getCities();
+      if (!mounted) return;
+      setState(() {
+        _catalog = catalog;
+        _cities = catalog.cities;
+        _cityIndex
+          ..clear()
+          ..addEntries(catalog.cities.map((city) => MapEntry(city.id, city)));
+        _catalogMissing = catalog.cities.isEmpty;
+      });
+    } on PlatformException {
+      if (mounted) setState(() => _catalogMissing = true);
+    } on MissingPluginException {
+      if (mounted) setState(() => _catalogMissing = true);
+    } catch (_) {
+      if (mounted) setState(() => _catalogMissing = true);
+    }
+  }
+
+  Future<void> _refreshFromNative() async {
+    if (_refreshing || !mounted) return;
+    setState(() => _refreshing = true);
+    try {
+      final state = await _service.getState();
+      if (mounted) _applyState(state);
+    } on PlatformException {
+      // Keep the last known state.
+    } on MissingPluginException {
+      // Keep the last known state.
+    } catch (_) {
+      // Keep the last known state.
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  void _applyState(CallBlockerState state, {bool notify = true}) {
+    _supported = state.supported;
+    _roleHeld = state.roleHeld;
+    _enabled = state.enabled;
+    _prefixes = state.prefixes.toList()..sort();
+    _exact = state.exactNumbers.toList()..sort();
+    _whitelist = state.whitelist.toList()..sort();
+    _citiesMobile = state.citiesMobile.toSet();
+    _citiesLandline = state.citiesLandline.toSet();
+    _log = List.of(state.blockLog);
+    if (notify && mounted) setState(() {});
+  }
+
+  Future<bool> _requestRole() =>
+      _service.requestRole().timeout(const Duration(minutes: 3));
+
+  Future<void> _changeEnabled(bool value) async {
+    if (_toggling) return;
+    setState(() => _toggling = true);
+    try {
+      if (value && !_roleHeld) {
+        final granted = await _requestRole();
+        if (!granted) {
+          if (mounted) {
+            _showSnack(AppLocalizations.of(context).callBlockerRoleDenied);
+          }
+          await _refreshFromNative();
+          return;
+        }
+      }
+      final state = await _service.setEnabled(value);
+      if (!mounted) return;
+      setState(() => _applyState(state, notify: false));
+    } on TimeoutException {
+      if (mounted) {
+        _showSnack(AppLocalizations.of(context).callBlockerRoleFailed);
+      }
+      await _refreshFromNative();
+    } on MissingPluginException {
+      if (mounted) {
+        _showSnack(AppLocalizations.of(context).callBlockerLoadFailed);
+      }
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      final unavailable = error.code == 'role_unavailable';
+      _showSnack(
+        switch (error.code) {
+          'role_required' => l10n.callBlockerRoleRevoked,
+          'role_unavailable' => l10n.callBlockerRoleUnavailable,
+          'unsupported' => l10n.callBlockerAndroidOnly,
+          _ => l10n.callBlockerRoleFailed,
+        },
+        actionLabel: unavailable ? l10n.callBlockerSettings : null,
+        onAction: unavailable ? () => unawaited(_openSettings()) : null,
+      );
+      await _refreshFromNative();
+    } catch (_) {
+      if (mounted) {
+        _showSnack(AppLocalizations.of(context).callBlockerRoleFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _toggling = false);
+    }
+  }
+
+  Future<void> _openSettings() async {
+    try {
+      await _service.openDefaultAppsSettings();
+    } on PlatformException {
+      if (mounted) {
+        _showSnack(AppLocalizations.of(context).callBlockerSettings);
+      }
+    } on MissingPluginException {
+      // Nothing else to open.
+    }
+  }
+
+  Future<void> _persistRules() async {
+    final sequence = ++_saveSequence;
+    try {
+      final state = await _service.saveRules(
+        prefixes: _prefixes,
+        exactNumbers: _exact,
+        whitelist: _whitelist,
+        citiesMobile: _citiesMobile,
+        citiesLandline: _citiesLandline,
+      );
+      if (!mounted || sequence != _saveSequence) return;
+      setState(() => _applyState(state, notify: false));
+    } on MissingPluginException {
+      if (mounted) {
+        _showSnack(AppLocalizations.of(context).callBlockerSaveFailed);
+      }
+    } on PlatformException {
+      if (!mounted) return;
+      _showSnack(AppLocalizations.of(context).callBlockerSaveFailed);
+      await _refreshFromNative();
+    } catch (_) {
+      if (mounted) {
+        _showSnack(AppLocalizations.of(context).callBlockerSaveFailed);
+      }
+    }
+  }
+
+  void _removeExact(String number) {
+    setState(() => _exact.remove(number));
+    unawaited(_persistRules());
+  }
+
+  void _removePrefix(String prefix) {
+    setState(() => _prefixes.remove(prefix));
+    unawaited(_persistRules());
+  }
+
+  void _removeWhitelist(String number) {
+    setState(() => _whitelist.remove(number));
+    unawaited(_persistRules());
+  }
+
+  void _toggleCity(String id, {required bool mobile, required bool selected}) {
+    setState(() {
+      final target = mobile ? _citiesMobile : _citiesLandline;
+      if (selected) {
+        target.add(id);
+      } else {
+        target.remove(id);
+      }
+    });
+    unawaited(_persistRules());
+  }
+
+  void _clearCityRules() {
+    setState(() {
+      _citiesMobile.clear();
+      _citiesLandline.clear();
+    });
+    unawaited(_persistRules());
+  }
+
+  Future<void> _addExactNumber() async {
+    final l10n = AppLocalizations.of(context);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _NumberDialog(
+        title: l10n.callBlockerAddNumber,
+        hint: l10n.callBlockerNumberInputHint,
+        invalidMessage: l10n.callBlockerNumberInvalid,
+        parser: normalizePhoneNumber,
+        validator: (number) {
+          if (_exact.contains(number)) {
+            return l10n.callBlockerNumberDuplicate;
+          }
+          return null;
+        },
+      ),
+    );
+    if (value == null || !mounted) return;
+    setState(() {
+      _exact
+        ..add(value)
+        ..sort();
+    });
+    unawaited(_persistRules());
+  }
+
+  Future<void> _addPrefix() async {
+    final l10n = AppLocalizations.of(context);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _NumberDialog(
+        title: l10n.callBlockerAddPrefix,
+        hint: l10n.callBlockerPrefixInputHint,
+        invalidMessage: l10n.callBlockerPrefixInvalid,
+        parser: normalizePrefix,
+        validator: (prefix) {
+          if (_prefixes.contains(prefix)) {
+            return l10n.callBlockerPrefixDuplicate;
+          }
+          return null;
+        },
+      ),
+    );
+    if (value == null || !mounted) return;
+    setState(() {
+      _prefixes
+        ..add(value)
+        ..sort();
+    });
+    unawaited(_persistRules());
+  }
+
+  Future<void> _addWhitelistNumber() async {
+    final l10n = AppLocalizations.of(context);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _NumberDialog(
+        title: l10n.callBlockerWhitelistAdd,
+        hint: l10n.callBlockerNumberInputHint,
+        invalidMessage: l10n.callBlockerNumberInvalid,
+        parser: normalizePhoneNumber,
+        validator: (number) {
+          if (_whitelist.contains(number)) {
+            return l10n.callBlockerNumberDuplicate;
+          }
+          return null;
+        },
+      ),
+    );
+    if (value == null || !mounted) return;
+    setState(() {
+      _whitelist
+        ..add(value)
+        ..sort();
+    });
+    unawaited(_persistRules());
+  }
+
+  Future<void> _clearLog() async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(
+          l10n.callBlockerLogClear,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+        content: Text(l10n.callBlockerLogClearConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            child: Text(l10n.confirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final state = await _service.clearBlockLog();
+      if (!mounted) return;
+      setState(() => _applyState(state, notify: false));
+      _showSnack(l10n.callBlockerLogCleared);
+    } on PlatformException {
+      if (mounted) _showSnack(l10n.callBlockerSaveFailed);
+    } on MissingPluginException {
+      if (mounted) _showSnack(l10n.callBlockerLoadFailed);
+    }
+  }
+
+  void _showSnack(
+    String message, {
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: actionLabel == null
+              ? null
+              : SnackBarAction(
+                  label: actionLabel,
+                  onPressed: onAction ?? () {},
+                ),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    if (!CallBlockerService.isSupportedPlatform) {
+      return _CenteredMessage(
+        icon: Icons.phone_disabled_outlined,
+        title: l10n.callBlocker,
+        message: l10n.callBlockerAndroidOnly,
+      );
+    }
+    if (_loading) {
+      return const ColoredBox(
+        color: _background,
+        child: Center(child: CircularProgressIndicator(color: _accent)),
+      );
+    }
+    if (_loadError) {
+      return _CenteredMessage(
+        icon: Icons.cloud_off_outlined,
+        title: l10n.callBlocker,
+        message: l10n.callBlockerLoadFailed,
+        action: FilledButton(
+          onPressed: _retry,
+          style: FilledButton.styleFrom(backgroundColor: _accent),
+          child: Text(l10n.callBlockerRetry),
+        ),
+      );
+    }
+    if (!_supported) {
+      return _CenteredMessage(
+        icon: Icons.phone_disabled_outlined,
+        title: l10n.callBlocker,
+        message: l10n.callBlockerAndroidOnly,
+      );
+    }
+    final view = View.of(context);
+    final statusBar = view.padding.top / view.devicePixelRatio;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      sized: false,
+      value: const SystemUiOverlayStyle(
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: ColoredBox(
+        color: _background,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: DefaultTabController(
+              length: 4,
+              child: Column(
+                children: [
+                  Transform.translate(
+                    offset: Offset(0, -statusBar),
+                    child: _buildHero(l10n, statusBar),
+                  ),
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        _buildNumbersTab(l10n),
+                        _buildCitiesTab(l10n),
+                        _buildWhitelistTab(l10n),
+                        _buildLogTab(l10n),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHero(AppLocalizations l10n, double statusBar) {
+    final revoked = _enabled && !_roleHeld;
+    final status = revoked
+        ? l10n.callBlockerRoleRevoked
+        : _enabled
+        ? l10n.callBlockerEnabled
+        : l10n.callBlockerDisabled;
+    final statusColor = revoked
+        ? _warning
+        : _enabled
+        ? _mint
+        : Colors.white70;
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF214B3E), _navDeep],
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, statusBar + 14, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.callBlocker,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Text(
+                  l10n.callBlockerSystemRole,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      status,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: statusColor,
+                        height: 1.3,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _buildRoleChip(l10n),
+                        if (revoked)
+                          TextButton(
+                            onPressed: _toggling
+                                ? null
+                                : () => _changeEnabled(true),
+                            style: TextButton.styleFrom(
+                              foregroundColor: _mint,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(l10n.callBlockerReauthorize),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              if (_toggling)
+                const SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    color: _mint,
+                  ),
+                )
+              else
+                Transform.scale(
+                  scale: 1.12,
+                  child: Switch(
+                    key: const ValueKey('blocker-enabled-switch'),
+                    value: _enabled,
+                    activeTrackColor: _mint,
+                    activeThumbColor: _navColor,
+                    inactiveTrackColor: Colors.white24,
+                    inactiveThumbColor: Colors.white,
+                    onChanged: _changeEnabled,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              children: [
+                _buildHeroNote(
+                  Icons.shield_outlined,
+                  _enabled
+                      ? l10n.callBlockerPrivacy
+                      : l10n.callBlockerEnableHint,
+                ),
+                const SizedBox(height: 6),
+                _buildHeroNote(Icons.schedule, l10n.callBlockerFailOpen),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          _buildTabs(l10n),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRoleChip(AppLocalizations l10n) {
+    final color = _roleHeld ? _mint : _warning;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            _roleHeld ? Icons.verified_outlined : Icons.error_outline,
+            size: 14,
+            color: color,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            _roleHeld ? l10n.callBlockerRoleHeld : l10n.callBlockerRoleMissing,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Colors.white,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeroNote(IconData icon, String text) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 14, color: Colors.white70),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: Colors.white70,
+              height: 1.4,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTabs(AppLocalizations l10n) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: TabBar(
+        isScrollable: false,
+        dividerColor: Colors.transparent,
+        indicatorSize: TabBarIndicatorSize.tab,
+        indicator: BoxDecoration(
+          color: _navColor,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        labelColor: Colors.white,
+        unselectedLabelColor: _textSecondary,
+        labelStyle: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          height: 1.15,
+        ),
+        unselectedLabelStyle: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w500,
+          height: 1.15,
+        ),
+        tabs: [
+          _buildTab(Icons.dialpad_outlined, l10n.callBlockerNumbers),
+          _buildTab(Icons.location_city_outlined, l10n.callBlockerCities),
+          _buildTab(Icons.verified_user_outlined, l10n.callBlockerWhitelist),
+          _buildTab(Icons.history, l10n.callBlockerLog),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTab(IconData icon, String label) {
+    return Tab(
+      height: 50,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 18),
+          const SizedBox(height: 3),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNumbersTab(AppLocalizations l10n) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
+      children: [
+        _SectionCard(
+          icon: Icons.segment,
+          title: l10n.callBlockerPrefixes,
+          subtitle: l10n.callBlockerPrefixesHint,
+          badge: _prefixes.length,
+          trailing: _AddButton(
+            tooltip: l10n.callBlockerAddPrefix,
+            onPressed: _addPrefix,
+          ),
+          child: _prefixes.isEmpty
+              ? Text(l10n.callBlockerNoPrefixes, style: _hintStyle)
+              : Column(
+                  children: [
+                    for (final prefix in _prefixes)
+                      _NumberRow(
+                        number: prefix,
+                        icon: Icons.segment,
+                        onDelete: () => _removePrefix(prefix),
+                      ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 12),
+        _SectionCard(
+          icon: Icons.numbers,
+          title: l10n.callBlockerExactNumbers,
+          subtitle: l10n.callBlockerExactHint,
+          badge: _exact.length,
+          trailing: _AddButton(
+            tooltip: l10n.callBlockerAddNumber,
+            onPressed: _addExactNumber,
+          ),
+          child: _exact.isEmpty
+              ? Text(l10n.callBlockerNoNumbers, style: _hintStyle)
+              : Column(
+                  children: [
+                    for (final number in _exact)
+                      _NumberRow(
+                        number: number,
+                        onDelete: () => _removeExact(number),
+                      ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 14),
+        _InfoNote(
+          icon: Icons.filter_alt_outlined,
+          text: l10n.callBlockerMatchOrder,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCitiesTab(AppLocalizations l10n) {
+    final query = _cityQuery.toLowerCase();
+    final filtered = query.isEmpty
+        ? _cities
+        : _cities
+              .where(
+                (city) =>
+                    city.city.toLowerCase().contains(query) ||
+                    city.province.toLowerCase().contains(query) ||
+                    city.areaCodes.any((code) => code.contains(query)),
+              )
+              .toList();
+    final provinces = <String, List<CallBlockerCity>>{};
+    for (final city in filtered) {
+      provinces.putIfAbsent(city.province, () => []).add(city);
+    }
+    final selectedCount = _citiesMobile.length + _citiesLandline.length;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
+      children: [
+        _InfoNote(icon: Icons.info_outline, text: l10n.callBlockerCitiesHint),
+        const SizedBox(height: 12),
+        _Surface(
+          radius: 16,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: TextField(
+            controller: _citySearch,
+            onChanged: (value) => setState(() => _cityQuery = value.trim()),
+            textInputAction: TextInputAction.search,
+            style: const TextStyle(fontSize: 13.5, color: _textPrimary),
+            decoration: InputDecoration(
+              hintText: l10n.callBlockerCitySearch,
+              hintStyle: const TextStyle(fontSize: 13, color: _muted),
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(vertical: 13),
+              icon: const Icon(Icons.search, size: 20, color: _muted),
+              suffixIcon: _cityQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        _citySearch.clear();
+                        setState(() => _cityQuery = '');
+                      },
+                      icon: const Icon(Icons.close, size: 18),
+                      tooltip: MaterialLocalizations.of(context)
+                          .clearButtonTooltip,
+                      visualDensity: VisualDensity.compact,
+                    ),
+            ),
+          ),
+        ),
+        if (selectedCount > 0) ...[
+          const SizedBox(height: 12),
+          _SectionCard(
+            icon: Icons.check_circle_outline,
+            title: l10n.callBlockerCitySelected,
+            badge: selectedCount,
+            trailing: TextButton(
+              onPressed: _clearCityRules,
+              style: TextButton.styleFrom(
+                foregroundColor: _accent,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                l10n.callBlockerCityClear,
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final id in _orderedSelected(_citiesMobile))
+                  _selectedCityChip(id, true, l10n),
+                for (final id in _orderedSelected(_citiesLandline))
+                  _selectedCityChip(id, false, l10n),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        if (_catalogMissing && _cities.isEmpty)
+          _EmptyHint(
+            icon: Icons.location_off_outlined,
+            text: l10n.callBlockerCityDataMissing,
+          )
+        else if (query.isNotEmpty)
+          _SectionCard(
+            icon: Icons.location_city_outlined,
+            title: l10n.callBlockerCities,
+            child: filtered.isEmpty
+                ? _EmptyHint(
+                    icon: Icons.search_off_outlined,
+                    text: l10n.callBlockerCityNoMatches,
+                  )
+                : Column(
+                    children: [
+                      for (final city in filtered) _cityRow(city, l10n),
+                    ],
+                  ),
+          )
+        else
+          for (final entry in provinces.entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _Surface(
+                radius: 18,
+                child: ExpansionTile(
+                  key: PageStorageKey<String>(
+                    'call-blocker-province-${entry.key}',
+                  ),
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  shape: const Border(),
+                  collapsedShape: const Border(),
+                  iconColor: _accent,
+                  collapsedIconColor: _muted,
+                  textColor: _textPrimary,
+                  collapsedTextColor: _textPrimary,
+                  title: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          entry.key,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (_provinceSelectedCount(entry.value) > 0) ...[
+                        _CountBadge(count: _provinceSelectedCount(entry.value)),
+                        const SizedBox(width: 4),
+                      ],
+                    ],
+                  ),
+                  children: [
+                    for (final city in entry.value) _cityRow(city, l10n),
+                  ],
+                ),
+              ),
+            ),
+        const SizedBox(height: 6),
+        Text(
+          l10n.callBlockerCityUnknown,
+          textAlign: TextAlign.center,
+          style: _hintStyle,
+        ),
+        if (_catalog != null && _catalog!.version.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              l10n.callBlockerDataCredit(
+                _catalog!.source.isEmpty
+                    ? 'EeeMt/phone-number-geo'
+                    : _catalog!.source,
+                _catalog!.version,
+                _catalog!.license.isEmpty ? 'MIT' : _catalog!.license,
+              ),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 10.5,
+                color: _muted,
+                height: 1.3,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  int _provinceSelectedCount(List<CallBlockerCity> cities) {
+    var count = 0;
+    for (final city in cities) {
+      if (_citiesMobile.contains(city.id)) count++;
+      if (_citiesLandline.contains(city.id)) count++;
+    }
+    return count;
+  }
+
+  Widget _cityRow(CallBlockerCity city, AppLocalizations l10n) {
+    final mobile = _citiesMobile.contains(city.id);
+    final landline = _citiesLandline.contains(city.id);
+    final subtitle = [
+      if (city.province != city.city) city.province,
+      if (city.areaCodes.isNotEmpty) city.areaCodes.join(' / '),
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  city.city,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: _textPrimary,
+                  ),
+                ),
+                if (subtitle.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      subtitle,
+                      style: const TextStyle(fontSize: 11, color: _muted),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          _CityToggle(
+            mobileKey: ValueKey('city-${city.id}-mobile'),
+            landlineKey: ValueKey('city-${city.id}-landline'),
+            mobileLabel: l10n.callBlockerCityMobile,
+            landlineLabel: l10n.callBlockerCityLandline,
+            mobile: mobile,
+            landline: landline,
+            onMobile: () =>
+                _toggleCity(city.id, mobile: true, selected: !mobile),
+            onLandline: () =>
+                _toggleCity(city.id, mobile: false, selected: !landline),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _selectedCityChip(String id, bool mobile, AppLocalizations l10n) {
+    return InputChip(
+      label: Text(
+        '${_cityName(id)} · ${mobile ? l10n.callBlockerCityMobile : l10n.callBlockerCityLandline}',
+        style: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w500,
+          color: _textPrimary,
+        ),
+      ),
+      onDeleted: () => _toggleCity(id, mobile: mobile, selected: false),
+      deleteIcon: const Icon(Icons.close, size: 14, color: _textSecondary),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      backgroundColor: _tint,
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+    );
+  }
+
+  Iterable<String> _orderedSelected(Set<String> selected) sync* {
+    final seen = <String>{};
+    for (final city in _cities) {
+      if (selected.contains(city.id) && seen.add(city.id)) yield city.id;
+    }
+    for (final id in selected) {
+      if (seen.add(id)) yield id;
+    }
+  }
+
+  String _cityName(String id) {
+    final city = _cityIndex[id];
+    if (city != null) return city.city;
+    final parts = id.split('|');
+    return parts.length > 1 && parts[1].isNotEmpty ? parts[1] : id;
+  }
+
+  Widget _buildWhitelistTab(AppLocalizations l10n) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
+      children: [
+        _SectionCard(
+          icon: Icons.verified_user_outlined,
+          title: l10n.callBlockerWhitelist,
+          subtitle: l10n.callBlockerWhitelistHint,
+          badge: _whitelist.length,
+          trailing: _AddButton(
+            tooltip: l10n.callBlockerWhitelistAdd,
+            onPressed: _addWhitelistNumber,
+          ),
+          child: _whitelist.isEmpty
+              ? _EmptyHint(
+                  icon: Icons.person_add_alt_outlined,
+                  text: l10n.callBlockerWhitelistEmpty,
+                )
+              : Column(
+                  children: [
+                    for (final number in _whitelist)
+                      _NumberRow(
+                        number: number,
+                        onDelete: () => _removeWhitelist(number),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLogTab(AppLocalizations l10n) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
+      children: [
+        _SectionCard(
+          icon: Icons.history,
+          title: l10n.callBlockerLog,
+          badge: _log.length,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                onPressed: _refreshing
+                    ? null
+                    : () => unawaited(_refreshFromNative()),
+                icon: const Icon(Icons.refresh, size: 19),
+                tooltip: l10n.callBlockerRefresh,
+                style: IconButton.styleFrom(
+                  foregroundColor: _textSecondary,
+                  minimumSize: const Size(36, 36),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                onPressed: _log.isEmpty ? null : _clearLog,
+                icon: const Icon(Icons.delete_sweep_outlined, size: 19),
+                tooltip: l10n.callBlockerLogClear,
+                style: IconButton.styleFrom(
+                  foregroundColor: _textSecondary,
+                  minimumSize: const Size(36, 36),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ),
+          child: _log.isEmpty
+              ? _EmptyHint(
+                  icon: Icons.inbox_outlined,
+                  text: l10n.callBlockerLogEmpty,
+                )
+              : Column(
+                  children: [
+                    for (var index = 0; index < _log.length; index++) ...[
+                      if (index > 0) const Divider(height: 1, color: _border),
+                      _logRow(_log[index], l10n),
+                    ],
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _logRow(BlockLogRecord record, AppLocalizations l10n) {
+    final detail = _logDetail(record);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: _dangerTint,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: const Icon(
+              Icons.phone_disabled_outlined,
+              size: 17,
+              color: _danger,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  record.number,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${_formatTime(record.time)} · ${_ruleLabel(l10n, record.rule)}',
+                  style: const TextStyle(fontSize: 11.5, color: _muted),
+                ),
+                if (detail.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      l10n.callBlockerLogDetail(detail),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: _textSecondary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _ruleLabel(AppLocalizations l10n, String rule) {
+    return switch (rule) {
+      'exact' => l10n.callBlockerLogRuleExact,
+      'segment17x' => l10n.callBlockerLogRuleSegment17x,
+      'prefix400' => l10n.callBlockerLogRule400,
+      'prefix' => l10n.callBlockerLogRulePrefix,
+      'cityMobile' => l10n.callBlockerLogRuleCityMobile,
+      'cityLandline' => l10n.callBlockerLogRuleCityLandline,
+      _ => rule,
+    };
+  }
+
+  String _logDetail(BlockLogRecord record) {
+    if (record.detail.isEmpty) return '';
+    return switch (record.rule) {
+      'exact' => '',
+      'cityMobile' || 'cityLandline' => _cityName(record.detail),
+      _ => record.detail,
+    };
+  }
+
+  String _formatTime(int milliseconds) {
+    if (milliseconds <= 0) return '';
+    final date = DateTime.fromMillisecondsSinceEpoch(milliseconds);
+    final material = MaterialLocalizations.of(context);
+    final day = material.formatMediumDate(date);
+    final time = material.formatTimeOfDay(TimeOfDay.fromDateTime(date));
+    return '$day $time';
+  }
+}
+
+class _Surface extends StatelessWidget {
+  const _Surface({required this.child, this.radius = 20, this.padding});
+
+  final Widget child;
+  final double radius;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = padding == null
+        ? child
+        : Padding(padding: padding!, child: child);
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: _border),
+        boxShadow: [
+          BoxShadow(
+            color: _navColor.withValues(alpha: 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: content,
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.badge,
+    this.trailing,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final int? badge;
+  final Widget? trailing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = badge ?? 0;
+    return _Surface(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: _tint,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, size: 19, color: _accent),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: _textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (count > 0) ...[
+                          const SizedBox(width: 8),
+                          _CountBadge(count: count),
+                        ],
+                      ],
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(subtitle!, style: _hintStyle),
+                    ],
+                  ],
+                ),
+              ),
+              if (trailing != null) const SizedBox(width: 8),
+              ?trailing,
+            ],
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _CountBadge extends StatelessWidget {
+  const _CountBadge({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: _tint,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Text(
+        '$count',
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: _accent,
+        ),
+      ),
+    );
+  }
+}
+
+class _AddButton extends StatelessWidget {
+  const _AddButton({required this.tooltip, required this.onPressed});
+
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      icon: const Icon(Icons.add, size: 20),
+      style: IconButton.styleFrom(
+        backgroundColor: _tint,
+        foregroundColor: _accent,
+        minimumSize: const Size(36, 36),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    );
+  }
+}
+
+class _CityToggle extends StatelessWidget {
+  const _CityToggle({
+    required this.mobileKey,
+    required this.landlineKey,
+    required this.mobileLabel,
+    required this.landlineLabel,
+    required this.mobile,
+    required this.landline,
+    required this.onMobile,
+    required this.onLandline,
+  });
+
+  final Key mobileKey;
+  final Key landlineKey;
+  final String mobileLabel;
+  final String landlineLabel;
+  final bool mobile;
+  final bool landline;
+  final VoidCallback onMobile;
+  final VoidCallback onLandline;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: _field,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _ToggleSegment(
+            key: mobileKey,
+            label: mobileLabel,
+            selected: mobile,
+            onTap: onMobile,
+          ),
+          const SizedBox(width: 2),
+          _ToggleSegment(
+            key: landlineKey,
+            label: landlineLabel,
+            selected: landline,
+            onTap: onLandline,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ToggleSegment extends StatelessWidget {
+  const _ToggleSegment({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? _navColor : Colors.transparent,
+      borderRadius: BorderRadius.circular(9),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(9),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? Colors.white : _textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoNote extends StatelessWidget {
+  const _InfoNote({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: _tint,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 17, color: _accent),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: _hintStyle)),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyHint extends StatelessWidget {
+  const _EmptyHint({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        child: Column(
+          children: [
+            Icon(icon, size: 26, color: _muted),
+            const SizedBox(height: 8),
+            Text(text, textAlign: TextAlign.center, style: _hintStyle),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NumberRow extends StatelessWidget {
+  const _NumberRow({
+    required this.number,
+    required this.onDelete,
+    this.icon = Icons.phone_outlined,
+  });
+
+  final String number;
+  final VoidCallback onDelete;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: _field,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, size: 15, color: _textSecondary),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              number,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: _textPrimary,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: onDelete,
+            icon: const Icon(Icons.close, size: 16),
+            tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+            style: IconButton.styleFrom(
+              foregroundColor: _muted,
+              minimumSize: const Size(32, 32),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NumberDialog extends StatefulWidget {
+  const _NumberDialog({
+    required this.title,
+    required this.hint,
+    required this.invalidMessage,
+    required this.parser,
+    required this.validator,
+  });
+
+  final String title;
+  final String hint;
+  final String invalidMessage;
+  final String? Function(String raw) parser;
+  final String? Function(String number) validator;
+
+  @override
+  State<_NumberDialog> createState() => _NumberDialogState();
+}
+
+class _NumberDialogState extends State<_NumberDialog> {
+  final TextEditingController _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final normalized = widget.parser(_controller.text);
+    if (normalized == null) {
+      setState(() => _error = widget.invalidMessage);
+      return;
+    }
+    final error = widget.validator(normalized);
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    Navigator.pop(context, normalized);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final radius = BorderRadius.circular(14);
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Text(
+        widget.title,
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+      ),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.phone,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _submit(),
+        onChanged: (_) {
+          if (_error != null) setState(() => _error = null);
+        },
+        decoration: InputDecoration(
+          hintText: widget.hint,
+          hintStyle: const TextStyle(fontSize: 13.5, color: _muted),
+          errorText: _error,
+          filled: true,
+          fillColor: _field,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 14,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: radius,
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: radius,
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: radius,
+            borderSide: const BorderSide(color: _accent, width: 1.5),
+          ),
+          errorBorder: OutlineInputBorder(
+            borderRadius: radius,
+            borderSide: const BorderSide(color: _danger, width: 1.2),
+          ),
+          focusedErrorBorder: OutlineInputBorder(
+            borderRadius: radius,
+            borderSide: const BorderSide(color: _danger, width: 1.5),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          style: FilledButton.styleFrom(backgroundColor: _accent),
+          child: Text(l10n.confirm),
+        ),
+      ],
+    );
+  }
+}
+
+class _CenteredMessage extends StatelessWidget {
+  const _CenteredMessage({
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: _background,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: _tint,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Icon(icon, size: 30, color: _accent),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(message, textAlign: TextAlign.center, style: _hintStyle),
+              if (action != null) ...[const SizedBox(height: 16), action!],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

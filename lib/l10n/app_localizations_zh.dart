@@ -58,9 +58,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get home => '首页';
 
   @override
-  String get githubUsers => 'GitHub用户';
-
-  @override
   String get form => '表单';
 
   @override
@@ -173,40 +170,197 @@ class AppLocalizationsZh extends AppLocalizations {
   String get untitled => '无标题';
 
   @override
-  String searchLoadFailed(String error) {
-    return '加载失败: $error';
+  String get callBlocker => '骚扰拦截';
+
+  @override
+  String get callBlockerAndroidOnly => '骚扰拦截仅支持 Android 10 及以上的 SIM 来电。';
+
+  @override
+  String get callBlockerLoadFailed => '无法读取骚扰拦截设置。';
+
+  @override
+  String get callBlockerRetry => '重试';
+
+  @override
+  String get callBlockerRoleMissing => '未获得来电筛选授权';
+
+  @override
+  String get callBlockerRoleHeld => '来电筛选已授权';
+
+  @override
+  String get callBlockerEnabled => '已开启 · 响铃前按规则判断';
+
+  @override
+  String get callBlockerDisabled => '已关闭';
+
+  @override
+  String get callBlockerRoleRevoked => '来电筛选授权已失效，重新授权后才能继续拦截。';
+
+  @override
+  String get callBlockerEnableHint => '首次开启时需在 Android 系统弹窗中授权来电筛选；退出本页面后仍会生效。';
+
+  @override
+  String get callBlockerPrivacy => '不申请通讯录权限，系统会跳过已保存的联系人；所有规则仅在本机匹配。';
+
+  @override
+  String get callBlockerFailOpen => '读取失败或超时会自动放行。';
+
+  @override
+  String get callBlockerMatchOrder => '匹配顺序：白名单 → 完整号码 → 号段 → 城市。';
+
+  @override
+  String get callBlockerRoleDenied => '未获得来电筛选授权，拦截未开启。';
+
+  @override
+  String get callBlockerRoleFailed => '无法请求来电筛选授权，请稍后重试。';
+
+  @override
+  String get callBlockerRoleUnavailable => '当前系统不支持来电筛选授权。';
+
+  @override
+  String get callBlockerSaveFailed => '保存规则失败，请重试。';
+
+  @override
+  String get callBlockerSettings => '系统默认应用设置';
+
+  @override
+  String get callBlockerReauthorize => '重新授权';
+
+  @override
+  String get callBlockerNumbers => '号码和号段';
+
+  @override
+  String get callBlockerPrefixes => '自定义号段';
+
+  @override
+  String get callBlockerPrefixesHint => '按号码开头匹配，可填 2–10 位数字，例如 17、400、95。';
+
+  @override
+  String get callBlockerAddPrefix => '添加号段';
+
+  @override
+  String get callBlockerPrefixInputHint => '只填数字，例如 17 或 400';
+
+  @override
+  String get callBlockerPrefixInvalid => '请输入 2–10 位数字的号段。';
+
+  @override
+  String get callBlockerPrefixDuplicate => '该号段已存在。';
+
+  @override
+  String get callBlockerNoPrefixes => '还没有添加号段。';
+
+  @override
+  String get callBlockerExactNumbers => '完整号码';
+
+  @override
+  String get callBlockerExactHint => '按完整号码精确匹配，例如 10016。';
+
+  @override
+  String get callBlockerAddNumber => '添加号码';
+
+  @override
+  String get callBlockerNumberInputHint => '支持 +86、空格和连字符';
+
+  @override
+  String get callBlockerNumberInvalid => '请输入 3–15 位有效号码。';
+
+  @override
+  String get callBlockerNumberDuplicate => '该号码已存在。';
+
+  @override
+  String get callBlockerNoNumbers => '还没有添加号码。';
+
+  @override
+  String get callBlockerCities => '城市';
+
+  @override
+  String get callBlockerCitiesHint => '按号码归属地判断，与来电人所在城市无关。手机号查前 7 位归属地，固话查区号。';
+
+  @override
+  String get callBlockerCitySearch => '搜索城市或省份';
+
+  @override
+  String get callBlockerCityMobile => '手机号';
+
+  @override
+  String get callBlockerCityLandline => '固话';
+
+  @override
+  String get callBlockerCitySelected => '已选城市';
+
+  @override
+  String get callBlockerCityClear => '清除城市规则';
+
+  @override
+  String get callBlockerCityNoMatches => '没有匹配的城市。';
+
+  @override
+  String get callBlockerCityDataMissing => '无法加载城市归属地数据。';
+
+  @override
+  String get callBlockerCityUnknown => '查不到归属地时，按其他已启用规则判断。';
+
+  @override
+  String callBlockerDataCredit(String source, String version, String license) {
+    return '归属地数据：$source · $version · $license';
   }
 
   @override
-  String get searchNotice => '提示';
+  String get callBlockerWhitelist => '白名单';
 
   @override
-  String get searchEnterQuery => '请输入搜索内容';
+  String get callBlockerWhitelistAdd => '添加白名单号码';
 
   @override
-  String get searchTitle => 'GitHub用户搜索';
+  String get callBlockerWhitelistHint => '白名单优先于所有拦截规则，命中即放行。';
 
   @override
-  String get githubSearchHint => '输入用户名搜索';
+  String get callBlockerWhitelistEmpty => '还没有添加白名单号码。';
 
   @override
-  String get searchButton => '搜索';
+  String get callBlockerLog => '拦截记录';
 
   @override
-  String get searchNoUsers => '没有找到相关用户';
+  String get callBlockerLogEmpty => '还没有拦截记录。';
 
   @override
-  String searchTotal(String count) {
-    return '总计：$count';
+  String get callBlockerLogClear => '清空记录';
+
+  @override
+  String get callBlockerLogClearConfirm => '确定清空所有拦截记录吗？';
+
+  @override
+  String get callBlockerLogCleared => '已清空拦截记录。';
+
+  @override
+  String get callBlockerLogRuleExact => '完整号码';
+
+  @override
+  String get callBlockerLogRuleSegment17x => '17x 号段';
+
+  @override
+  String get callBlockerLogRule400 => '400 号码';
+
+  @override
+  String get callBlockerLogRulePrefix => '号段';
+
+  @override
+  String get callBlockerLogRuleCityMobile => '城市 · 手机号';
+
+  @override
+  String get callBlockerLogRuleCityLandline => '城市 · 固话';
+
+  @override
+  String callBlockerLogDetail(String detail) {
+    return '命中：$detail';
   }
 
   @override
-  String get searchLinkUnavailable => '无法打开链接';
+  String get callBlockerRefresh => '刷新';
 
   @override
-  String searchLinkError(String error) {
-    return '发生错误: $error';
-  }
+  String get callBlockerSystemRole => 'Android 10+ · SIM 来电';
 
   @override
   String get photoTitle => '照片';

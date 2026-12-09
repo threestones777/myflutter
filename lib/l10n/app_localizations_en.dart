@@ -58,9 +58,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get home => 'Home';
 
   @override
-  String get githubUsers => 'GitHub users';
-
-  @override
   String get form => 'Form';
 
   @override
@@ -178,40 +175,214 @@ class AppLocalizationsEn extends AppLocalizations {
   String get untitled => 'Untitled';
 
   @override
-  String searchLoadFailed(String error) {
-    return 'Could not load users: $error';
+  String get callBlocker => 'Call blocker';
+
+  @override
+  String get callBlockerAndroidOnly =>
+      'Call blocking is available on Android 10 and later (SIM calls).';
+
+  @override
+  String get callBlockerLoadFailed => 'Could not read call blocker settings.';
+
+  @override
+  String get callBlockerRetry => 'Retry';
+
+  @override
+  String get callBlockerRoleMissing => 'Call screening is not authorized';
+
+  @override
+  String get callBlockerRoleHeld => 'Call screening authorized';
+
+  @override
+  String get callBlockerEnabled => 'On · Rules run before the phone rings';
+
+  @override
+  String get callBlockerDisabled => 'Off';
+
+  @override
+  String get callBlockerRoleRevoked =>
+      'Call screening authorization was lost. Re-authorize to keep blocking calls.';
+
+  @override
+  String get callBlockerEnableHint =>
+      'Android asks for call screening permission when you turn this on. It keeps working after you leave this screen.';
+
+  @override
+  String get callBlockerPrivacy =>
+      'No contacts permission. Android skips calls from saved contacts. All matching happens on this device.';
+
+  @override
+  String get callBlockerFailOpen =>
+      'Calls are allowed if rules cannot be read or time out.';
+
+  @override
+  String get callBlockerMatchOrder =>
+      'Match order: whitelist → full number → prefixes → city.';
+
+  @override
+  String get callBlockerRoleDenied =>
+      'Call screening was not authorized, so blocking stays off.';
+
+  @override
+  String get callBlockerRoleFailed =>
+      'Could not request call screening permission. Try again.';
+
+  @override
+  String get callBlockerRoleUnavailable =>
+      'This device does not provide the call screening role.';
+
+  @override
+  String get callBlockerSaveFailed => 'Could not save rules. Try again.';
+
+  @override
+  String get callBlockerSettings => 'Default apps settings';
+
+  @override
+  String get callBlockerReauthorize => 'Re-authorize';
+
+  @override
+  String get callBlockerNumbers => 'Numbers';
+
+  @override
+  String get callBlockerPrefixes => 'Custom prefixes';
+
+  @override
+  String get callBlockerPrefixesHint =>
+      'Matches numbers that start with these digits. Enter 2–10 digits, for example 17, 400 or 95.';
+
+  @override
+  String get callBlockerAddPrefix => 'Add prefix';
+
+  @override
+  String get callBlockerPrefixInputHint => 'Digits only, for example 17 or 400';
+
+  @override
+  String get callBlockerPrefixInvalid => 'Enter a prefix with 2–10 digits.';
+
+  @override
+  String get callBlockerPrefixDuplicate =>
+      'This prefix is already in the list.';
+
+  @override
+  String get callBlockerNoPrefixes => 'No prefixes added yet.';
+
+  @override
+  String get callBlockerExactNumbers => 'Full numbers';
+
+  @override
+  String get callBlockerExactHint =>
+      'Matches the complete number, for example 10016.';
+
+  @override
+  String get callBlockerAddNumber => 'Add number';
+
+  @override
+  String get callBlockerNumberInputHint => 'Accepts +86, spaces and hyphens';
+
+  @override
+  String get callBlockerNumberInvalid =>
+      'Enter a valid number with 3–15 digits.';
+
+  @override
+  String get callBlockerNumberDuplicate =>
+      'This number is already in the list.';
+
+  @override
+  String get callBlockerNoNumbers => 'No numbers added yet.';
+
+  @override
+  String get callBlockerCities => 'Cities';
+
+  @override
+  String get callBlockerCitiesHint =>
+      'Matches the number\'s registered location, not the caller\'s current city. Mobile numbers use the first 7 digits; landlines use the area code.';
+
+  @override
+  String get callBlockerCitySearch => 'Search city or province';
+
+  @override
+  String get callBlockerCityMobile => 'Mobile';
+
+  @override
+  String get callBlockerCityLandline => 'Landline';
+
+  @override
+  String get callBlockerCitySelected => 'Selected cities';
+
+  @override
+  String get callBlockerCityClear => 'Clear city rules';
+
+  @override
+  String get callBlockerCityNoMatches => 'No matching cities.';
+
+  @override
+  String get callBlockerCityDataMissing => 'City data could not be loaded.';
+
+  @override
+  String get callBlockerCityUnknown =>
+      'If the location is unknown, other enabled rules still apply.';
+
+  @override
+  String callBlockerDataCredit(String source, String version, String license) {
+    return 'Location data: $source · $version · $license';
   }
 
   @override
-  String get searchNotice => 'Notice';
+  String get callBlockerWhitelist => 'Whitelist';
 
   @override
-  String get searchEnterQuery => 'Enter a search term';
+  String get callBlockerWhitelistAdd => 'Add whitelisted number';
 
   @override
-  String get searchTitle => 'GitHub user search';
+  String get callBlockerWhitelistHint =>
+      'Whitelisted numbers always ring, ahead of every blocking rule.';
 
   @override
-  String get githubSearchHint => 'Search by username';
+  String get callBlockerWhitelistEmpty => 'No whitelisted numbers yet.';
 
   @override
-  String get searchButton => 'Search';
+  String get callBlockerLog => 'Block log';
 
   @override
-  String get searchNoUsers => 'No matching users found';
+  String get callBlockerLogEmpty => 'No blocked calls yet.';
 
   @override
-  String searchTotal(String count) {
-    return 'Total: $count';
+  String get callBlockerLogClear => 'Clear log';
+
+  @override
+  String get callBlockerLogClearConfirm => 'Clear all blocked-call records?';
+
+  @override
+  String get callBlockerLogCleared => 'Block log cleared.';
+
+  @override
+  String get callBlockerLogRuleExact => 'Full number';
+
+  @override
+  String get callBlockerLogRuleSegment17x => '17x prefix';
+
+  @override
+  String get callBlockerLogRule400 => '400 number';
+
+  @override
+  String get callBlockerLogRulePrefix => 'Number prefix';
+
+  @override
+  String get callBlockerLogRuleCityMobile => 'City · Mobile';
+
+  @override
+  String get callBlockerLogRuleCityLandline => 'City · Landline';
+
+  @override
+  String callBlockerLogDetail(String detail) {
+    return 'Matched: $detail';
   }
 
   @override
-  String get searchLinkUnavailable => 'Could not open the link';
+  String get callBlockerRefresh => 'Refresh';
 
   @override
-  String searchLinkError(String error) {
-    return 'An error occurred: $error';
-  }
+  String get callBlockerSystemRole => 'Android 10+ · SIM calls';
 
   @override
   String get photoTitle => 'Photos';

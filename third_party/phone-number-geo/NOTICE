@@ -1,0 +1,9 @@
+Offline mobile-number location data used by the call blocker.
+
+Source: EeeMt/phone-number-geo 1.0.10-202502
+URL: https://github.com/EeeMt/phone-number-geo
+License: MIT (see LICENSE)
+Data version: 202502 (updated 2025-02)
+Upstream database: pangongzi/phone, data updated 2025-02-14
+Bundled files: android/app/src/main/assets/phone_location/phone.dat
+Generated file: android/app/src/main/assets/phone_location/cities.json

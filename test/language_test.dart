@@ -76,7 +76,8 @@ void main() {
       expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 1);
       expect(find.text('History'), findsOneWidget);
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('GitHub users'), findsOneWidget);
+      expect(find.text('GitHub users'), findsNothing);
+      expect(find.text('Call blocker'), findsOneWidget);
       expect(preferences.getString('languageCode'), 'en');
 
       await tester.pumpWidget(const SizedBox.shrink());

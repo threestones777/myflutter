@@ -183,12 +183,6 @@ abstract class AppLocalizations {
   /// **'Home'**
   String get home;
 
-  /// No description provided for @githubUsers.
-  ///
-  /// In en, this message translates to:
-  /// **'GitHub users'**
-  String get githubUsers;
-
   /// No description provided for @form.
   ///
   /// In en, this message translates to:
@@ -405,65 +399,383 @@ abstract class AppLocalizations {
   /// **'Untitled'**
   String get untitled;
 
-  /// No description provided for @searchLoadFailed.
+  /// No description provided for @callBlocker.
   ///
   /// In en, this message translates to:
-  /// **'Could not load users: {error}'**
-  String searchLoadFailed(String error);
+  /// **'Call blocker'**
+  String get callBlocker;
 
-  /// No description provided for @searchNotice.
+  /// No description provided for @callBlockerAndroidOnly.
   ///
   /// In en, this message translates to:
-  /// **'Notice'**
-  String get searchNotice;
+  /// **'Call blocking is available on Android 10 and later (SIM calls).'**
+  String get callBlockerAndroidOnly;
 
-  /// No description provided for @searchEnterQuery.
+  /// No description provided for @callBlockerLoadFailed.
   ///
   /// In en, this message translates to:
-  /// **'Enter a search term'**
-  String get searchEnterQuery;
+  /// **'Could not read call blocker settings.'**
+  String get callBlockerLoadFailed;
 
-  /// No description provided for @searchTitle.
+  /// No description provided for @callBlockerRetry.
   ///
   /// In en, this message translates to:
-  /// **'GitHub user search'**
-  String get searchTitle;
+  /// **'Retry'**
+  String get callBlockerRetry;
 
-  /// No description provided for @githubSearchHint.
+  /// No description provided for @callBlockerRoleMissing.
   ///
   /// In en, this message translates to:
-  /// **'Search by username'**
-  String get githubSearchHint;
+  /// **'Call screening is not authorized'**
+  String get callBlockerRoleMissing;
 
-  /// No description provided for @searchButton.
+  /// No description provided for @callBlockerRoleHeld.
   ///
   /// In en, this message translates to:
-  /// **'Search'**
-  String get searchButton;
+  /// **'Call screening authorized'**
+  String get callBlockerRoleHeld;
 
-  /// No description provided for @searchNoUsers.
+  /// No description provided for @callBlockerEnabled.
   ///
   /// In en, this message translates to:
-  /// **'No matching users found'**
-  String get searchNoUsers;
+  /// **'On · Rules run before the phone rings'**
+  String get callBlockerEnabled;
 
-  /// No description provided for @searchTotal.
+  /// No description provided for @callBlockerDisabled.
   ///
   /// In en, this message translates to:
-  /// **'Total: {count}'**
-  String searchTotal(String count);
+  /// **'Off'**
+  String get callBlockerDisabled;
 
-  /// No description provided for @searchLinkUnavailable.
+  /// No description provided for @callBlockerRoleRevoked.
   ///
   /// In en, this message translates to:
-  /// **'Could not open the link'**
-  String get searchLinkUnavailable;
+  /// **'Call screening authorization was lost. Re-authorize to keep blocking calls.'**
+  String get callBlockerRoleRevoked;
 
-  /// No description provided for @searchLinkError.
+  /// No description provided for @callBlockerEnableHint.
   ///
   /// In en, this message translates to:
-  /// **'An error occurred: {error}'**
-  String searchLinkError(String error);
+  /// **'Android asks for call screening permission when you turn this on. It keeps working after you leave this screen.'**
+  String get callBlockerEnableHint;
+
+  /// No description provided for @callBlockerPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'No contacts permission. Android skips calls from saved contacts. All matching happens on this device.'**
+  String get callBlockerPrivacy;
+
+  /// No description provided for @callBlockerFailOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls are allowed if rules cannot be read or time out.'**
+  String get callBlockerFailOpen;
+
+  /// No description provided for @callBlockerMatchOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Match order: whitelist → full number → prefixes → city.'**
+  String get callBlockerMatchOrder;
+
+  /// No description provided for @callBlockerRoleDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Call screening was not authorized, so blocking stays off.'**
+  String get callBlockerRoleDenied;
+
+  /// No description provided for @callBlockerRoleFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not request call screening permission. Try again.'**
+  String get callBlockerRoleFailed;
+
+  /// No description provided for @callBlockerRoleUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not provide the call screening role.'**
+  String get callBlockerRoleUnavailable;
+
+  /// No description provided for @callBlockerSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save rules. Try again.'**
+  String get callBlockerSaveFailed;
+
+  /// No description provided for @callBlockerSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Default apps settings'**
+  String get callBlockerSettings;
+
+  /// No description provided for @callBlockerReauthorize.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-authorize'**
+  String get callBlockerReauthorize;
+
+  /// No description provided for @callBlockerNumbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers'**
+  String get callBlockerNumbers;
+
+  /// No description provided for @callBlockerPrefixes.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom prefixes'**
+  String get callBlockerPrefixes;
+
+  /// No description provided for @callBlockerPrefixesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches numbers that start with these digits. Enter 2–10 digits, for example 17, 400 or 95.'**
+  String get callBlockerPrefixesHint;
+
+  /// No description provided for @callBlockerAddPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Add prefix'**
+  String get callBlockerAddPrefix;
+
+  /// No description provided for @callBlockerPrefixInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Digits only, for example 17 or 400'**
+  String get callBlockerPrefixInputHint;
+
+  /// No description provided for @callBlockerPrefixInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a prefix with 2–10 digits.'**
+  String get callBlockerPrefixInvalid;
+
+  /// No description provided for @callBlockerPrefixDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'This prefix is already in the list.'**
+  String get callBlockerPrefixDuplicate;
+
+  /// No description provided for @callBlockerNoPrefixes.
+  ///
+  /// In en, this message translates to:
+  /// **'No prefixes added yet.'**
+  String get callBlockerNoPrefixes;
+
+  /// No description provided for @callBlockerExactNumbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Full numbers'**
+  String get callBlockerExactNumbers;
+
+  /// No description provided for @callBlockerExactHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches the complete number, for example 10016.'**
+  String get callBlockerExactHint;
+
+  /// No description provided for @callBlockerAddNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Add number'**
+  String get callBlockerAddNumber;
+
+  /// No description provided for @callBlockerNumberInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepts +86, spaces and hyphens'**
+  String get callBlockerNumberInputHint;
+
+  /// No description provided for @callBlockerNumberInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid number with 3–15 digits.'**
+  String get callBlockerNumberInvalid;
+
+  /// No description provided for @callBlockerNumberDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'This number is already in the list.'**
+  String get callBlockerNumberDuplicate;
+
+  /// No description provided for @callBlockerNoNumbers.
+  ///
+  /// In en, this message translates to:
+  /// **'No numbers added yet.'**
+  String get callBlockerNoNumbers;
+
+  /// No description provided for @callBlockerCities.
+  ///
+  /// In en, this message translates to:
+  /// **'Cities'**
+  String get callBlockerCities;
+
+  /// No description provided for @callBlockerCitiesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches the number\'s registered location, not the caller\'s current city. Mobile numbers use the first 7 digits; landlines use the area code.'**
+  String get callBlockerCitiesHint;
+
+  /// No description provided for @callBlockerCitySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search city or province'**
+  String get callBlockerCitySearch;
+
+  /// No description provided for @callBlockerCityMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile'**
+  String get callBlockerCityMobile;
+
+  /// No description provided for @callBlockerCityLandline.
+  ///
+  /// In en, this message translates to:
+  /// **'Landline'**
+  String get callBlockerCityLandline;
+
+  /// No description provided for @callBlockerCitySelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected cities'**
+  String get callBlockerCitySelected;
+
+  /// No description provided for @callBlockerCityClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear city rules'**
+  String get callBlockerCityClear;
+
+  /// No description provided for @callBlockerCityNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching cities.'**
+  String get callBlockerCityNoMatches;
+
+  /// No description provided for @callBlockerCityDataMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'City data could not be loaded.'**
+  String get callBlockerCityDataMissing;
+
+  /// No description provided for @callBlockerCityUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'If the location is unknown, other enabled rules still apply.'**
+  String get callBlockerCityUnknown;
+
+  /// No description provided for @callBlockerDataCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'Location data: {source} · {version} · {license}'**
+  String callBlockerDataCredit(String source, String version, String license);
+
+  /// No description provided for @callBlockerWhitelist.
+  ///
+  /// In en, this message translates to:
+  /// **'Whitelist'**
+  String get callBlockerWhitelist;
+
+  /// No description provided for @callBlockerWhitelistAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add whitelisted number'**
+  String get callBlockerWhitelistAdd;
+
+  /// No description provided for @callBlockerWhitelistHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Whitelisted numbers always ring, ahead of every blocking rule.'**
+  String get callBlockerWhitelistHint;
+
+  /// No description provided for @callBlockerWhitelistEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No whitelisted numbers yet.'**
+  String get callBlockerWhitelistEmpty;
+
+  /// No description provided for @callBlockerLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Block log'**
+  String get callBlockerLog;
+
+  /// No description provided for @callBlockerLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No blocked calls yet.'**
+  String get callBlockerLogEmpty;
+
+  /// No description provided for @callBlockerLogClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear log'**
+  String get callBlockerLogClear;
+
+  /// No description provided for @callBlockerLogClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all blocked-call records?'**
+  String get callBlockerLogClearConfirm;
+
+  /// No description provided for @callBlockerLogCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Block log cleared.'**
+  String get callBlockerLogCleared;
+
+  /// No description provided for @callBlockerLogRuleExact.
+  ///
+  /// In en, this message translates to:
+  /// **'Full number'**
+  String get callBlockerLogRuleExact;
+
+  /// No description provided for @callBlockerLogRuleSegment17x.
+  ///
+  /// In en, this message translates to:
+  /// **'17x prefix'**
+  String get callBlockerLogRuleSegment17x;
+
+  /// No description provided for @callBlockerLogRule400.
+  ///
+  /// In en, this message translates to:
+  /// **'400 number'**
+  String get callBlockerLogRule400;
+
+  /// No description provided for @callBlockerLogRulePrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Number prefix'**
+  String get callBlockerLogRulePrefix;
+
+  /// No description provided for @callBlockerLogRuleCityMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'City · Mobile'**
+  String get callBlockerLogRuleCityMobile;
+
+  /// No description provided for @callBlockerLogRuleCityLandline.
+  ///
+  /// In en, this message translates to:
+  /// **'City · Landline'**
+  String get callBlockerLogRuleCityLandline;
+
+  /// No description provided for @callBlockerLogDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Matched: {detail}'**
+  String callBlockerLogDetail(String detail);
+
+  /// No description provided for @callBlockerRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get callBlockerRefresh;
+
+  /// No description provided for @callBlockerSystemRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Android 10+ · SIM calls'**
+  String get callBlockerSystemRole;
 
   /// No description provided for @photoTitle.
   ///
