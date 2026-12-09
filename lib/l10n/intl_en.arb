@@ -308,6 +308,61 @@
   "networkLoadFailed": "Could not read network control status.",
   "networkRetry": "Retry",
   "networkAndroidOnly": "Network control is available on Android.",
+  "myNovels": "My novels",
+  "novelShelfEmpty": "No imported txt novels yet. Tap the top-right button to import one.",
+  "novelStartReading": "Start reading",
+  "novelContinueReading": "Continue · {percent}%",
+  "novelChapterProgress": "Chapter {current} of {total}",
+  "novelPreviousChapter": "Previous chapter",
+  "novelNextChapter": "Next chapter",
+  "novelCatalog": "Chapters",
+  "novelLoading": "Loading novel…",
+  "novelLoadFailed": "Could not load the novel: {error}",
+  "novelRetry": "Retry",
+  "novelFontSize": "Font size",
+  "novelTheme": "Background",
+  "novelNoContent": "This chapter is empty.",
+  "novelImport": "Import novel",
+  "novelImportSuccess": "Imported {count} novel(s)",
+  "novelImportFailed": "Import failed: {error}",
+  "@novelImportSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@novelImportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@novelContinueReading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "@novelChapterProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@novelLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "@networkActive": {
     "placeholders": {
       "count": {

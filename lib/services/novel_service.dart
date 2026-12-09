@@ -1,0 +1,343 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:enough_convert/gbk.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'novel_file_store.dart';
+
+/// 章节索引：只记录标题和正文区间，避免为整本书创建逐字对象。
+class NovelChapter {
+  const NovelChapter({
+    required this.title,
+    required this.contentStart,
+    required this.end,
+  });
+
+  final String title;
+  final int contentStart;
+  final int end;
+}
+
+/// 解析结果：正文常驻内存（约几 MB），章节只做轻量索引。
+class ParsedNovel {
+  const ParsedNovel({required this.text, required this.chapters});
+
+  final String text;
+  final List<NovelChapter> chapters;
+}
+
+/// 书架上的书籍信息。
+class NovelBook {
+  const NovelBook({
+    required this.id,
+    required this.path,
+    required this.title,
+    required this.author,
+  });
+
+  /// 进度存储使用的唯一标识。
+  final String id;
+
+  /// 导入后保存在应用目录中的本地文件路径。
+  final String path;
+  final String title;
+  final String author;
+}
+
+/// 阅读进度：章节下标 + 章内句子/字下标，用于精确恢复到上一页。
+class NovelProgress {
+  const NovelProgress({
+    required this.chapter,
+    required this.sentenceIndex,
+    required this.wordIndex,
+    required this.total,
+    required this.chapterTitle,
+    required this.percent,
+  });
+
+  final int chapter;
+  final int sentenceIndex;
+  final int wordIndex;
+  final int total;
+  final String chapterTitle;
+
+  /// 全书进度百分比（0-100）。
+  final double percent;
+}
+
+/// txt 小说加载、解码、章节解析与阅读进度存储。
+class NovelService {
+  NovelService._();
+
+  static const double minFontSize = 14;
+  static const double maxFontSize = 30;
+  static const double defaultFontSize = 18;
+
+  static const String _fontSizeKey = 'novel_reader_font_size';
+  static const String _themeKey = 'novel_reader_theme';
+
+  /// 章节标题：第X章/节/回/卷，以及常见的非编号章节。
+  static final RegExp _chapterPattern = RegExp(
+    r'^[ \t\u3000]*(第\s*[0-9０-９零〇○一二三四五六七八九十百千万两]+\s*[章节回卷][^\r\n]*'
+    r'|序章[^\r\n]*|序言[^\r\n]*|楔子[^\r\n]*|引子[^\r\n]*|番外[^\r\n]*)',
+    multiLine: true,
+  );
+
+  /// 列出用户导入的 txt（按导入时间从新到旧）。
+  static Future<List<NovelBook>> listBooks() async {
+    try {
+      final paths = await NovelFileStore.listFiles();
+      return paths.map(_bookFromFile).toList(growable: false);
+    } on Object {
+      // 不支持文件系统的平台返回空书架。
+      return const <NovelBook>[];
+    }
+  }
+
+  static NovelBook _bookFromFile(String path) {
+    final fileName = path.split(RegExp(r'[/\\]')).last;
+    final baseName = fileName.toLowerCase().endsWith('.txt')
+        ? fileName.substring(0, fileName.length - 4)
+        : fileName;
+    final parts = baseName.split('_');
+    final title = parts.first.trim();
+    final author = parts.length > 1 ? parts.sublist(1).join('_').trim() : '';
+    return NovelBook(
+      id: 'file:$path',
+      path: path,
+      title: title.isEmpty ? baseName : title,
+      author: author,
+    );
+  }
+
+  /// 把用户选择的 txt 保存到应用目录，返回导入后的书籍信息。
+  static Future<NovelBook> importBook({
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final savedPath = await NovelFileStore.importBytes(bytes, fileName);
+    return _bookFromFile(savedPath);
+  }
+
+  /// 读取并解析整本小说。解码和正则匹配都放到 isolate，避免首开卡顿。
+  static Future<ParsedNovel> load(NovelBook book) async {
+    final bytes = await NovelFileStore.readBytes(book.path);
+    return compute(parseNovelBytes, bytes);
+  }
+
+  /// 取某一章的正文文本（不含章节标题）。
+  static String chapterText(ParsedNovel novel, int chapterIndex) {
+    if (novel.chapters.isEmpty) {
+      return '';
+    }
+    final safeIndex = chapterIndex.clamp(0, novel.chapters.length - 1).toInt();
+    final chapter = novel.chapters[safeIndex];
+    final start = chapter.contentStart.clamp(0, novel.text.length).toInt();
+    final end = chapter.end.clamp(start, novel.text.length).toInt();
+    return novel.text.substring(start, end);
+  }
+
+  static String _progressKey(String bookId) => 'novel_progress_$bookId';
+
+  static Future<NovelProgress?> loadProgress(String bookId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_progressKey(bookId));
+    if (raw == null) {
+      return null;
+    }
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final chapter = (map['chapter'] as num?)?.toInt() ?? 0;
+      final total = (map['total'] as num?)?.toInt() ?? 0;
+      final percent = (map['percent'] as num?)?.toDouble() ??
+          ((chapter + ((map['fraction'] as num?)?.toDouble() ?? 0)) /
+                  (total <= 0 ? 1 : total) *
+                  100)
+              .clamp(0, 100)
+              .toDouble();
+      return NovelProgress(
+        chapter: chapter,
+        sentenceIndex: (map['sentenceIndex'] as num?)?.toInt() ?? 0,
+        wordIndex: (map['wordIndex'] as num?)?.toInt() ?? 0,
+        total: total,
+        chapterTitle: map['chapterTitle'] as String? ?? '',
+        percent: percent,
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  static Future<void> saveProgress(
+    String bookId, {
+    required int chapter,
+    required int sentenceIndex,
+    required int wordIndex,
+    required int total,
+    required String chapterTitle,
+    required double percent,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _progressKey(bookId),
+      jsonEncode({
+        'chapter': chapter,
+        'sentenceIndex': sentenceIndex,
+        'wordIndex': wordIndex,
+        'total': total,
+        'chapterTitle': chapterTitle,
+        'percent': percent,
+      }),
+    );
+  }
+
+  static Future<double> loadFontSize() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getDouble(_fontSizeKey) ?? defaultFontSize;
+  }
+
+  static Future<void> saveFontSize(double size) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_fontSizeKey, size);
+  }
+
+  static Future<int> loadThemeIndex() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_themeKey) ?? 0;
+  }
+
+  static Future<void> saveThemeIndex(int index) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_themeKey, index);
+  }
+}
+
+/// 在 isolate 中执行：解码字节 + 正则提取章节。
+ParsedNovel parseNovelBytes(Uint8List bytes) {
+  final text = _decodeNovelBytes(bytes);
+  return ParsedNovel(text: text, chapters: _splitChapters(text));
+}
+
+String _decodeNovelBytes(Uint8List bytes) {
+  if (bytes.isEmpty) {
+    return '';
+  }
+  // UTF-8 BOM
+  if (bytes.length >= 3 &&
+      bytes[0] == 0xEF &&
+      bytes[1] == 0xBB &&
+      bytes[2] == 0xBF) {
+    return utf8.decode(bytes.sublist(3), allowMalformed: true);
+  }
+  // UTF-16 BOM
+  if (bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) {
+    return _decodeUtf16(bytes, 2, Endian.little);
+  }
+  if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
+    return _decodeUtf16(bytes, 2, Endian.big);
+  }
+  try {
+    return utf8.decode(bytes);
+  } on FormatException {
+    // 兼容 GBK/GB18030 编码的旧 txt，无法识别时再用替换字符兜底。
+    try {
+      return const GbkCodec(allowInvalid: true).decode(bytes);
+    } on Object {
+      return utf8.decode(bytes, allowMalformed: true);
+    }
+  }
+}
+
+String _decodeUtf16(Uint8List bytes, int offset, Endian endian) {
+  final length = (bytes.length - offset) ~/ 2;
+  if (length <= 0) {
+    return '';
+  }
+  final data = ByteData.sublistView(bytes);
+  final codeUnits = Uint16List(length);
+  for (var i = 0; i < length; i++) {
+    codeUnits[i] = data.getUint16(offset + i * 2, endian);
+  }
+  return String.fromCharCodes(codeUnits);
+}
+
+List<NovelChapter> _splitChapters(String text) {
+  final matches = NovelService._chapterPattern.allMatches(text).toList();
+  if (matches.isEmpty) {
+    return _chunkChapters(text);
+  }
+  final chapters = <NovelChapter>[];
+  final firstStart = matches.first.start;
+  if (firstStart > 0 && text.substring(0, firstStart).trim().isNotEmpty) {
+    chapters.add(
+      NovelChapter(title: '前言', contentStart: 0, end: firstStart),
+    );
+  }
+
+  // 有些 txt 会先输出一行干净的“第X章 标题”，紧接着一行把标题和首句拼在一起，
+  // 这两行要合并成一章，否则会出现空章节，重新进入时停留在“本章暂无内容”。
+  String? pendingTitle;
+  for (var i = 0; i < matches.length; i++) {
+    final match = matches[i];
+    final end = i + 1 < matches.length ? matches[i + 1].start : text.length;
+    final rawTitle = match.group(0)!;
+    final title = rawTitle.trim();
+
+    if (text.substring(match.end, end).trim().isEmpty) {
+      pendingTitle = title;
+      continue;
+    }
+
+    var chapterTitle = title;
+    var contentStart = match.end;
+    if (pendingTitle != null && title.startsWith(pendingTitle)) {
+      chapterTitle = pendingTitle;
+      final titleOffset = rawTitle.indexOf(pendingTitle);
+      if (titleOffset >= 0) {
+        contentStart = match.start + titleOffset + pendingTitle.length;
+        while (contentStart < end) {
+          final unit = text.codeUnitAt(contentStart);
+          if (unit == 0x20 || unit == 0x09 || unit == 0x3000) {
+            contentStart++;
+          } else {
+            break;
+          }
+        }
+      }
+    }
+    pendingTitle = null;
+    chapters.add(
+      NovelChapter(
+        title: chapterTitle,
+        contentStart: contentStart,
+        end: end,
+      ),
+    );
+  }
+  return chapters;
+}
+
+/// 没有识别到章节标题时，按字符数切块，避免整本书一次性渲染。
+List<NovelChapter> _chunkChapters(String text) {
+  const chunkSize = 3000;
+  final chapters = <NovelChapter>[];
+  var start = 0;
+  var index = 1;
+  while (start < text.length) {
+    var end = (start + chunkSize).clamp(0, text.length).toInt();
+    if (end < text.length) {
+      final newline = text.indexOf('\n', end);
+      if (newline != -1 && newline - end < 500) {
+        end = newline;
+      }
+    }
+    chapters.add(
+      NovelChapter(title: '第$index节', contentStart: start, end: end),
+    );
+    start = end;
+    index++;
+  }
+  return chapters;
+}

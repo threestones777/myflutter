@@ -1148,6 +1148,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Network control is available on Android.'**
   String get networkAndroidOnly;
+
+  /// No description provided for @myNovels.
+  ///
+  /// In en, this message translates to:
+  /// **'My novels'**
+  String get myNovels;
+
+  /// No description provided for @novelShelfEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No imported txt novels yet. Tap the top-right button to import one.'**
+  String get novelShelfEmpty;
+
+  /// No description provided for @novelStartReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Start reading'**
+  String get novelStartReading;
+
+  /// No description provided for @novelContinueReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue · {percent}%'**
+  String novelContinueReading(int percent);
+
+  /// No description provided for @novelChapterProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter {current} of {total}'**
+  String novelChapterProgress(int current, int total);
+
+  /// No description provided for @novelPreviousChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous chapter'**
+  String get novelPreviousChapter;
+
+  /// No description provided for @novelNextChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Next chapter'**
+  String get novelNextChapter;
+
+  /// No description provided for @novelCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get novelCatalog;
+
+  /// No description provided for @novelLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading novel…'**
+  String get novelLoading;
+
+  /// No description provided for @novelLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the novel: {error}'**
+  String novelLoadFailed(String error);
+
+  /// No description provided for @novelRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get novelRetry;
+
+  /// No description provided for @novelFontSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Font size'**
+  String get novelFontSize;
+
+  /// No description provided for @novelTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get novelTheme;
+
+  /// No description provided for @novelNoContent.
+  ///
+  /// In en, this message translates to:
+  /// **'This chapter is empty.'**
+  String get novelNoContent;
+
+  /// No description provided for @novelImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import novel'**
+  String get novelImport;
+
+  /// No description provided for @novelImportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} novel(s)'**
+  String novelImportSuccess(int count);
+
+  /// No description provided for @novelImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed: {error}'**
+  String novelImportFailed(String error);
 }
 
 class _AppLocalizationsDelegate

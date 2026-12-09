@@ -585,4 +585,66 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get networkAndroidOnly => 'Network control is available on Android.';
+
+  @override
+  String get myNovels => 'My novels';
+
+  @override
+  String get novelShelfEmpty =>
+      'No imported txt novels yet. Tap the top-right button to import one.';
+
+  @override
+  String get novelStartReading => 'Start reading';
+
+  @override
+  String novelContinueReading(int percent) {
+    return 'Continue · $percent%';
+  }
+
+  @override
+  String novelChapterProgress(int current, int total) {
+    return 'Chapter $current of $total';
+  }
+
+  @override
+  String get novelPreviousChapter => 'Previous chapter';
+
+  @override
+  String get novelNextChapter => 'Next chapter';
+
+  @override
+  String get novelCatalog => 'Chapters';
+
+  @override
+  String get novelLoading => 'Loading novel…';
+
+  @override
+  String novelLoadFailed(String error) {
+    return 'Could not load the novel: $error';
+  }
+
+  @override
+  String get novelRetry => 'Retry';
+
+  @override
+  String get novelFontSize => 'Font size';
+
+  @override
+  String get novelTheme => 'Background';
+
+  @override
+  String get novelNoContent => 'This chapter is empty.';
+
+  @override
+  String get novelImport => 'Import novel';
+
+  @override
+  String novelImportSuccess(int count) {
+    return 'Imported $count novel(s)';
+  }
+
+  @override
+  String novelImportFailed(String error) {
+    return 'Import failed: $error';
+  }
 }

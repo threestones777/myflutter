@@ -16,6 +16,7 @@ import 'pages/otp.dart';
 import 'pages/product_details.dart';
 import 'pages/my_profile.dart';
 import 'pages/getwidget.dart';
+import 'pages/profile.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -85,6 +86,13 @@ class MyApp extends StatelessWidget {
                     as Map<String, dynamic>?;
             final videoUrl = arguments?['videoUrl'] as String? ?? '';
             return MyVideoPlayer(videoUrl: videoUrl);
+          },
+          '/videos': (context) {
+            final l10n = AppLocalizations.of(context);
+            return Scaffold(
+              appBar: AppBar(title: Text(l10n.video)),
+              body: SafeArea(child: ProfilePage()),
+            );
           },
           // GetWidget 7 reads the legacy Material theme and localizations.
           // ignore: deprecated_member_use

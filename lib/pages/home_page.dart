@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import './index.dart';
 import './list_page.dart';
 import './network_control.dart';
-import './profile.dart';
+import './novel_shelf.dart';
 
 class HomePage extends StatefulWidget {
   @override
@@ -28,7 +28,7 @@ class _HomePageState extends State<HomePage> {
       Index(),
       ListPage(),
       const NetworkControlPage(),
-      ProfilePage(),
+      const NovelShelfPage(),
     ];
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -57,8 +57,8 @@ class _HomePageState extends State<HomePage> {
               label: l10n.networkControl,
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.video_call),
-              label: l10n.myVideos,
+              icon: Icon(Icons.auto_stories),
+              label: l10n.myNovels,
             ),
           ],
           selectedItemColor: _actionColor,
@@ -176,10 +176,8 @@ class _HomePageState extends State<HomePage> {
                   leading: Icon(Icons.video_call),
                   title: Text(l10n.video),
                   onTap: () {
-                    setState(() {
-                      Navigator.pop(context);
-                      _currentIndex = 3;
-                    });
+                    Scaffold.of(drawerContext).closeDrawer();
+                    Navigator.pushNamed(drawerContext, '/videos');
                   },
                 ),
                 ListTile(

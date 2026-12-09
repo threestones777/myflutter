@@ -575,4 +575,65 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get networkAndroidOnly => '联网控制支持 Android。';
+
+  @override
+  String get myNovels => '我的小说';
+
+  @override
+  String get novelShelfEmpty => '还没有导入 txt 小说，点击右上角按钮导入。';
+
+  @override
+  String get novelStartReading => '开始阅读';
+
+  @override
+  String novelContinueReading(int percent) {
+    return '继续阅读 · $percent%';
+  }
+
+  @override
+  String novelChapterProgress(int current, int total) {
+    return '第 $current / $total 章';
+  }
+
+  @override
+  String get novelPreviousChapter => '上一章';
+
+  @override
+  String get novelNextChapter => '下一章';
+
+  @override
+  String get novelCatalog => '目录';
+
+  @override
+  String get novelLoading => '正在加载小说…';
+
+  @override
+  String novelLoadFailed(String error) {
+    return '加载小说失败：$error';
+  }
+
+  @override
+  String get novelRetry => '重试';
+
+  @override
+  String get novelFontSize => '字号';
+
+  @override
+  String get novelTheme => '背景';
+
+  @override
+  String get novelNoContent => '本章暂无内容。';
+
+  @override
+  String get novelImport => '导入小说';
+
+  @override
+  String novelImportSuccess(int count) {
+    return '已导入 $count 本小说';
+  }
+
+  @override
+  String novelImportFailed(String error) {
+    return '导入失败：$error';
+  }
 }

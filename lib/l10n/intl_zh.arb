@@ -174,5 +174,60 @@
   "networkApplyFailed": "更新联网权限失败，请重试。",
   "networkLoadFailed": "无法读取联网控制状态。",
   "networkRetry": "重试",
-  "networkAndroidOnly": "联网控制支持 Android。"
+  "networkAndroidOnly": "联网控制支持 Android。",
+  "myNovels": "我的小说",
+  "novelShelfEmpty": "还没有导入 txt 小说，点击右上角按钮导入。",
+  "novelStartReading": "开始阅读",
+  "novelContinueReading": "继续阅读 · {percent}%",
+  "novelChapterProgress": "第 {current} / {total} 章",
+  "novelPreviousChapter": "上一章",
+  "novelNextChapter": "下一章",
+  "novelCatalog": "目录",
+  "novelLoading": "正在加载小说…",
+  "novelLoadFailed": "加载小说失败：{error}",
+  "novelRetry": "重试",
+  "novelFontSize": "字号",
+  "novelTheme": "背景",
+  "novelNoContent": "本章暂无内容。",
+  "novelImport": "导入小说",
+  "novelImportSuccess": "已导入 {count} 本小说",
+  "novelImportFailed": "导入失败：{error}",
+  "@novelImportSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@novelImportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@novelContinueReading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "@novelChapterProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@novelLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }
