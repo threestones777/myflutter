@@ -13,7 +13,7 @@ internal object PhoneNumberNormalizer {
     fun normalizeUserNumber(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
         val canonical = canonicalize(raw, raw.trimStart().startsWith("+86")) ?: return null
-        return canonical.takeIf { it.length in 3..15 }
+        return canonical.takeIf { it.length in 3..20 }
     }
 
     private fun canonicalize(raw: String, explicitPlus86: Boolean): String? {
@@ -27,7 +27,7 @@ internal object PhoneNumberNormalizer {
             digits = digits.substring(2)
             strippedCountry = true
         }
-        if (digits.isEmpty() || digits.length > 15) return null
+        if (digits.isEmpty() || digits.length > 20) return null
         if (digits.length == 11 && digits[0] == '1') return digits
         if (strippedCountry && digits[0] != '0' && digits.length in 10..11 &&
             !(digits.length == 10 && (digits.startsWith("400") || digits.startsWith("800")))
@@ -43,6 +43,7 @@ internal object CallBlockerRule {
     const val PREFIX = "prefix"
     const val CITY_MOBILE = "cityMobile"
     const val CITY_LANDLINE = "cityLandline"
+    const val SMS_KEYWORD = "smsKeyword"
 }
 
 internal data class BlockHit(val rule: String, val detail: String)
@@ -54,11 +55,14 @@ internal data class CallBlockerConfig(
     val whitelist: Set<String> = emptySet(),
     val citiesMobile: Set<String> = emptySet(),
     val citiesLandline: Set<String> = emptySet(),
+    val keywords: List<String> = emptyList(),
 ) {
     companion object {
         private const val MAX_NUMBERS = 200
         private const val MAX_PREFIXES = 50
         private const val MAX_CITIES = 500
+        private const val MAX_KEYWORDS = 50
+        private const val MAX_KEYWORD_LENGTH = 30
 
         val DEFAULT_PREFIXES = listOf("17", "400")
         val DEFAULT_EXACT_NUMBERS = setOf("10016")
@@ -88,6 +92,17 @@ internal data class CallBlockerConfig(
                 if (id.contains('|') && id.length in 1..80) result.add(id)
             }
             return result.take(MAX_CITIES).toCollection(LinkedHashSet())
+        }
+
+        fun sanitizeKeywords(values: Iterable<*>?): List<String> {
+            val result = LinkedHashSet<String>()
+            values?.forEach { value ->
+                val keyword = (value as? String)?.trim() ?: return@forEach
+                if (keyword.isNotEmpty() && keyword.length <= MAX_KEYWORD_LENGTH) {
+                    result.add(keyword)
+                }
+            }
+            return result.take(MAX_KEYWORDS)
         }
     }
 }
@@ -122,4 +137,23 @@ internal object CallBlockerMatcher {
     }
 
     fun isMobile(number: String) = number.length == 11 && number[0] == '1'
+}
+
+internal object SmsBlockerMatcher {
+    fun match(number: String?, body: String, config: CallBlockerConfig): BlockHit? {
+        if (!config.enabled) return null
+        if (number != null) {
+            if (number in config.whitelist) return null
+            if (number in config.exactNumbers) {
+                return BlockHit(CallBlockerRule.EXACT, number)
+            }
+            val prefix = config.prefixes
+                .filter { number.startsWith(it) }
+                .maxByOrNull { it.length }
+            if (prefix != null) return BlockHit(CallBlockerRule.PREFIX, prefix)
+        }
+        val keyword = config.keywords.firstOrNull { body.contains(it, ignoreCase = true) }
+        if (keyword != null) return BlockHit(CallBlockerRule.SMS_KEYWORD, keyword)
+        return null
+    }
 }

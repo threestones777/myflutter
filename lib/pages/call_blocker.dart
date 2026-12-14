@@ -21,6 +21,8 @@ const _dangerTint = Color(0xFFFBEAEA);
 const _danger = Color(0xFFB34A42);
 const _hintStyle = TextStyle(fontSize: 12, color: _textSecondary, height: 1.4);
 
+enum _BlockerMode { call, sms }
+
 class CallBlockerPage extends StatefulWidget {
   const CallBlockerPage({super.key});
 
@@ -41,9 +43,12 @@ class _CallBlockerPageState extends State<CallBlockerPage>
 
   bool _enabled = false;
   bool _roleHeld = false;
+  bool _smsDefault = false;
+  _BlockerMode _mode = _BlockerMode.call;
   List<String> _prefixes = [];
   List<String> _exact = [];
   List<String> _whitelist = [];
+  List<String> _keywords = [];
   Set<String> _citiesMobile = {};
   Set<String> _citiesLandline = {};
   List<BlockLogRecord> _log = [];
@@ -168,10 +173,12 @@ class _CallBlockerPageState extends State<CallBlockerPage>
   void _applyState(CallBlockerState state, {bool notify = true}) {
     _supported = state.supported;
     _roleHeld = state.roleHeld;
+    _smsDefault = state.smsDefault;
     _enabled = state.enabled;
     _prefixes = state.prefixes.toList()..sort();
     _exact = state.exactNumbers.toList()..sort();
     _whitelist = state.whitelist.toList()..sort();
+    _keywords = state.keywords.toList();
     _citiesMobile = state.citiesMobile.toSet();
     _citiesLandline = state.citiesLandline.toSet();
     _log = List.of(state.blockLog);
@@ -180,6 +187,43 @@ class _CallBlockerPageState extends State<CallBlockerPage>
 
   Future<bool> _requestRole() =>
       _service.requestRole().timeout(const Duration(minutes: 3));
+
+  Future<void> _requestSmsRole() async {
+    try {
+      final granted = await _service
+          .requestSmsRole()
+          .timeout(const Duration(minutes: 3));
+      if (!mounted) return;
+      if (!granted) {
+        _showSnack(AppLocalizations.of(context).callBlockerSmsRoleDenied);
+      }
+      await _refreshFromNative();
+    } on TimeoutException {
+      if (mounted) {
+        _showSnack(AppLocalizations.of(context).callBlockerRoleFailed);
+      }
+    } on MissingPluginException {
+      if (mounted) {
+        _showSnack(AppLocalizations.of(context).callBlockerLoadFailed);
+      }
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      _showSnack(
+        switch (error.code) {
+          'role_unavailable' => l10n.callBlockerSmsRoleUnavailable,
+          'permission_denied' => l10n.callBlockerSmsRoleDenied,
+          'unsupported' => l10n.callBlockerAndroidOnly,
+          _ => l10n.callBlockerRoleFailed,
+        },
+      );
+      await _refreshFromNative();
+    } catch (_) {
+      if (mounted) {
+        _showSnack(AppLocalizations.of(context).callBlockerRoleFailed);
+      }
+    }
+  }
 
   Future<void> _changeEnabled(bool value) async {
     if (_toggling) return;
@@ -252,6 +296,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
         whitelist: _whitelist,
         citiesMobile: _citiesMobile,
         citiesLandline: _citiesLandline,
+        keywords: _keywords,
       );
       if (!mounted || sequence != _saveSequence) return;
       setState(() => _applyState(state, notify: false));
@@ -282,6 +327,11 @@ class _CallBlockerPageState extends State<CallBlockerPage>
 
   void _removeWhitelist(String number) {
     setState(() => _whitelist.remove(number));
+    unawaited(_persistRules());
+  }
+
+  void _removeKeyword(String keyword) {
+    setState(() => _keywords.remove(keyword));
     unawaited(_persistRules());
   }
 
@@ -383,8 +433,32 @@ class _CallBlockerPageState extends State<CallBlockerPage>
     unawaited(_persistRules());
   }
 
+  Future<void> _addKeyword() async {
+    final l10n = AppLocalizations.of(context);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _NumberDialog(
+        title: l10n.callBlockerAddKeyword,
+        hint: l10n.callBlockerKeywordInputHint,
+        invalidMessage: l10n.callBlockerKeywordInvalid,
+        parser: normalizeKeyword,
+        keyboardType: TextInputType.text,
+        validator: (keyword) {
+          if (_keywords.contains(keyword)) {
+            return l10n.callBlockerKeywordDuplicate;
+          }
+          return null;
+        },
+      ),
+    );
+    if (value == null || !mounted) return;
+    setState(() => _keywords.add(value));
+    unawaited(_persistRules());
+  }
+
   Future<void> _clearLog() async {
     final l10n = AppLocalizations.of(context);
+    final sms = _mode == _BlockerMode.sms;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -393,7 +467,11 @@ class _CallBlockerPageState extends State<CallBlockerPage>
           l10n.callBlockerLogClear,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
-        content: Text(l10n.callBlockerLogClearConfirm),
+        content: Text(
+          sms
+              ? l10n.callBlockerSmsLogClearConfirm
+              : l10n.callBlockerLogClearConfirm,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -409,7 +487,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
     );
     if (confirmed != true || !mounted) return;
     try {
-      final state = await _service.clearBlockLog();
+      final state = await _service.clearBlockLog(type: sms ? 'sms' : 'call');
       if (!mounted) return;
       setState(() => _applyState(state, notify: false));
       _showSnack(l10n.callBlockerLogCleared);
@@ -498,13 +576,23 @@ class _CallBlockerPageState extends State<CallBlockerPage>
                     child: _buildHero(l10n, statusBar),
                   ),
                   Expanded(
-                    child: TabBarView(
-                      children: [
-                        _buildNumbersTab(l10n),
-                        _buildCitiesTab(l10n),
-                        _buildWhitelistTab(l10n),
-                        _buildLogTab(l10n),
-                      ],
+                    child: Transform.translate(
+                      offset: Offset(0, -statusBar),
+                      child: TabBarView(
+                        children: _mode == _BlockerMode.call
+                            ? [
+                                _buildNumbersTab(l10n),
+                                _buildCitiesTab(l10n),
+                                _buildWhitelistTab(l10n),
+                                _buildLogTab(l10n),
+                              ]
+                            : [
+                                _buildNumbersTab(l10n),
+                                _buildKeywordsTab(l10n),
+                                _buildWhitelistTab(l10n),
+                                _buildLogTab(l10n),
+                              ],
+                      ),
                     ),
                   ),
                 ],
@@ -517,17 +605,8 @@ class _CallBlockerPageState extends State<CallBlockerPage>
   }
 
   Widget _buildHero(AppLocalizations l10n, double statusBar) {
-    final revoked = _enabled && !_roleHeld;
-    final status = revoked
-        ? l10n.callBlockerRoleRevoked
-        : _enabled
-        ? l10n.callBlockerEnabled
-        : l10n.callBlockerDisabled;
-    final statusColor = revoked
-        ? _warning
-        : _enabled
-        ? _mint
-        : Colors.white70;
+    final revoked =
+        _mode == _BlockerMode.call && _enabled && !_roleHeld;
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -537,82 +616,47 @@ class _CallBlockerPageState extends State<CallBlockerPage>
         ),
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
-      padding: EdgeInsets.fromLTRB(20, statusBar + 14, 20, 16),
+      padding: EdgeInsets.fromLTRB(18, statusBar + 8, 18, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(
-                child: Text(
-                  l10n.callBlocker,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                child: Text(
-                  l10n.callBlockerSystemRole,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
-                      status,
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
-                        color: statusColor,
-                        height: 1.3,
+                    _buildRoleChip(l10n),
+                    IconButton(
+                      key: const ValueKey('blocker-info-button'),
+                      icon: const Icon(
+                        Icons.info_outline,
+                        size: 17,
+                        color: Colors.white70,
+                      ),
+                      tooltip: l10n.callBlocker,
+                      onPressed: () => _showHeroNotes(l10n),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        _buildRoleChip(l10n),
-                        if (revoked)
-                          TextButton(
-                            onPressed: _toggling
-                                ? null
-                                : () => _changeEnabled(true),
-                            style: TextButton.styleFrom(
-                              foregroundColor: _mint,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: Text(l10n.callBlockerReauthorize),
-                          ),
-                      ],
-                    ),
+                    if (revoked)
+                      TextButton(
+                        onPressed: _toggling
+                            ? null
+                            : () => _changeEnabled(true),
+                        style: TextButton.styleFrom(
+                          foregroundColor: _mint,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(l10n.callBlockerReauthorize),
+                      ),
                   ],
                 ),
               ),
@@ -641,36 +685,56 @@ class _CallBlockerPageState extends State<CallBlockerPage>
                 ),
             ],
           ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              children: [
-                _buildHeroNote(
-                  Icons.shield_outlined,
-                  _enabled
-                      ? l10n.callBlockerPrivacy
-                      : l10n.callBlockerEnableHint,
-                ),
-                const SizedBox(height: 6),
-                _buildHeroNote(Icons.schedule, l10n.callBlockerFailOpen),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
+          _buildModeSwitch(l10n),
+          const SizedBox(height: 10),
           _buildTabs(l10n),
         ],
       ),
     );
   }
 
-  Widget _buildRoleChip(AppLocalizations l10n) {
-    final color = _roleHeld ? _mint : _warning;
+  Widget _buildModeSwitch(AppLocalizations l10n) {
     return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _ModeOption(
+              key: const ValueKey('blocker-mode-call'),
+              icon: Icons.call_outlined,
+              label: l10n.callBlockerModeCall,
+              selected: _mode == _BlockerMode.call,
+              onTap: () => setState(() => _mode = _BlockerMode.call),
+            ),
+          ),
+          const SizedBox(width: 3),
+          Expanded(
+            child: _ModeOption(
+              key: const ValueKey('blocker-mode-sms'),
+              icon: Icons.sms_outlined,
+              label: l10n.callBlockerModeSms,
+              selected: _mode == _BlockerMode.sms,
+              onTap: () => setState(() => _mode = _BlockerMode.sms),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRoleChip(AppLocalizations l10n) {
+    final sms = _mode == _BlockerMode.sms;
+    final held = sms ? _smsDefault : _roleHeld;
+    final color = held ? _mint : _warning;
+    final label = held
+        ? (sms ? l10n.callBlockerSmsRoleHeld : l10n.callBlockerRoleHeld)
+        : (sms ? l10n.callBlockerSmsRoleMissing : l10n.callBlockerRoleMissing);
+    final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.16),
@@ -680,13 +744,13 @@ class _CallBlockerPageState extends State<CallBlockerPage>
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            _roleHeld ? Icons.verified_outlined : Icons.error_outline,
+            held ? Icons.verified_outlined : Icons.error_outline,
             size: 14,
             color: color,
           ),
           const SizedBox(width: 5),
           Text(
-            _roleHeld ? l10n.callBlockerRoleHeld : l10n.callBlockerRoleMissing,
+            label,
             style: const TextStyle(
               fontSize: 12,
               color: Colors.white,
@@ -696,23 +760,83 @@ class _CallBlockerPageState extends State<CallBlockerPage>
         ],
       ),
     );
+    if (!held) return chip;
+    return GestureDetector(
+      key: const ValueKey('blocker-role-chip'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _showRoleRevokeGuide(l10n, sms: sms),
+      child: chip,
+    );
   }
 
-  Widget _buildHeroNote(IconData icon, String text) {
+  void _showRoleRevokeGuide(AppLocalizations l10n, {required bool sms}) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(
+          l10n.callBlockerRoleRevokeTitle,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          sms
+              ? l10n.callBlockerRoleRevokeBodySms
+              : l10n.callBlockerRoleRevokeBodyCall,
+          style: const TextStyle(fontSize: 13.5, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.close),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              unawaited(_openSettings());
+            },
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            child: Text(l10n.callBlockerSettings),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showHeroNotes(AppLocalizations l10n) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.callBlocker),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildDialogNote(
+              Icons.shield_outlined,
+              _enabled ? l10n.callBlockerPrivacy : l10n.callBlockerEnableHint,
+            ),
+            const SizedBox(height: 10),
+            _buildDialogNote(Icons.schedule, l10n.callBlockerFailOpen),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.confirm),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDialogNote(IconData icon, String text) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 14, color: Colors.white70),
-        const SizedBox(width: 8),
+        Icon(icon, size: 17, color: _navColor),
+        const SizedBox(width: 10),
         Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontSize: 11.5,
-              color: Colors.white70,
-              height: 1.4,
-            ),
-          ),
+          child: Text(text, style: const TextStyle(fontSize: 13, height: 1.4)),
         ),
       ],
     );
@@ -720,10 +844,10 @@ class _CallBlockerPageState extends State<CallBlockerPage>
 
   Widget _buildTabs(AppLocalizations l10n) {
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: TabBar(
         isScrollable: false,
@@ -731,7 +855,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
         indicatorSize: TabBarIndicatorSize.tab,
         indicator: BoxDecoration(
           color: _navColor,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(13),
         ),
         labelColor: Colors.white,
         unselectedLabelColor: _textSecondary,
@@ -746,10 +870,12 @@ class _CallBlockerPageState extends State<CallBlockerPage>
           height: 1.15,
         ),
         tabs: [
-          _buildTab(Icons.dialpad_outlined, l10n.callBlockerNumbers),
-          _buildTab(Icons.location_city_outlined, l10n.callBlockerCities),
+          _buildTab(Icons.dialpad_outlined, l10n.callBlockerNumbersTab),
+          _mode == _BlockerMode.call
+              ? _buildTab(Icons.location_city_outlined, l10n.callBlockerCities)
+              : _buildTab(Icons.tag, l10n.callBlockerKeywordsTab),
           _buildTab(Icons.verified_user_outlined, l10n.callBlockerWhitelist),
-          _buildTab(Icons.history, l10n.callBlockerLog),
+          _buildTab(Icons.history, l10n.callBlockerLogTab),
         ],
       ),
     );
@@ -757,12 +883,12 @@ class _CallBlockerPageState extends State<CallBlockerPage>
 
   Widget _buildTab(IconData icon, String label) {
     return Tab(
-      height: 50,
+      height: 42,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 18),
-          const SizedBox(height: 3),
+          Icon(icon, size: 17),
+          const SizedBox(height: 2),
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
       ),
@@ -770,9 +896,15 @@ class _CallBlockerPageState extends State<CallBlockerPage>
   }
 
   Widget _buildNumbersTab(AppLocalizations l10n) {
+    final sms = _mode == _BlockerMode.sms;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
       children: [
+        ..._smsRoleNotice(l10n),
+        if (sms) ...[
+          _InfoNote(icon: Icons.swap_vert, text: l10n.callBlockerSmsSharedRules),
+          const SizedBox(height: 12),
+        ],
         _SectionCard(
           icon: Icons.segment,
           title: l10n.callBlockerPrefixes,
@@ -820,7 +952,101 @@ class _CallBlockerPageState extends State<CallBlockerPage>
         const SizedBox(height: 14),
         _InfoNote(
           icon: Icons.filter_alt_outlined,
-          text: l10n.callBlockerMatchOrder,
+          text: sms ? l10n.callBlockerSmsMatchOrder : l10n.callBlockerMatchOrder,
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _smsRoleNotice(AppLocalizations l10n) {
+    if (_mode != _BlockerMode.sms || _smsDefault) return const [];
+    return [
+      _Surface(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: _tint,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(
+                    Icons.sms_failed_outlined,
+                    size: 18,
+                    color: _accent,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    l10n.callBlockerSmsRoleMissing,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: _textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(l10n.callBlockerSmsRoleBody, style: _hintStyle),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(
+                onPressed: _requestSmsRole,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _accent,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  l10n.callBlockerSmsRoleAction,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+    ];
+  }
+
+  Widget _buildKeywordsTab(AppLocalizations l10n) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
+      children: [
+        ..._smsRoleNotice(l10n),
+        _SectionCard(
+          icon: Icons.tag,
+          title: l10n.callBlockerKeywords,
+          subtitle: l10n.callBlockerKeywordsHint,
+          badge: _keywords.length,
+          trailing: _AddButton(
+            tooltip: l10n.callBlockerAddKeyword,
+            onPressed: _addKeyword,
+          ),
+          child: _keywords.isEmpty
+              ? Text(l10n.callBlockerNoKeywords, style: _hintStyle)
+              : Column(
+                  children: [
+                    for (final keyword in _keywords)
+                      _NumberRow(
+                        key: ValueKey('keyword-$keyword'),
+                        number: keyword,
+                        icon: Icons.tag,
+                        onDelete: () => _removeKeyword(keyword),
+                      ),
+                  ],
+                ),
         ),
       ],
     );
@@ -1101,6 +1327,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
       children: [
+        ..._smsRoleNotice(l10n),
         _SectionCard(
           icon: Icons.verified_user_outlined,
           title: l10n.callBlockerWhitelist,
@@ -1130,13 +1357,21 @@ class _CallBlockerPageState extends State<CallBlockerPage>
   }
 
   Widget _buildLogTab(AppLocalizations l10n) {
+    final sms = _mode == _BlockerMode.sms;
+    final records = sms
+        ? _log.where((record) => record.type == 'sms').toList()
+        : _log.where((record) => record.type != 'sms').toList();
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
       children: [
+        ..._smsRoleNotice(l10n),
         _SectionCard(
           icon: Icons.history,
           title: l10n.callBlockerLog,
-          badge: _log.length,
+          subtitle: sms && records.isNotEmpty
+              ? l10n.callBlockerSmsContentHint
+              : null,
+          badge: records.length,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1155,7 +1390,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
               ),
               const SizedBox(width: 4),
               IconButton(
-                onPressed: _log.isEmpty ? null : _clearLog,
+                onPressed: records.isEmpty ? null : _clearLog,
                 icon: const Icon(Icons.delete_sweep_outlined, size: 19),
                 tooltip: l10n.callBlockerLogClear,
                 style: IconButton.styleFrom(
@@ -1167,16 +1402,18 @@ class _CallBlockerPageState extends State<CallBlockerPage>
               ),
             ],
           ),
-          child: _log.isEmpty
+          child: records.isEmpty
               ? _EmptyHint(
                   icon: Icons.inbox_outlined,
-                  text: l10n.callBlockerLogEmpty,
+                  text: sms
+                      ? l10n.callBlockerSmsLogEmpty
+                      : l10n.callBlockerLogEmpty,
                 )
               : Column(
                   children: [
-                    for (var index = 0; index < _log.length; index++) ...[
+                    for (var index = 0; index < records.length; index++) ...[
                       if (index > 0) const Divider(height: 1, color: _border),
-                      _logRow(_log[index], l10n),
+                      _logRow(records[index], l10n),
                     ],
                   ],
                 ),
@@ -1187,7 +1424,8 @@ class _CallBlockerPageState extends State<CallBlockerPage>
 
   Widget _logRow(BlockLogRecord record, AppLocalizations l10n) {
     final detail = _logDetail(record);
-    return Padding(
+    final sms = record.type == 'sms';
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1199,8 +1437,8 @@ class _CallBlockerPageState extends State<CallBlockerPage>
               color: _dangerTint,
               borderRadius: BorderRadius.circular(11),
             ),
-            child: const Icon(
-              Icons.phone_disabled_outlined,
+            child: Icon(
+              sms ? Icons.sms_failed_outlined : Icons.phone_disabled_outlined,
               size: 17,
               color: _danger,
             ),
@@ -1235,8 +1473,75 @@ class _CallBlockerPageState extends State<CallBlockerPage>
                       ),
                     ),
                   ),
+                if (sms && record.preview.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      '“${record.preview}”',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: _muted,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+    if (!sms || record.preview.isEmpty) return row;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onLongPress: () => _showSmsContent(record, l10n),
+      child: row,
+    );
+  }
+
+  void _showSmsContent(BlockLogRecord record, AppLocalizations l10n) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(
+          l10n.callBlockerSmsContentTitle,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 380),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  record.number,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: _muted,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  record.preview,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.5,
+                    color: _textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.close),
           ),
         ],
       ),
@@ -1251,6 +1556,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
       'prefix' => l10n.callBlockerLogRulePrefix,
       'cityMobile' => l10n.callBlockerLogRuleCityMobile,
       'cityLandline' => l10n.callBlockerLogRuleCityLandline,
+      'smsKeyword' => l10n.callBlockerLogRuleSmsKeyword,
       _ => rule,
     };
   }
@@ -1571,6 +1877,7 @@ class _EmptyHint extends StatelessWidget {
 
 class _NumberRow extends StatelessWidget {
   const _NumberRow({
+    super.key,
     required this.number,
     required this.onDelete,
     this.icon = Icons.phone_outlined,
@@ -1631,6 +1938,7 @@ class _NumberDialog extends StatefulWidget {
     required this.invalidMessage,
     required this.parser,
     required this.validator,
+    this.keyboardType = TextInputType.phone,
   });
 
   final String title;
@@ -1638,6 +1946,7 @@ class _NumberDialog extends StatefulWidget {
   final String invalidMessage;
   final String? Function(String raw) parser;
   final String? Function(String number) validator;
+  final TextInputType keyboardType;
 
   @override
   State<_NumberDialog> createState() => _NumberDialogState();
@@ -1680,7 +1989,7 @@ class _NumberDialogState extends State<_NumberDialog> {
       content: TextField(
         controller: _controller,
         autofocus: true,
-        keyboardType: TextInputType.phone,
+        keyboardType: widget.keyboardType,
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _submit(),
         onChanged: (_) {
@@ -1729,6 +2038,52 @@ class _NumberDialogState extends State<_NumberDialog> {
           child: Text(l10n.confirm),
         ),
       ],
+    );
+  }
+}
+
+class _ModeOption extends StatelessWidget {
+  const _ModeOption({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? _navDeep : Colors.white70;
+    return Material(
+      color: selected ? Colors.white : Colors.transparent,
+      borderRadius: BorderRadius.circular(11),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(11),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: color),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

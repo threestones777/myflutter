@@ -12,6 +12,12 @@ internal data class PhoneCity(
     val areaCodes: List<String>,
 )
 
+internal data class PhoneAttributionInfo(
+    val province: String,
+    val city: String,
+    val carrier: String,
+)
+
 internal data class PhoneCityCatalog(
     val version: String,
     val updated: String,
@@ -68,6 +74,16 @@ internal object PhoneNumberDb {
         val database = phoneData(context) ?: return null
         return try {
             database.lookupCityId(prefix7)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun mobileAttribution(context: Context, prefix7: String): PhoneAttributionInfo? {
+        if (prefix7.length != 7 || prefix7[0] != '1') return null
+        val database = phoneData(context) ?: return null
+        return try {
+            database.lookupAttribution(prefix7)
         } catch (_: Exception) {
             null
         }
@@ -159,6 +175,43 @@ internal object PhoneNumberDb {
                 }
             }
             return null
+        }
+
+        fun lookupAttribution(prefix7: String): PhoneAttributionInfo? {
+            val key = prefix7.toIntOrNull() ?: return null
+            var low = 0
+            var high = count - 1
+            while (low <= high) {
+                val middle = (low + high) ushr 1
+                val position = indexStart + middle * 9
+                val prefix = buffer.getInt(position)
+                when {
+                    prefix == key -> return recordAttribution(
+                        buffer.getInt(position + 4),
+                        buffer.get(position + 8).toInt(),
+                    )
+                    prefix < key -> low = middle + 1
+                    else -> high = middle - 1
+                }
+            }
+            return null
+        }
+
+        private fun recordAttribution(offset: Int, carrierCode: Int): PhoneAttributionInfo? {
+            val carrier = when (carrierCode) {
+                1, 6 -> "移动"
+                2, 5 -> "联通"
+                3, 4 -> "电信"
+                7, 8 -> "广电"
+                else -> return null
+            }
+            if (offset < 8 || offset >= indexStart) return null
+            var end = offset
+            while (end < indexStart && buffer.get(end) != 0.toByte()) end++
+            val raw = ByteArray(end - offset) { buffer.get(offset + it) }
+            val parts = String(raw, Charsets.UTF_8).split('|', limit = 3)
+            if (parts.size < 2 || parts[0].isBlank() || parts[1].isBlank()) return null
+            return PhoneAttributionInfo(parts[0].trim(), parts[1].trim(), carrier)
         }
 
         private fun recordCityId(offset: Int): String? {

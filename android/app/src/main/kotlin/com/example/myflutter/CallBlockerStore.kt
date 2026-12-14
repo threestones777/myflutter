@@ -11,6 +11,8 @@ internal data class BlockLogEntry(
     val number: String,
     val rule: String,
     val detail: String,
+    val type: String,
+    val preview: String,
 )
 
 internal object CallBlockerStore {
@@ -19,6 +21,9 @@ internal object CallBlockerStore {
     private const val KEY_LOG = "block_log"
     private const val MAX_LOG = 100
 
+    const val TYPE_CALL = "call"
+    const val TYPE_SMS = "sms"
+
     private val logLock = Any()
     val listeners: MutableSet<() -> Unit> = CopyOnWriteArraySet()
 
@@ -26,6 +31,7 @@ internal object CallBlockerStore {
         context: Context,
         supported: Boolean,
         roleHeld: Boolean,
+        smsDefault: Boolean = false,
     ): Map<String, Any> {
         val config = config(context)
         val catalog = try {
@@ -42,12 +48,16 @@ internal object CallBlockerStore {
             "whitelist" to config.whitelist.toList(),
             "citiesMobile" to config.citiesMobile.toList(),
             "citiesLandline" to config.citiesLandline.toList(),
+            "keywords" to config.keywords,
+            "smsDefault" to smsDefault,
             "blockLog" to readLog(context).map {
                 mapOf(
                     "time" to it.time,
                     "number" to it.number,
                     "rule" to it.rule,
                     "detail" to it.detail,
+                    "type" to it.type,
+                    "preview" to it.preview,
                 )
             },
             "dataVersion" to catalog.version,
@@ -100,6 +110,11 @@ internal object CallBlockerStore {
             } else {
                 current.citiesLandline
             },
+            keywords = if (values.containsKey("keywords")) {
+                CallBlockerConfig.sanitizeKeywords(values["keywords"] as? Iterable<*>)
+            } else {
+                current.keywords
+            },
         )
         writeConfig(context, next)
         return next
@@ -109,7 +124,13 @@ internal object CallBlockerStore {
         readLog(prefs(context))
     }
 
-    fun logBlock(context: Context, number: String, hit: BlockHit) {
+    fun logBlock(
+        context: Context,
+        number: String,
+        hit: BlockHit,
+        type: String = TYPE_CALL,
+        preview: String = "",
+    ) {
         synchronized(logLock) {
             val preferences = prefs(context)
             val previous = readLog(preferences)
@@ -119,7 +140,9 @@ internal object CallBlockerStore {
                     .put("time", System.currentTimeMillis())
                     .put("number", number)
                     .put("rule", hit.rule)
-                    .put("detail", hit.detail),
+                    .put("detail", hit.detail)
+                    .put("type", type)
+                    .put("preview", preview),
             )
             previous.take(MAX_LOG - 1).forEach { entry ->
                 array.put(
@@ -127,7 +150,9 @@ internal object CallBlockerStore {
                         .put("time", entry.time)
                         .put("number", entry.number)
                         .put("rule", entry.rule)
-                        .put("detail", entry.detail),
+                        .put("detail", entry.detail)
+                        .put("type", entry.type)
+                        .put("preview", entry.preview),
                 )
             }
             preferences.edit().putString(KEY_LOG, array.toString()).commit()
@@ -135,9 +160,31 @@ internal object CallBlockerStore {
         notifyListeners()
     }
 
-    fun clearLog(context: Context) {
+    fun clearLog(context: Context, type: String? = null) {
         synchronized(logLock) {
-            prefs(context).edit().remove(KEY_LOG).commit()
+            val preferences = prefs(context)
+            if (type == null) {
+                preferences.edit().remove(KEY_LOG).commit()
+            } else {
+                val kept = readLog(preferences).filter { it.type != type }
+                if (kept.isEmpty()) {
+                    preferences.edit().remove(KEY_LOG).commit()
+                } else {
+                    val array = JSONArray()
+                    kept.forEach { entry ->
+                        array.put(
+                            JSONObject()
+                                .put("time", entry.time)
+                                .put("number", entry.number)
+                                .put("rule", entry.rule)
+                                .put("detail", entry.detail)
+                                .put("type", entry.type)
+                                .put("preview", entry.preview),
+                        )
+                    }
+                    preferences.edit().putString(KEY_LOG, array.toString()).commit()
+                }
+            }
         }
         notifyListeners()
     }
@@ -158,6 +205,8 @@ internal object CallBlockerStore {
                         number = number,
                         rule = rule,
                         detail = item.optString("detail"),
+                        type = item.optString("type").ifEmpty { TYPE_CALL },
+                        preview = item.optString("preview"),
                     ),
                 )
             }
@@ -187,6 +236,9 @@ internal object CallBlockerStore {
             citiesLandline = CallBlockerConfig.sanitizeCities(
                 json.optJSONArray("citiesLandline")?.values(),
             ),
+            keywords = CallBlockerConfig.sanitizeKeywords(
+                json.optJSONArray("keywords")?.values(),
+            ),
         )
     }
 
@@ -206,6 +258,7 @@ internal object CallBlockerStore {
             .put("whitelist", JSONArray(config.whitelist.toList()))
             .put("citiesMobile", JSONArray(config.citiesMobile.toList()))
             .put("citiesLandline", JSONArray(config.citiesLandline.toList()))
+            .put("keywords", JSONArray(config.keywords))
         prefs(context).edit().putString(KEY_CONFIG, json.toString()).apply()
     }
 

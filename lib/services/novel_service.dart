@@ -77,6 +77,7 @@ class NovelService {
 
   static const String _fontSizeKey = 'novel_reader_font_size';
   static const String _themeKey = 'novel_reader_theme';
+  static const String _lineSpacingKey = 'novel_reader_line_spacing';
 
   /// 章节标题：第X章/节/回/卷，以及常见的非编号章节。
   static final RegExp _chapterPattern = RegExp(
@@ -121,6 +122,18 @@ class NovelService {
     return _bookFromFile(savedPath);
   }
 
+  /// 删除导入的 txt 以及对应阅读进度；成功时返回 null。
+  static Future<String?> deleteBook(NovelBook book) async {
+    try {
+      await NovelFileStore.deleteFile(book.path);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_progressKey(book.id));
+      return null;
+    } on Object catch (error) {
+      return '$error';
+    }
+  }
+
   /// 读取并解析整本小说。解码和正则匹配都放到 isolate，避免首开卡顿。
   static Future<ParsedNovel> load(NovelBook book) async {
     final bytes = await NovelFileStore.readBytes(book.path);
@@ -151,7 +164,8 @@ class NovelService {
       final map = jsonDecode(raw) as Map<String, dynamic>;
       final chapter = (map['chapter'] as num?)?.toInt() ?? 0;
       final total = (map['total'] as num?)?.toInt() ?? 0;
-      final percent = (map['percent'] as num?)?.toDouble() ??
+      final percent =
+          (map['percent'] as num?)?.toDouble() ??
           ((chapter + ((map['fraction'] as num?)?.toDouble() ?? 0)) /
                   (total <= 0 ? 1 : total) *
                   100)
@@ -212,6 +226,17 @@ class NovelService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_themeKey, index);
   }
+
+  /// 行距档位：0 紧凑、1 标准、2 宽松。
+  static Future<int> loadLineSpacingIndex() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_lineSpacingKey) ?? 1;
+  }
+
+  static Future<void> saveLineSpacingIndex(int index) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_lineSpacingKey, index);
+  }
 }
 
 /// 在 isolate 中执行：解码字节 + 正则提取章节。
@@ -271,9 +296,7 @@ List<NovelChapter> _splitChapters(String text) {
   final chapters = <NovelChapter>[];
   final firstStart = matches.first.start;
   if (firstStart > 0 && text.substring(0, firstStart).trim().isNotEmpty) {
-    chapters.add(
-      NovelChapter(title: '前言', contentStart: 0, end: firstStart),
-    );
+    chapters.add(NovelChapter(title: '前言', contentStart: 0, end: firstStart));
   }
 
   // 有些 txt 会先输出一行干净的“第X章 标题”，紧接着一行把标题和首句拼在一起，
@@ -309,11 +332,7 @@ List<NovelChapter> _splitChapters(String text) {
     }
     pendingTitle = null;
     chapters.add(
-      NovelChapter(
-        title: chapterTitle,
-        contentStart: contentStart,
-        end: end,
-      ),
+      NovelChapter(title: chapterTitle, contentStart: contentStart, end: end),
     );
   }
   return chapters;

@@ -13,4 +13,8 @@ class NovelFileStore {
   static Future<Uint8List> readBytes(String path) async {
     throw UnsupportedError('当前平台不支持读取本地文件');
   }
+
+  static Future<void> deleteFile(String path) async {
+    throw UnsupportedError('当前平台不支持删除本地文件');
+  }
 }

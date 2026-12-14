@@ -241,7 +241,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callBlockerReauthorize => 'Re-authorize';
 
   @override
+  String get callBlockerRoleRevokeTitle => 'Revoke authorization';
+
+  @override
+  String get callBlockerRoleRevokeBodyCall =>
+      'Apps cannot revoke the call screening role themselves. In Settings → Default apps, set the Caller ID & spam app to None or another app. Turning off the switch above also stops blocking.';
+
+  @override
+  String get callBlockerRoleRevokeBodySms =>
+      'Apps cannot revoke the default SMS app role themselves. In Settings → Default apps, choose another SMS app. Turning off the switch above also stops message blocking.';
+
+  @override
   String get callBlockerNumbers => 'Numbers';
+
+  @override
+  String get callBlockerNumbersTab => 'Segments';
 
   @override
   String get callBlockerPrefixes => 'Custom prefixes';
@@ -344,6 +358,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callBlockerLog => 'Block log';
 
   @override
+  String get callBlockerLogTab => 'Log';
+
+  @override
   String get callBlockerLogEmpty => 'No blocked calls yet.';
 
   @override
@@ -374,6 +391,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callBlockerLogRuleCityLandline => 'City · Landline';
 
   @override
+  String get callBlockerLogRuleSmsKeyword => 'Keyword';
+
+  @override
   String callBlockerLogDetail(String detail) {
     return 'Matched: $detail';
   }
@@ -383,6 +403,85 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callBlockerSystemRole => 'Android 10+ · SIM calls';
+
+  @override
+  String get callBlockerModeCall => 'Phone';
+
+  @override
+  String get callBlockerModeSms => 'SMS';
+
+  @override
+  String get callBlockerSmsRoleHeld => 'Default SMS app authorized';
+
+  @override
+  String get callBlockerSmsRoleMissing => 'Not the default SMS app';
+
+  @override
+  String get callBlockerSmsRoleDenied =>
+      'The app is not the default SMS app, so SMS blocking stays inactive.';
+
+  @override
+  String get callBlockerSmsRoleBody =>
+      'Android only lets the default SMS app block messages. Once set as default, matching messages are dropped and logged; all other messages are saved and notified as usual. MMS is not supported yet.';
+
+  @override
+  String get callBlockerSmsRoleAction => 'Set as default SMS app';
+
+  @override
+  String get callBlockerSmsRoleUnavailable =>
+      'This device does not provide the SMS app role.';
+
+  @override
+  String get callBlockerSmsSharedRules =>
+      'SMS shares the prefix, full-number and whitelist rules with calls. City rules apply to calls only.';
+
+  @override
+  String get callBlockerSmsMatchOrder =>
+      'SMS match order: whitelist → full number → prefixes → keywords.';
+
+  @override
+  String get callBlockerKeywords => 'Blocked keywords';
+
+  @override
+  String get callBlockerKeywordsTab => 'Keywords';
+
+  @override
+  String get callBlockerKeywordsHint =>
+      'Blocks any message that contains one of these keywords, for example “拒收请回复R” in marketing texts.';
+
+  @override
+  String get callBlockerAddKeyword => 'Add keyword';
+
+  @override
+  String get callBlockerKeywordInputHint => 'For example 拒收请回复R';
+
+  @override
+  String get callBlockerKeywordInvalid =>
+      'Enter a keyword with 1–30 characters.';
+
+  @override
+  String get callBlockerKeywordDuplicate =>
+      'This keyword is already in the list.';
+
+  @override
+  String get callBlockerNoKeywords => 'No keywords added yet.';
+
+  @override
+  String get callBlockerSmsLogEmpty => 'No blocked messages yet.';
+
+  @override
+  String get callBlockerSmsLogClearConfirm =>
+      'Clear all blocked-message records?';
+
+  @override
+  String get callBlockerSmsContentTitle => 'Message';
+
+  @override
+  String get callBlockerSmsContentHint =>
+      'Long-press a record to read the full message.';
+
+  @override
+  String get close => 'Close';
 
   @override
   String get photoTitle => 'Photos';
@@ -762,7 +861,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get novelShelfEmpty =>
-      'No imported txt novels yet. Tap the top-right button to import one.';
+      'No imported txt novels yet. Tap the bottom-right button to import one.';
 
   @override
   String get novelStartReading => 'Start reading';
@@ -818,4 +917,195 @@ class AppLocalizationsEn extends AppLocalizations {
   String novelImportFailed(String error) {
     return 'Import failed: $error';
   }
+
+  @override
+  String get novelSettings => 'Settings';
+
+  @override
+  String get novelFont => 'Font';
+
+  @override
+  String get novelAppearance => 'Appearance';
+
+  @override
+  String get novelLineSpacing => 'Line spacing';
+
+  @override
+  String get novelLineSpacingCompact => 'Compact';
+
+  @override
+  String get novelLineSpacingNormal => 'Normal';
+
+  @override
+  String get novelLineSpacingLoose => 'Loose';
+
+  @override
+  String get novelResetDefaults => 'Reset to default';
+
+  @override
+  String get novelReaderSettings => 'Reader settings';
+
+  @override
+  String get novelChapterSlider => 'Drag to switch chapters';
+
+  @override
+  String get novelDelete => 'Delete';
+
+  @override
+  String novelDeleteConfirm(String title) {
+    return 'Delete \"$title\"? This cannot be undone.';
+  }
+
+  @override
+  String get novelDeleteSuccess => 'Novel deleted';
+
+  @override
+  String novelDeleteFailed(String error) {
+    return 'Delete failed: $error';
+  }
+
+  @override
+  String get phoneSms => 'Phone & SMS';
+
+  @override
+  String get phoneSmsModeCall => 'Calls';
+
+  @override
+  String get phoneSmsModeSms => 'Messages';
+
+  @override
+  String get phoneSmsCallLog => 'Recents';
+
+  @override
+  String get phoneSmsCallLogHint =>
+      'Tap the call icon to call back; long-press to confirm.';
+
+  @override
+  String get phoneSmsCallBack => 'Call back';
+
+  @override
+  String get phoneSmsCallBackConfirm => 'Call this number back?';
+
+  @override
+  String get phoneSmsNoCalls => 'No recent calls.';
+
+  @override
+  String get phoneSmsIncoming => 'Incoming';
+
+  @override
+  String get phoneSmsOutgoing => 'Outgoing';
+
+  @override
+  String get phoneSmsMissed => 'Missed';
+
+  @override
+  String get phoneSmsDial => 'Call';
+
+  @override
+  String get phoneSmsDialPad => 'Dial pad';
+
+  @override
+  String get phoneSmsDialPadEntryHint => 'Enter a number to call or message.';
+
+  @override
+  String get phoneSmsDialPadEmpty => 'Enter a number';
+
+  @override
+  String get phoneSmsBackspace => 'Delete';
+
+  @override
+  String get phoneSmsSendSms => 'Message';
+
+  @override
+  String get phoneSmsNumberInvalid => 'Enter a valid number.';
+
+  @override
+  String get phoneSmsConversations => 'Conversations';
+
+  @override
+  String get phoneSmsConversationsHint =>
+      'Tap a conversation to read and reply.';
+
+  @override
+  String get phoneSmsNoConversations => 'No messages yet.';
+
+  @override
+  String get phoneSmsNewSms => 'New message';
+
+  @override
+  String get phoneSmsNewSmsEntryHint =>
+      'Enter a number to start a conversation.';
+
+  @override
+  String get phoneSmsRecipient => 'Recipient number';
+
+  @override
+  String get phoneSmsMessageHint => 'Type a message';
+
+  @override
+  String get phoneSmsSend => 'Send';
+
+  @override
+  String get phoneSmsSendFailed => 'Could not send the message.';
+
+  @override
+  String get phoneSmsEmptyThread => 'No messages yet. Send the first one.';
+
+  @override
+  String get phoneSmsRoleMissing => 'Not the default phone app';
+
+  @override
+  String get phoneSmsRoleBody =>
+      'As the default phone app, this app provides the incoming and outgoing call screens, replacing the system dialer. Until then, calls are handed to the system phone app.';
+
+  @override
+  String get phoneSmsRoleAction => 'Set as default phone app';
+
+  @override
+  String get phoneSmsSmsRoleAction => 'Set as default SMS app';
+
+  @override
+  String get phoneSmsSmsRoleBody =>
+      'Setting this app as the default SMS app is required to receive and send messages; call blocking depends on it too.';
+
+  @override
+  String get phoneSmsRoleDenied => 'Authorization was not granted.';
+
+  @override
+  String get phoneSmsPermCallLogTitle => 'Call log permission needed';
+
+  @override
+  String get phoneSmsPermCallLogBody =>
+      'Allow access to the call log to see recent calls here.';
+
+  @override
+  String get phoneSmsPermSmsTitle => 'Messages permission needed';
+
+  @override
+  String get phoneSmsPermSmsBody =>
+      'Allow access to messages to see conversations here.';
+
+  @override
+  String get phoneSmsPermAction => 'Allow access';
+
+  @override
+  String get phoneSmsLoadFailed => 'Could not load phone & SMS data.';
+
+  @override
+  String get phoneSmsRefreshFailed => 'Could not refresh the data.';
+
+  @override
+  String get phoneSmsDelete => 'Delete';
+
+  @override
+  String get phoneSmsDeleteFailed => 'Could not delete the record.';
+
+  @override
+  String get phoneSmsAndroidOnly => 'Phone & SMS requires Android 10 or later.';
+
+  @override
+  String get phoneSmsCodeCopied => 'Verification code copied';
+
+  @override
+  String get phoneSmsLinkFailed => 'Could not open the link';
 }

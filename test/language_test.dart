@@ -30,7 +30,7 @@ void main() {
       await openHome(tester, preferences);
       expect(find.byType(AppBar), findsNothing);
       expect(find.byTooltip('选择语言'), findsNothing);
-      expect(find.text('当前语言: 中文'), findsOneWidget);
+      expect(find.text('电话短信'), findsOneWidget);
       final menu = find.byIcon(Icons.menu);
       final navigation = find.byType(BottomNavigationBar);
       expect(find.byType(FloatingActionButton), findsOneWidget);
@@ -44,7 +44,6 @@ void main() {
         lessThan(tester.getTopLeft(navigation).dy),
       );
 
-      await tapAndAnimate(tester, find.text('历史'));
       await tapAndAnimate(tester, menu);
       await tapAndAnimate(tester, find.widgetWithText(ListTile, '设置'));
       expect(find.text('设置'), findsOneWidget);
@@ -72,10 +71,7 @@ void main() {
       expect(find.widgetWithText(ListTile, 'English'), findsOneWidget);
       await tapAndAnimate(tester, find.byType(BackButton));
       expect(find.byType(Drawer), findsNothing);
-      expect(find.text('Current language: English'), findsOneWidget);
-      expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 1);
-      expect(find.text('History'), findsOneWidget);
-      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Phone & SMS'), findsOneWidget);
       expect(find.text('GitHub users'), findsNothing);
       expect(find.text('Call blocker'), findsOneWidget);
       expect(preferences.getString('languageCode'), 'en');
@@ -83,7 +79,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await preferences.reload();
       await openHome(tester, preferences);
-      expect(find.text('Current language: English'), findsOneWidget);
+      expect(find.text('Phone & SMS'), findsOneWidget);
       await tapAndAnimate(tester, menu);
       await tapAndAnimate(tester, find.widgetWithText(ListTile, 'Settings'));
       await tapAndAnimate(tester, find.text('Language'));

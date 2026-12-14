@@ -1,6 +1,6 @@
 import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../services/novel_service.dart';
@@ -11,10 +11,10 @@ class NovelShelfPage extends StatefulWidget {
   const NovelShelfPage({super.key});
 
   @override
-  State<NovelShelfPage> createState() => _NovelShelfPageState();
+  State<NovelShelfPage> createState() => NovelShelfPageState();
 }
 
-class _NovelShelfPageState extends State<NovelShelfPage> {
+class NovelShelfPageState extends State<NovelShelfPage> {
   static const _coverColors = [
     Color(0xFF2E5E4E),
     Color(0xFF8C5A3B),
@@ -27,6 +27,7 @@ class _NovelShelfPageState extends State<NovelShelfPage> {
   bool _loading = true;
   bool _importing = false;
   String? _error;
+  NovelBook? _pendingDeleteBook;
 
   @override
   void initState() {
@@ -79,7 +80,7 @@ class _NovelShelfPageState extends State<NovelShelfPage> {
     });
   }
 
-  Future<void> _importBooks() async {
+  Future<void> importBooks() async {
     if (_importing) {
       return;
     }
@@ -118,9 +119,9 @@ class _NovelShelfPageState extends State<NovelShelfPage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.novelImportFailed('$error'))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.novelImportFailed('$error'))));
     } finally {
       if (mounted) {
         setState(() {
@@ -130,11 +131,70 @@ class _NovelShelfPageState extends State<NovelShelfPage> {
     }
   }
 
+  Future<void> _confirmDelete(NovelBook book) async {
+    if (_pendingDeleteBook != null) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _pendingDeleteBook = book;
+    });
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.novelDelete),
+        content: Text(l10n.novelDeleteConfirm(book.title)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.novelDelete),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _pendingDeleteBook = null;
+    });
+    if (confirmed != true) {
+      return;
+    }
+    try {
+      final deleteError = await NovelService.deleteBook(book);
+      if (deleteError != null) {
+        if (!mounted) {
+          return;
+        }
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.novelDeleteFailed(deleteError))),
+        );
+        return;
+      }
+      await _loadBooks();
+      if (!mounted) {
+        return;
+      }
+      messenger.showSnackBar(SnackBar(content: Text(l10n.novelDeleteSuccess)));
+    } on Object catch (error) {
+      if (!mounted) {
+        return;
+      }
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.novelDeleteFailed('$error'))),
+      );
+    }
+  }
+
   Future<void> _openBook(NovelBook book) async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => NovelReaderPage(book: book),
-      ),
+      MaterialPageRoute<void>(builder: (_) => NovelReaderPage(book: book)),
     );
     if (mounted) {
       _refreshProgress();
@@ -162,10 +222,7 @@ class _NovelShelfPageState extends State<NovelShelfPage> {
                 style: TextStyle(color: Colors.grey.shade600),
               ),
               const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _loadBooks,
-                child: Text(l10n.novelRetry),
-              ),
+              FilledButton(onPressed: _loadBooks, child: Text(l10n.novelRetry)),
             ],
           ),
         ),
@@ -178,8 +235,6 @@ class _NovelShelfPageState extends State<NovelShelfPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
-          _buildHeader(l10n),
-          const SizedBox(height: 18),
           if (_books.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 80),
@@ -211,75 +266,43 @@ class _NovelShelfPageState extends State<NovelShelfPage> {
     );
   }
 
-  Widget _buildHeader(AppLocalizations l10n) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF1C3C31), Color(0xFF2E5E4E)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.auto_stories, color: Color(0xFFC4F8E7), size: 36),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.myNovels,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'txt · ${_books.length}',
-                  style: const TextStyle(
-                    color: Color(0xFFC4F8E7),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (!kIsWeb)
-            IconButton(
-              tooltip: l10n.novelImport,
-              onPressed: _importing ? null : _importBooks,
-              icon: _importing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Color(0xFFC4F8E7),
-                      ),
-                    )
-                  : const Icon(
-                      Icons.add_circle_outline,
-                      color: Color(0xFFC4F8E7),
-                      size: 26,
-                    ),
-            ),
-        ],
+  Widget _buildBookCard(NovelBook book, AppLocalizations l10n) {
+    final progress = _progress[book.id];
+    final hasProgress = progress != null && progress.percent > 0;
+    final displayedProgress =
+        progress ??
+        const NovelProgress(
+          chapter: 0,
+          sentenceIndex: 0,
+          wordIndex: 0,
+          total: 0,
+          chapterTitle: '',
+          percent: 0,
+        );
+    final coverColor =
+        _coverColors[book.title.hashCode.abs() % _coverColors.length];
+
+    return DismissibleNovelCard(
+      deleteLabel: l10n.novelDelete,
+      enabled: !kIsWeb && _pendingDeleteBook == null,
+      onDelete: () => _confirmDelete(book),
+      child: _buildBookCardContent(
+        book,
+        l10n,
+        displayedProgress,
+        hasProgress,
+        coverColor,
       ),
     );
   }
 
-  Widget _buildBookCard(NovelBook book, AppLocalizations l10n) {
-    final progress = _progress[book.id];
-    final hasProgress = progress != null && progress.percent > 0;
-    final coverColor =
-        _coverColors[book.title.hashCode.abs() % _coverColors.length];
-
+  Widget _buildBookCardContent(
+    NovelBook book,
+    AppLocalizations l10n,
+    NovelProgress progress,
+    bool hasProgress,
+    Color coverColor,
+  ) {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(14),
@@ -371,6 +394,122 @@ class _NovelShelfPageState extends State<NovelShelfPage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class DismissibleNovelCard extends StatefulWidget {
+  const DismissibleNovelCard({
+    required this.child,
+    required this.deleteLabel,
+    required this.enabled,
+    required this.onDelete,
+  });
+
+  final Widget child;
+  final String deleteLabel;
+  final bool enabled;
+  final VoidCallback onDelete;
+
+  @override
+  State<DismissibleNovelCard> createState() => DismissibleNovelCardState();
+}
+
+class DismissibleNovelCardState extends State<DismissibleNovelCard>
+    with SingleTickerProviderStateMixin {
+  static const double _deleteWidth = 76;
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _close() {
+    _controller.reverse();
+  }
+
+  void _handleDelete() {
+    _close();
+    widget.onDelete();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                width: _deleteWidth,
+                child: Material(
+                  color: Colors.red.shade600,
+                  child: InkWell(
+                    onTap: _handleDelete,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.delete_outline, color: Colors.white),
+                        const SizedBox(height: 4),
+                        Text(
+                          widget.deleteLabel,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              return Transform.translate(
+                offset: Offset(-_deleteWidth * _controller.value, 0),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _controller.value > 0.01 ? _close : null,
+                  onHorizontalDragStart: widget.enabled
+                      ? (_) => _controller.stop()
+                      : null,
+                  onHorizontalDragUpdate: widget.enabled
+                      ? (details) {
+                          final delta = -details.primaryDelta! / _deleteWidth;
+                          _controller.value = (_controller.value + delta).clamp(
+                            0.0,
+                            1.0,
+                          );
+                        }
+                      : null,
+                  onHorizontalDragEnd: widget.enabled
+                      ? (details) {
+                          final shouldOpen = _controller.value > 0.5;
+                          if (shouldOpen) {
+                            _controller.forward();
+                          } else {
+                            _close();
+                          }
+                        }
+                      : null,
+                  child: child,
+                ),
+              );
+            },
+            child: widget.child,
+          ),
+        ],
       ),
     );
   }

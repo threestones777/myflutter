@@ -1,0 +1,247 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+
+import 'phone_attribution.dart';
+
+class PhoneSmsService {
+  const PhoneSmsService();
+
+  static const MethodChannel channel = MethodChannel('intaroado/phone_sms');
+
+  static bool get isSupportedPlatform =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  // A dial intent (ACTION_DIAL) that arrived before the page was listening.
+  static final ValueNotifier<String?> incomingDial = ValueNotifier<String?>(null);
+
+  Future<PhoneSmsState> getState() async {
+    final map = await channel.invokeMapMethod<Object?, Object?>('getState');
+    return PhoneSmsState.fromMap(map ?? const {});
+  }
+
+  Future<PhoneSmsState> requestPermissions(String kind) async {
+    final map = await channel.invokeMapMethod<Object?, Object?>(
+      'requestPermissions',
+      kind,
+    );
+    return PhoneSmsState.fromMap(map ?? const {});
+  }
+
+  Future<bool> requestPhoneRole() async {
+    final granted = await channel.invokeMethod<bool>('requestPhoneRole');
+    return granted ?? false;
+  }
+
+  Future<bool> requestSmsRole() async {
+    final granted = await channel.invokeMethod<bool>('requestSmsRole');
+    return granted ?? false;
+  }
+
+  Future<List<CallLogEntry>> getCallLog() async {
+    final list = await channel.invokeListMethod<Object?>('getCallLog', 200);
+    return (list ?? const [])
+        .whereType<Map>()
+        .map((item) => CallLogEntry.fromMap(Map<Object?, Object?>.from(item)))
+        .where((item) => item.number.isNotEmpty)
+        .toList();
+  }
+
+  Future<Map<String, PhoneAttribution>> getAttributions(
+    List<String> numbers,
+  ) async {
+    if (numbers.isEmpty) return const {};
+    final map = await channel.invokeMapMethod<String, Object?>(
+      'getPhoneAttributions',
+      numbers,
+    );
+    final result = <String, PhoneAttribution>{};
+    map?.forEach((number, value) {
+      if (value is Map) {
+        result[number] = PhoneAttribution.fromMap(
+          Map<Object?, Object?>.from(value),
+        );
+      }
+    });
+    return result;
+  }
+
+  Future<List<SmsConversation>> getConversations() async {
+    final list = await channel.invokeListMethod<Object?>('getConversations');
+    return (list ?? const [])
+        .whereType<Map>()
+        .map((item) => SmsConversation.fromMap(Map<Object?, Object?>.from(item)))
+        .toList();
+  }
+
+  Future<List<SmsMessage>> getThread(int threadId) async {
+    final list = await channel.invokeListMethod<Object?>('getThread', {
+      'threadId': threadId,
+    });
+    return (list ?? const [])
+        .whereType<Map>()
+        .map((item) => SmsMessage.fromMap(Map<Object?, Object?>.from(item)))
+        .toList();
+  }
+
+  Future<void> markThreadRead(int threadId) =>
+      channel.invokeMethod<void>('markThreadRead', threadId);
+
+  Future<void> deleteCallLogEntry(int id) =>
+      channel.invokeMethod<void>('deleteCallLogEntry', id);
+
+  Future<void> deleteConversation(int threadId) =>
+      channel.invokeMethod<void>('deleteConversation', threadId);
+
+  Future<void> sendSms({required String address, required String body}) =>
+      channel.invokeMethod<void>('sendSms', {'address': address, 'body': body});
+
+  Future<void> dial(String number) =>
+      channel.invokeMethod<void>('dial', number);
+
+  Future<String?> takePendingDialNumber() =>
+      channel.invokeMethod<String>('takePendingDialNumber');
+
+  static void setEventHandler(Future<void> Function(MethodCall call)? handler) {
+    channel.setMethodCallHandler(
+      handler == null ? null : (call) async => handler(call),
+    );
+  }
+}
+
+class PhoneSmsState {
+  const PhoneSmsState({
+    required this.supported,
+    required this.phoneDefault,
+    required this.smsDefault,
+    required this.callLogGranted,
+    required this.callLogWriteGranted,
+    required this.smsGranted,
+    required this.callGranted,
+  });
+
+  const PhoneSmsState.initial()
+    : supported = true,
+      phoneDefault = false,
+      smsDefault = false,
+      callLogGranted = false,
+      callLogWriteGranted = false,
+      smsGranted = false,
+      callGranted = false;
+
+  factory PhoneSmsState.fromMap(Map<Object?, Object?> map) {
+    return PhoneSmsState(
+      supported: map['supported'] != false,
+      phoneDefault: map['phoneDefault'] == true,
+      smsDefault: map['smsDefault'] == true,
+      callLogGranted: map['callLogGranted'] == true,
+      callLogWriteGranted: map['callLogWriteGranted'] == true,
+      smsGranted: map['smsGranted'] == true,
+      callGranted: map['callGranted'] == true,
+    );
+  }
+
+  final bool supported;
+  final bool phoneDefault;
+  final bool smsDefault;
+  final bool callLogGranted;
+  final bool callLogWriteGranted;
+  final bool smsGranted;
+  final bool callGranted;
+}
+
+class CallLogEntry {
+  const CallLogEntry({
+    required this.id,
+    required this.number,
+    required this.date,
+    required this.duration,
+    required this.type,
+  });
+
+  factory CallLogEntry.fromMap(Map<Object?, Object?> map) {
+    return CallLogEntry(
+      id: (map['id'] as num?)?.toInt() ?? -1,
+      number: map['number'] as String? ?? '',
+      date: (map['date'] as num?)?.toInt() ?? 0,
+      duration: (map['duration'] as num?)?.toInt() ?? 0,
+      type: (map['type'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  static const typeIncoming = 1;
+  static const typeOutgoing = 2;
+  static const typeMissed = 3;
+  static const typeVoicemail = 4;
+  static const typeRejected = 5;
+  static const typeBlocked = 6;
+
+  final int id;
+  final String number;
+  final int date;
+  final int duration;
+  final int type;
+}
+
+class SmsConversation {
+  const SmsConversation({
+    required this.threadId,
+    required this.address,
+    required this.snippet,
+    required this.date,
+    required this.unread,
+  });
+
+  factory SmsConversation.fromMap(Map<Object?, Object?> map) {
+    return SmsConversation(
+      threadId: (map['threadId'] as num?)?.toInt() ?? -1,
+      address: map['address'] as String? ?? '',
+      snippet: map['snippet'] as String? ?? '',
+      date: (map['date'] as num?)?.toInt() ?? 0,
+      unread: (map['unread'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final int threadId;
+  final String address;
+  final String snippet;
+  final int date;
+  final int unread;
+}
+
+class SmsMessage {
+  const SmsMessage({
+    required this.address,
+    required this.body,
+    required this.date,
+    required this.type,
+  });
+
+  factory SmsMessage.fromMap(Map<Object?, Object?> map) {
+    return SmsMessage(
+      address: map['address'] as String? ?? '',
+      body: map['body'] as String? ?? '',
+      date: (map['date'] as num?)?.toInt() ?? 0,
+      type: (map['type'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  static const typeInbox = 1;
+  static const typeSent = 2;
+
+  final String address;
+  final String body;
+  final int date;
+  final int type;
+}
+
+String formatPhoneSmsTime(int milliseconds) {
+  if (milliseconds <= 0) return '';
+  final time = DateTime.fromMillisecondsSinceEpoch(milliseconds);
+  final now = DateTime.now();
+  final sameDay =
+      time.year == now.year && time.month == now.month && time.day == now.day;
+  if (sameDay) return DateFormat('HH:mm').format(time);
+  if (time.year == now.year) return DateFormat('M/d').format(time);
+  return DateFormat('yyyy/M/d').format(time);
+}

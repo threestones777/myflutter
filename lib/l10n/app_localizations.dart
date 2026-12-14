@@ -513,11 +513,35 @@ abstract class AppLocalizations {
   /// **'Re-authorize'**
   String get callBlockerReauthorize;
 
+  /// No description provided for @callBlockerRoleRevokeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke authorization'**
+  String get callBlockerRoleRevokeTitle;
+
+  /// No description provided for @callBlockerRoleRevokeBodyCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps cannot revoke the call screening role themselves. In Settings → Default apps, set the Caller ID & spam app to None or another app. Turning off the switch above also stops blocking.'**
+  String get callBlockerRoleRevokeBodyCall;
+
+  /// No description provided for @callBlockerRoleRevokeBodySms.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps cannot revoke the default SMS app role themselves. In Settings → Default apps, choose another SMS app. Turning off the switch above also stops message blocking.'**
+  String get callBlockerRoleRevokeBodySms;
+
   /// No description provided for @callBlockerNumbers.
   ///
   /// In en, this message translates to:
   /// **'Numbers'**
   String get callBlockerNumbers;
+
+  /// No description provided for @callBlockerNumbersTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Segments'**
+  String get callBlockerNumbersTab;
 
   /// No description provided for @callBlockerPrefixes.
   ///
@@ -699,6 +723,12 @@ abstract class AppLocalizations {
   /// **'Block log'**
   String get callBlockerLog;
 
+  /// No description provided for @callBlockerLogTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Log'**
+  String get callBlockerLogTab;
+
   /// No description provided for @callBlockerLogEmpty.
   ///
   /// In en, this message translates to:
@@ -759,6 +789,12 @@ abstract class AppLocalizations {
   /// **'City · Landline'**
   String get callBlockerLogRuleCityLandline;
 
+  /// No description provided for @callBlockerLogRuleSmsKeyword.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyword'**
+  String get callBlockerLogRuleSmsKeyword;
+
   /// No description provided for @callBlockerLogDetail.
   ///
   /// In en, this message translates to:
@@ -776,6 +812,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Android 10+ · SIM calls'**
   String get callBlockerSystemRole;
+
+  /// No description provided for @callBlockerModeCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get callBlockerModeCall;
+
+  /// No description provided for @callBlockerModeSms.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS'**
+  String get callBlockerModeSms;
+
+  /// No description provided for @callBlockerSmsRoleHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Default SMS app authorized'**
+  String get callBlockerSmsRoleHeld;
+
+  /// No description provided for @callBlockerSmsRoleMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not the default SMS app'**
+  String get callBlockerSmsRoleMissing;
+
+  /// No description provided for @callBlockerSmsRoleDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'The app is not the default SMS app, so SMS blocking stays inactive.'**
+  String get callBlockerSmsRoleDenied;
+
+  /// No description provided for @callBlockerSmsRoleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Android only lets the default SMS app block messages. Once set as default, matching messages are dropped and logged; all other messages are saved and notified as usual. MMS is not supported yet.'**
+  String get callBlockerSmsRoleBody;
+
+  /// No description provided for @callBlockerSmsRoleAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default SMS app'**
+  String get callBlockerSmsRoleAction;
+
+  /// No description provided for @callBlockerSmsRoleUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not provide the SMS app role.'**
+  String get callBlockerSmsRoleUnavailable;
+
+  /// No description provided for @callBlockerSmsSharedRules.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS shares the prefix, full-number and whitelist rules with calls. City rules apply to calls only.'**
+  String get callBlockerSmsSharedRules;
+
+  /// No description provided for @callBlockerSmsMatchOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS match order: whitelist → full number → prefixes → keywords.'**
+  String get callBlockerSmsMatchOrder;
+
+  /// No description provided for @callBlockerKeywords.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked keywords'**
+  String get callBlockerKeywords;
+
+  /// No description provided for @callBlockerKeywordsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Keywords'**
+  String get callBlockerKeywordsTab;
+
+  /// No description provided for @callBlockerKeywordsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks any message that contains one of these keywords, for example “拒收请回复R” in marketing texts.'**
+  String get callBlockerKeywordsHint;
+
+  /// No description provided for @callBlockerAddKeyword.
+  ///
+  /// In en, this message translates to:
+  /// **'Add keyword'**
+  String get callBlockerAddKeyword;
+
+  /// No description provided for @callBlockerKeywordInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For example 拒收请回复R'**
+  String get callBlockerKeywordInputHint;
+
+  /// No description provided for @callBlockerKeywordInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a keyword with 1–30 characters.'**
+  String get callBlockerKeywordInvalid;
+
+  /// No description provided for @callBlockerKeywordDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'This keyword is already in the list.'**
+  String get callBlockerKeywordDuplicate;
+
+  /// No description provided for @callBlockerNoKeywords.
+  ///
+  /// In en, this message translates to:
+  /// **'No keywords added yet.'**
+  String get callBlockerNoKeywords;
+
+  /// No description provided for @callBlockerSmsLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No blocked messages yet.'**
+  String get callBlockerSmsLogEmpty;
+
+  /// No description provided for @callBlockerSmsLogClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all blocked-message records?'**
+  String get callBlockerSmsLogClearConfirm;
+
+  /// No description provided for @callBlockerSmsContentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get callBlockerSmsContentTitle;
+
+  /// No description provided for @callBlockerSmsContentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press a record to read the full message.'**
+  String get callBlockerSmsContentHint;
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
 
   /// No description provided for @photoTitle.
   ///
@@ -1470,7 +1644,7 @@ abstract class AppLocalizations {
   /// No description provided for @novelShelfEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No imported txt novels yet. Tap the top-right button to import one.'**
+  /// **'No imported txt novels yet. Tap the bottom-right button to import one.'**
   String get novelShelfEmpty;
 
   /// No description provided for @novelStartReading.
@@ -1562,6 +1736,366 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import failed: {error}'**
   String novelImportFailed(String error);
+
+  /// No description provided for @novelSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get novelSettings;
+
+  /// No description provided for @novelFont.
+  ///
+  /// In en, this message translates to:
+  /// **'Font'**
+  String get novelFont;
+
+  /// No description provided for @novelAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get novelAppearance;
+
+  /// No description provided for @novelLineSpacing.
+  ///
+  /// In en, this message translates to:
+  /// **'Line spacing'**
+  String get novelLineSpacing;
+
+  /// No description provided for @novelLineSpacingCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get novelLineSpacingCompact;
+
+  /// No description provided for @novelLineSpacingNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get novelLineSpacingNormal;
+
+  /// No description provided for @novelLineSpacingLoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Loose'**
+  String get novelLineSpacingLoose;
+
+  /// No description provided for @novelResetDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get novelResetDefaults;
+
+  /// No description provided for @novelReaderSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Reader settings'**
+  String get novelReaderSettings;
+
+  /// No description provided for @novelChapterSlider.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to switch chapters'**
+  String get novelChapterSlider;
+
+  /// No description provided for @novelDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get novelDelete;
+
+  /// No description provided for @novelDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{title}\"? This cannot be undone.'**
+  String novelDeleteConfirm(String title);
+
+  /// No description provided for @novelDeleteSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Novel deleted'**
+  String get novelDeleteSuccess;
+
+  /// No description provided for @novelDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete failed: {error}'**
+  String novelDeleteFailed(String error);
+
+  /// No description provided for @phoneSms.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone & SMS'**
+  String get phoneSms;
+
+  /// No description provided for @phoneSmsModeCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls'**
+  String get phoneSmsModeCall;
+
+  /// No description provided for @phoneSmsModeSms.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get phoneSmsModeSms;
+
+  /// No description provided for @phoneSmsCallLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Recents'**
+  String get phoneSmsCallLog;
+
+  /// No description provided for @phoneSmsCallLogHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the call icon to call back; long-press to confirm.'**
+  String get phoneSmsCallLogHint;
+
+  /// No description provided for @phoneSmsCallBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Call back'**
+  String get phoneSmsCallBack;
+
+  /// No description provided for @phoneSmsCallBackConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Call this number back?'**
+  String get phoneSmsCallBackConfirm;
+
+  /// No description provided for @phoneSmsNoCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent calls.'**
+  String get phoneSmsNoCalls;
+
+  /// No description provided for @phoneSmsIncoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming'**
+  String get phoneSmsIncoming;
+
+  /// No description provided for @phoneSmsOutgoing.
+  ///
+  /// In en, this message translates to:
+  /// **'Outgoing'**
+  String get phoneSmsOutgoing;
+
+  /// No description provided for @phoneSmsMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Missed'**
+  String get phoneSmsMissed;
+
+  /// No description provided for @phoneSmsDial.
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get phoneSmsDial;
+
+  /// No description provided for @phoneSmsDialPad.
+  ///
+  /// In en, this message translates to:
+  /// **'Dial pad'**
+  String get phoneSmsDialPad;
+
+  /// No description provided for @phoneSmsDialPadEntryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number to call or message.'**
+  String get phoneSmsDialPadEntryHint;
+
+  /// No description provided for @phoneSmsDialPadEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number'**
+  String get phoneSmsDialPadEmpty;
+
+  /// No description provided for @phoneSmsBackspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get phoneSmsBackspace;
+
+  /// No description provided for @phoneSmsSendSms.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get phoneSmsSendSms;
+
+  /// No description provided for @phoneSmsNumberInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid number.'**
+  String get phoneSmsNumberInvalid;
+
+  /// No description provided for @phoneSmsConversations.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get phoneSmsConversations;
+
+  /// No description provided for @phoneSmsConversationsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a conversation to read and reply.'**
+  String get phoneSmsConversationsHint;
+
+  /// No description provided for @phoneSmsNoConversations.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages yet.'**
+  String get phoneSmsNoConversations;
+
+  /// No description provided for @phoneSmsNewSms.
+  ///
+  /// In en, this message translates to:
+  /// **'New message'**
+  String get phoneSmsNewSms;
+
+  /// No description provided for @phoneSmsNewSmsEntryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number to start a conversation.'**
+  String get phoneSmsNewSmsEntryHint;
+
+  /// No description provided for @phoneSmsRecipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipient number'**
+  String get phoneSmsRecipient;
+
+  /// No description provided for @phoneSmsMessageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a message'**
+  String get phoneSmsMessageHint;
+
+  /// No description provided for @phoneSmsSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get phoneSmsSend;
+
+  /// No description provided for @phoneSmsSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send the message.'**
+  String get phoneSmsSendFailed;
+
+  /// No description provided for @phoneSmsEmptyThread.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages yet. Send the first one.'**
+  String get phoneSmsEmptyThread;
+
+  /// No description provided for @phoneSmsRoleMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not the default phone app'**
+  String get phoneSmsRoleMissing;
+
+  /// No description provided for @phoneSmsRoleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'As the default phone app, this app provides the incoming and outgoing call screens, replacing the system dialer. Until then, calls are handed to the system phone app.'**
+  String get phoneSmsRoleBody;
+
+  /// No description provided for @phoneSmsRoleAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default phone app'**
+  String get phoneSmsRoleAction;
+
+  /// No description provided for @phoneSmsSmsRoleAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default SMS app'**
+  String get phoneSmsSmsRoleAction;
+
+  /// No description provided for @phoneSmsSmsRoleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Setting this app as the default SMS app is required to receive and send messages; call blocking depends on it too.'**
+  String get phoneSmsSmsRoleBody;
+
+  /// No description provided for @phoneSmsRoleDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorization was not granted.'**
+  String get phoneSmsRoleDenied;
+
+  /// No description provided for @phoneSmsPermCallLogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Call log permission needed'**
+  String get phoneSmsPermCallLogTitle;
+
+  /// No description provided for @phoneSmsPermCallLogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow access to the call log to see recent calls here.'**
+  String get phoneSmsPermCallLogBody;
+
+  /// No description provided for @phoneSmsPermSmsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages permission needed'**
+  String get phoneSmsPermSmsTitle;
+
+  /// No description provided for @phoneSmsPermSmsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow access to messages to see conversations here.'**
+  String get phoneSmsPermSmsBody;
+
+  /// No description provided for @phoneSmsPermAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow access'**
+  String get phoneSmsPermAction;
+
+  /// No description provided for @phoneSmsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load phone & SMS data.'**
+  String get phoneSmsLoadFailed;
+
+  /// No description provided for @phoneSmsRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh the data.'**
+  String get phoneSmsRefreshFailed;
+
+  /// No description provided for @phoneSmsDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get phoneSmsDelete;
+
+  /// No description provided for @phoneSmsDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the record.'**
+  String get phoneSmsDeleteFailed;
+
+  /// No description provided for @phoneSmsAndroidOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone & SMS requires Android 10 or later.'**
+  String get phoneSmsAndroidOnly;
+
+  /// No description provided for @phoneSmsCodeCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code copied'**
+  String get phoneSmsCodeCopied;
+
+  /// No description provided for @phoneSmsLinkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the link'**
+  String get phoneSmsLinkFailed;
 }
 
 class _AppLocalizationsDelegate

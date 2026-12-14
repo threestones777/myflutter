@@ -16,6 +16,8 @@ void main() {
     expect(normalizePhoneNumber('+86 755 1234 5678'), '075512345678');
     expect(normalizePhoneNumber('+86 400 123 4567'), '4001234567');
     expect(normalizePhoneNumber('10016'), '10016');
+    expect(normalizePhoneNumber('10690079251201'), '10690079251201');
+    expect(normalizePhoneNumber('1068313410000067'), '1068313410000067');
     expect(normalizePhoneNumber('anonymous'), isNull);
     expect(normalizePhoneNumber('12'), isNull);
   });
@@ -32,15 +34,25 @@ void main() {
     expect(normalizePrefix(''), isNull);
   });
 
+  test('normalizes keywords', () {
+    expect(normalizeKeyword('  拒收请回复R  '), '拒收请回复R');
+    expect(normalizeKeyword('退订'), '退订');
+    expect(normalizeKeyword(''), isNull);
+    expect(normalizeKeyword('   '), isNull);
+    expect(normalizeKeyword('超' * 31), isNull);
+  });
+
   testWidgets('Call blocker edits rules, cities, whitelist and log', (
     tester,
   ) async {
     const channel = CallBlockerService.channel;
     var enabled = false;
     var roleHeld = false;
+    var smsDefault = false;
     var prefixes = <String>['17', '400'];
     var exact = <String>['10016'];
     var whitelist = <String>[];
+    var keywords = <String>[];
     var citiesMobile = <String>{};
     var citiesLandline = <String>{};
     var log = <Map<String, Object?>>[
@@ -49,6 +61,16 @@ void main() {
         'number': '17012345678',
         'rule': 'cityMobile',
         'detail': '浙江|杭州',
+        'type': 'call',
+        'preview': '',
+      },
+      {
+        'time': DateTime(2026, 1, 1, 10, 0).millisecondsSinceEpoch,
+        'number': '10690001',
+        'rule': 'smsKeyword',
+        'detail': '拒收请回复R',
+        'type': 'sms',
+        'preview': '您的快递已到，拒收请回复R',
       },
     ];
     final calls = <MethodCall>[];
@@ -56,12 +78,14 @@ void main() {
     Map<String, Object?> state() => {
       'supported': true,
       'roleHeld': roleHeld,
+      'smsDefault': smsDefault,
       'enabled': enabled,
       'prefixes': prefixes,
       'exactNumbers': exact,
       'whitelist': whitelist,
       'citiesMobile': citiesMobile.toList(),
       'citiesLandline': citiesLandline.toList(),
+      'keywords': keywords,
       'blockLog': log,
       'dataVersion': '202502',
       'dataUpdated': '2025-02',
@@ -110,6 +134,9 @@ void main() {
             case 'requestRole':
               roleHeld = true;
               return true;
+            case 'requestSmsRole':
+              smsDefault = true;
+              return true;
             case 'setEnabled':
               enabled = call.arguments as bool;
               return state();
@@ -129,9 +156,15 @@ void main() {
               citiesLandline = (args['citiesLandline'] as List? ?? const [])
                   .whereType<String>()
                   .toSet();
+              keywords = (args['keywords'] as List? ?? const [])
+                  .whereType<String>()
+                  .toList();
               return state();
             case 'clearBlockLog':
-              log = [];
+              final type = call.arguments as String?;
+              log = type == null
+                  ? []
+                  : log.where((entry) => entry['type'] != type).toList();
               return state();
             default:
               return null;
@@ -146,13 +179,21 @@ void main() {
     await tester.pumpWidget(localizedApp(const CallBlockerPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('骚扰拦截'), findsWidgets);
-    expect(find.text('已关闭'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('blocker-info-button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('读取失败或超时会自动放行。'), findsOneWidget);
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    expect(find.text('骚扰拦截'), findsNothing);
+    expect(find.text('已关闭'), findsNothing);
     expect(find.text('未获得来电筛选授权'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('blocker-enabled-switch')));
     await tester.pumpAndSettle();
-    expect(find.text('已开启 · 响铃前按规则判断'), findsOneWidget);
+    expect(find.text('已开启 · 响铃前按规则判断'), findsNothing);
     expect(find.text('来电筛选已授权'), findsOneWidget);
     expect(calls.any((call) => call.method == 'requestRole'), isTrue);
     expect(enabled, isTrue);
@@ -227,12 +268,17 @@ void main() {
     expect(find.text('13800138000'), findsOneWidget);
 
     await tester.tap(
-      find.descendant(of: find.byType(TabBar), matching: find.text('拦截记录')),
+      find.descendant(of: find.byType(TabBar), matching: find.text('记录')),
     );
     await tester.pumpAndSettle();
     expect(find.text('17012345678'), findsOneWidget);
     expect(find.textContaining('城市 · 手机号'), findsOneWidget);
     expect(find.text('命中：杭州'), findsOneWidget);
+    expect(find.text('10690001'), findsNothing);
+
+    await tester.longPress(find.text('17012345678'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
 
     await tester.tap(find.byTooltip('清空记录'));
     await tester.pumpAndSettle();
@@ -240,7 +286,104 @@ void main() {
       find.descendant(of: find.byType(AlertDialog), matching: find.text('确认')),
     );
     await tester.pumpAndSettle();
-    expect(log, isEmpty);
+    expect(log.any((entry) => entry['type'] == 'call'), isFalse);
+    expect(log.any((entry) => entry['type'] == 'sms'), isTrue);
     expect(find.text('还没有拦截记录。'), findsOneWidget);
+
+    // Switch to SMS mode.
+    await tester.tap(find.byKey(const ValueKey('blocker-mode-sms')));
+    await tester.pumpAndSettle();
+    expect(find.text('未设为默认短信应用'), findsWidgets);
+    await tester.tap(
+      find.descendant(of: find.byType(TabBar), matching: find.text('号段')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('短信与电话共用号段、完整号码和白名单规则；城市规则仅作用于电话。'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('设为默认短信应用'));
+    await tester.pumpAndSettle();
+    expect(calls.any((call) => call.method == 'requestSmsRole'), isTrue);
+    expect(smsDefault, isTrue);
+    expect(find.text('默认短信应用已授权'), findsOneWidget);
+    expect(find.text('未设为默认短信应用'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('blocker-role-chip')));
+    await tester.pumpAndSettle();
+    expect(find.text('取消授权'), findsOneWidget);
+    expect(find.textContaining('将短信应用切换为其他应用'), findsOneWidget);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('blocker-role-chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('系统默认应用设置'));
+    await tester.pumpAndSettle();
+    expect(
+      calls.any((call) => call.method == 'openDefaultAppsSettings'),
+      isTrue,
+    );
+    expect(find.byType(AlertDialog), findsNothing);
+
+    await tester.tap(
+      find.descendant(of: find.byType(TabBar), matching: find.text('关键字')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加关键字'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '拒收请回复R',
+    );
+    await tester.tap(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('确认')),
+    );
+    await tester.pumpAndSettle();
+    expect(keywords, contains('拒收请回复R'));
+    expect(find.text('拒收请回复R'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('keyword-拒收请回复R')),
+        matching: find.byTooltip('删除'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(keywords, isEmpty);
+    expect(find.text('拒收请回复R'), findsNothing);
+
+    await tester.tap(
+      find.descendant(of: find.byType(TabBar), matching: find.text('记录')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('10690001'), findsOneWidget);
+    expect(find.textContaining('· 关键字'), findsOneWidget);
+    expect(find.text('“您的快递已到，拒收请回复R”'), findsOneWidget);
+    expect(find.text('17012345678'), findsNothing);
+
+    await tester.longPress(find.text('10690001'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('短信内容'), findsOneWidget);
+    expect(find.text('您的快递已到，拒收请回复R'), findsOneWidget);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    await tester.tap(find.byTooltip('清空记录'));
+    await tester.pumpAndSettle();
+    expect(find.text('确定清空所有短信拦截记录吗？'), findsOneWidget);
+    await tester.tap(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('确认')),
+    );
+    await tester.pumpAndSettle();
+    expect(log, isEmpty);
+    expect(find.text('还没有拦截短信。'), findsOneWidget);
   });
 }

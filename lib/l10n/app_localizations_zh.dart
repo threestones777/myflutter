@@ -227,7 +227,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callBlockerReauthorize => '重新授权';
 
   @override
+  String get callBlockerRoleRevokeTitle => '取消授权';
+
+  @override
+  String get callBlockerRoleRevokeBodyCall =>
+      '应用无法自行取消来电筛选授权。请在系统设置 → 默认应用中，将来电筛选应用改为「无」或其他应用。关闭上方开关也会停止拦截。';
+
+  @override
+  String get callBlockerRoleRevokeBodySms =>
+      '应用无法自行取消默认短信应用。请在系统设置 → 默认应用中，将短信应用切换为其他应用。关闭上方开关也会停止短信拦截。';
+
+  @override
   String get callBlockerNumbers => '号码和号段';
+
+  @override
+  String get callBlockerNumbersTab => '号段';
 
   @override
   String get callBlockerPrefixes => '自定义号段';
@@ -322,6 +336,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callBlockerLog => '拦截记录';
 
   @override
+  String get callBlockerLogTab => '记录';
+
+  @override
   String get callBlockerLogEmpty => '还没有拦截记录。';
 
   @override
@@ -352,6 +369,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callBlockerLogRuleCityLandline => '城市 · 固话';
 
   @override
+  String get callBlockerLogRuleSmsKeyword => '关键字';
+
+  @override
   String callBlockerLogDetail(String detail) {
     return '命中：$detail';
   }
@@ -361,6 +381,76 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get callBlockerSystemRole => 'Android 10+ · SIM 来电';
+
+  @override
+  String get callBlockerModeCall => '电话';
+
+  @override
+  String get callBlockerModeSms => '短信';
+
+  @override
+  String get callBlockerSmsRoleHeld => '默认短信应用已授权';
+
+  @override
+  String get callBlockerSmsRoleMissing => '未设为默认短信应用';
+
+  @override
+  String get callBlockerSmsRoleDenied => '未设为默认短信应用，短信拦截不会生效。';
+
+  @override
+  String get callBlockerSmsRoleBody =>
+      '系统只允许默认短信应用拦截短信。设为默认后，命中规则的短信会被丢弃并记录，其余短信照常保存并通知。本应用暂不支持彩信。';
+
+  @override
+  String get callBlockerSmsRoleAction => '设为默认短信应用';
+
+  @override
+  String get callBlockerSmsRoleUnavailable => '当前系统不支持短信应用授权。';
+
+  @override
+  String get callBlockerSmsSharedRules => '短信与电话共用号段、完整号码和白名单规则；城市规则仅作用于电话。';
+
+  @override
+  String get callBlockerSmsMatchOrder => '短信匹配顺序：白名单 → 完整号码 → 号段 → 关键字。';
+
+  @override
+  String get callBlockerKeywords => '拦截关键字';
+
+  @override
+  String get callBlockerKeywordsTab => '关键字';
+
+  @override
+  String get callBlockerKeywordsHint => '短信内容包含任一关键字即拦截，例如商业短信里的「拒收请回复R」。';
+
+  @override
+  String get callBlockerAddKeyword => '添加关键字';
+
+  @override
+  String get callBlockerKeywordInputHint => '例如 拒收请回复R';
+
+  @override
+  String get callBlockerKeywordInvalid => '请输入 1–30 个字符的关键字。';
+
+  @override
+  String get callBlockerKeywordDuplicate => '该关键字已存在。';
+
+  @override
+  String get callBlockerNoKeywords => '还没有添加关键字。';
+
+  @override
+  String get callBlockerSmsLogEmpty => '还没有拦截短信。';
+
+  @override
+  String get callBlockerSmsLogClearConfirm => '确定清空所有短信拦截记录吗？';
+
+  @override
+  String get callBlockerSmsContentTitle => '短信内容';
+
+  @override
+  String get callBlockerSmsContentHint => '长按记录可查看完整短信内容。';
+
+  @override
+  String get close => '关闭';
 
   @override
   String get photoTitle => '照片';
@@ -734,7 +824,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get myNovels => '我的小说';
 
   @override
-  String get novelShelfEmpty => '还没有导入 txt 小说，点击右上角按钮导入。';
+  String get novelShelfEmpty => '还没有导入 txt 小说，点击右下角按钮导入。';
 
   @override
   String get novelStartReading => '开始阅读';
@@ -790,4 +880,189 @@ class AppLocalizationsZh extends AppLocalizations {
   String novelImportFailed(String error) {
     return '导入失败：$error';
   }
+
+  @override
+  String get novelSettings => '设置';
+
+  @override
+  String get novelFont => '字体';
+
+  @override
+  String get novelAppearance => '外观';
+
+  @override
+  String get novelLineSpacing => '行距';
+
+  @override
+  String get novelLineSpacingCompact => '紧凑';
+
+  @override
+  String get novelLineSpacingNormal => '标准';
+
+  @override
+  String get novelLineSpacingLoose => '宽松';
+
+  @override
+  String get novelResetDefaults => '恢复默认';
+
+  @override
+  String get novelReaderSettings => '阅读设置';
+
+  @override
+  String get novelChapterSlider => '拖动切换章节';
+
+  @override
+  String get novelDelete => '删除';
+
+  @override
+  String novelDeleteConfirm(String title) {
+    return '确定删除《$title》吗？删除后无法恢复。';
+  }
+
+  @override
+  String get novelDeleteSuccess => '已删除小说';
+
+  @override
+  String novelDeleteFailed(String error) {
+    return '删除失败：$error';
+  }
+
+  @override
+  String get phoneSms => '电话短信';
+
+  @override
+  String get phoneSmsModeCall => '电话';
+
+  @override
+  String get phoneSmsModeSms => '短信';
+
+  @override
+  String get phoneSmsCallLog => '通话记录';
+
+  @override
+  String get phoneSmsCallLogHint => '点击右侧图标直接回拨，长按确认后回拨。';
+
+  @override
+  String get phoneSmsCallBack => '回拨';
+
+  @override
+  String get phoneSmsCallBackConfirm => '是否回拨该号码？';
+
+  @override
+  String get phoneSmsNoCalls => '还没有通话记录。';
+
+  @override
+  String get phoneSmsIncoming => '呼入';
+
+  @override
+  String get phoneSmsOutgoing => '呼出';
+
+  @override
+  String get phoneSmsMissed => '未接';
+
+  @override
+  String get phoneSmsDial => '呼叫';
+
+  @override
+  String get phoneSmsDialPad => '拨号盘';
+
+  @override
+  String get phoneSmsDialPadEntryHint => '输入号码拨打电话或发送短信。';
+
+  @override
+  String get phoneSmsDialPadEmpty => '输入号码';
+
+  @override
+  String get phoneSmsBackspace => '删除';
+
+  @override
+  String get phoneSmsSendSms => '发短信';
+
+  @override
+  String get phoneSmsNumberInvalid => '请输入有效号码。';
+
+  @override
+  String get phoneSmsConversations => '短信会话';
+
+  @override
+  String get phoneSmsConversationsHint => '点击会话查看并回复短信。';
+
+  @override
+  String get phoneSmsNoConversations => '还没有短信。';
+
+  @override
+  String get phoneSmsNewSms => '新短信';
+
+  @override
+  String get phoneSmsNewSmsEntryHint => '输入号码开始新的短信会话。';
+
+  @override
+  String get phoneSmsRecipient => '收件人号码';
+
+  @override
+  String get phoneSmsMessageHint => '输入短信内容';
+
+  @override
+  String get phoneSmsSend => '发送';
+
+  @override
+  String get phoneSmsSendFailed => '短信发送失败。';
+
+  @override
+  String get phoneSmsEmptyThread => '还没有消息，发一条短信吧。';
+
+  @override
+  String get phoneSmsRoleMissing => '未设为默认电话应用';
+
+  @override
+  String get phoneSmsRoleBody =>
+      '设为默认电话应用后，来电与去电界面由本应用提供，从而替换系统自带的电话。未设置时，拨号会交给系统电话处理。';
+
+  @override
+  String get phoneSmsRoleAction => '设为默认电话应用';
+
+  @override
+  String get phoneSmsSmsRoleAction => '设为默认短信应用';
+
+  @override
+  String get phoneSmsSmsRoleBody => '设为默认短信应用后才能接收与发送短信，骚扰拦截也依赖该授权。';
+
+  @override
+  String get phoneSmsRoleDenied => '未获得默认应用授权。';
+
+  @override
+  String get phoneSmsPermCallLogTitle => '需要通话记录权限';
+
+  @override
+  String get phoneSmsPermCallLogBody => '授权读取通话记录后，这里会显示最近的通话。';
+
+  @override
+  String get phoneSmsPermSmsTitle => '需要短信权限';
+
+  @override
+  String get phoneSmsPermSmsBody => '授权读取短信后，这里会显示短信会话。';
+
+  @override
+  String get phoneSmsPermAction => '授予权限';
+
+  @override
+  String get phoneSmsLoadFailed => '无法读取电话短信数据。';
+
+  @override
+  String get phoneSmsRefreshFailed => '无法刷新数据。';
+
+  @override
+  String get phoneSmsDelete => '删除';
+
+  @override
+  String get phoneSmsDeleteFailed => '删除失败。';
+
+  @override
+  String get phoneSmsAndroidOnly => '电话短信仅支持 Android 10 及以上。';
+
+  @override
+  String get phoneSmsCodeCopied => '验证码已复制';
+
+  @override
+  String get phoneSmsLinkFailed => '无法打开链接';
 }

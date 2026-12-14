@@ -12,15 +12,15 @@ void main() {
   ) async {
     await tester.pumpWidget(const app.MyApp());
     expect(find.byType(SplashScreen), findsOneWidget);
-    expect(find.text('首页'), findsNothing);
+    expect(find.text('电话短信'), findsNothing);
 
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
-    expect(find.text('首页'), findsOneWidget);
+    expect(find.text('电话短信'), findsOneWidget);
     expect(find.byType(SplashScreen), findsNothing);
-    expect(Navigator.of(tester.element(find.text('首页'))).canPop(), isFalse);
+    expect(Navigator.of(tester.element(find.text('电话短信'))).canPop(), isFalse);
   });
 
   testWidgets('Gallery opens the selected copy of a repeated image', (

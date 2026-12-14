@@ -34,6 +34,31 @@ class PhoneNumberNormalizerTest {
         assertEquals("02112345678", PhoneNumberNormalizer.normalizeUserNumber("+86 21 12345678"))
         assertNull(PhoneNumberNormalizer.normalizeUserNumber("12"))
     }
+
+    @Test
+    fun keepsLongSmsPortNumbers() {
+        assertEquals(
+            "1068313410000067",
+            PhoneNumberNormalizer.normalizeIncoming("1068313410000067"),
+        )
+        assertEquals(
+            "1068313410000067",
+            PhoneNumberNormalizer.normalizeIncoming("+86 1068313410000067"),
+        )
+        assertEquals(
+            "1068313410000067",
+            PhoneNumberNormalizer.normalizeIncoming("861068313410000067"),
+        )
+        assertEquals(
+            "1068313410000067",
+            PhoneNumberNormalizer.normalizeUserNumber("1068313410000067"),
+        )
+        assertEquals(
+            "10690079251201",
+            PhoneNumberNormalizer.normalizeIncoming("10690079251201"),
+        )
+        assertNull(PhoneNumberNormalizer.normalizeIncoming("1".repeat(21)))
+    }
 }
 
 class CallBlockerMatcherTest {
@@ -177,4 +202,115 @@ class CallBlockerMatcherTest {
         mobileCity = { null },
         landlineCities = { emptySet() },
     )
+}
+
+class SmsBlockerMatcherTest {
+    private val enabled = CallBlockerConfig(
+        enabled = true,
+        prefixes = emptyList(),
+        exactNumbers = emptySet(),
+    )
+
+    @Test
+    fun disabledConfigAllowsEveryMessage() {
+        val config = enabled.copy(enabled = false, keywords = listOf("拒收请回复R"))
+        assertNull(SmsBlockerMatcher.match("10690300", "拒收请回复R", config))
+    }
+
+    @Test
+    fun reusesPrefixRulesForSmsSenders() {
+        val config = enabled.copy(prefixes = listOf("17", "400"))
+        assertEquals(CallBlockerRule.PREFIX, SmsBlockerMatcher.match("17012345678", "你好", config)?.rule)
+        assertEquals("400", SmsBlockerMatcher.match("4001234567", "你好", config)?.detail)
+        assertNull(SmsBlockerMatcher.match("13800138000", "你好", config))
+    }
+
+    @Test
+    fun reusesExactNumberRulesForSmsSenders() {
+        val config = enabled.copy(exactNumbers = setOf("10016"))
+        assertEquals(CallBlockerRule.EXACT, SmsBlockerMatcher.match("10016", "话费提醒", config)?.rule)
+        assertNull(SmsBlockerMatcher.match("10017", "话费提醒", config))
+    }
+
+    @Test
+    fun whitelistWinsOverPrefixesAndKeywords() {
+        val config = enabled.copy(
+            prefixes = listOf("17"),
+            whitelist = setOf("17012345678"),
+            keywords = listOf("拒收请回复R"),
+        )
+        assertNull(SmsBlockerMatcher.match("17012345678", "拒收请回复R", config))
+        assertNull(SmsBlockerMatcher.match("17012345678", "普通短信", config))
+    }
+
+    @Test
+    fun matchesKeywordsRegardlessOfSenderFormat() {
+        val config = enabled.copy(keywords = listOf("拒收请回复R", "退订"))
+        val hit = SmsBlockerMatcher.match("10690300", "您的快递已到，拒收请回复R", config)
+        assertEquals(CallBlockerRule.SMS_KEYWORD, hit?.rule)
+        assertEquals("拒收请回复R", hit?.detail)
+        assertNull(SmsBlockerMatcher.match(null, "您的快递已到", config))
+        assertEquals("退订", SmsBlockerMatcher.match(null, "回复TD退订", config)?.detail)
+    }
+
+    @Test
+    fun keywordMatchingIgnoresCase() {
+        val config = enabled.copy(keywords = listOf("unsubscribe"))
+        assertEquals(
+            CallBlockerRule.SMS_KEYWORD,
+            SmsBlockerMatcher.match(null, "Reply UNSUBSCRIBE to stop", config)?.rule,
+        )
+    }
+
+    @Test
+    fun numberRulesWinOverKeywords() {
+        val config = enabled.copy(
+            prefixes = listOf("17"),
+            keywords = listOf("拒收请回复R"),
+        )
+        assertEquals(
+            CallBlockerRule.PREFIX,
+            SmsBlockerMatcher.match("17012345678", "拒收请回复R", config)?.rule,
+        )
+    }
+
+    @Test
+    fun matchesLongSmsPortNumbersByPrefix() {
+        val config = enabled.copy(prefixes = listOf("106"))
+        assertEquals(
+            CallBlockerRule.PREFIX,
+            SmsBlockerMatcher.match("1068313410000067", "您好", config)?.rule,
+        )
+        assertEquals("106", SmsBlockerMatcher.match("10690079251201", "您好", config)?.detail)
+        assertEquals("106", SmsBlockerMatcher.match("10655777", "您好", config)?.detail)
+        assertNull(SmsBlockerMatcher.match("10086", "您好", config))
+    }
+
+    @Test
+    fun whitelistsLongSmsPortNumbers() {
+        val config = enabled.copy(
+            prefixes = listOf("106"),
+            whitelist = setOf("1068313410000067"),
+        )
+        assertNull(SmsBlockerMatcher.match("1068313410000067", "验证码 1234", config))
+        assertEquals(
+            CallBlockerRule.PREFIX,
+            SmsBlockerMatcher.match("10690079251201", "验证码 1234", config)?.rule,
+        )
+    }
+
+    @Test
+    fun sanitizesKeywords() {
+        assertEquals(
+            listOf("拒收请回复R", "退订"),
+            CallBlockerConfig.sanitizeKeywords(
+                listOf(" 拒收请回复R ", "", "退订", "拒收请回复R", "   ", null, 123),
+            ),
+        )
+        assertTrue(CallBlockerConfig.sanitizeKeywords(listOf("超".repeat(31))).isEmpty())
+        assertEquals(
+            50,
+            CallBlockerConfig.sanitizeKeywords((1..60).map { "kw$it" }).size,
+        )
+    }
 }

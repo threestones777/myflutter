@@ -54,4 +54,11 @@ class NovelFileStore {
   static Future<Uint8List> readBytes(String path) {
     return File(path).readAsBytes();
   }
+
+  static Future<void> deleteFile(String path) async {
+    final file = File(path);
+    if (await file.exists()) {
+      await file.delete();
+    }
+  }
 }

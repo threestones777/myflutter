@@ -65,8 +65,7 @@ class NovelReaderPage extends StatefulWidget {
 
 class _NovelReaderPageState extends State<NovelReaderPage>
     with WidgetsBindingObserver {
-  static final RegExp _chapterNumberPattern =
-      RegExp(r'第\s*([0-9]+)\s*[章节回卷]');
+  static final RegExp _chapterNumberPattern = RegExp(r'第\s*([0-9]+)\s*[章节回卷]');
 
   ReadController? _controller;
   StreamSubscription<BookProgress>? _progressSub;
@@ -84,6 +83,8 @@ class _NovelReaderPageState extends State<NovelReaderPage>
 
   double _fontSize = NovelService.defaultFontSize;
   int _themeIndex = 0;
+  int _lineSpacingIndex = 1;
+  int _sliderChapter = 0;
   bool _toolbarVisible = false;
   bool _loading = true;
   bool _empty = false;
@@ -136,6 +137,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     try {
       final fontSize = await NovelService.loadFontSize();
       final themeIndex = await NovelService.loadThemeIndex();
+      final lineSpacingIndex = await NovelService.loadLineSpacingIndex();
       final progress = await NovelService.loadProgress(widget.book.id);
       final novel = await NovelService.load(widget.book);
       if (!mounted) {
@@ -165,13 +167,14 @@ class _NovelReaderPageState extends State<NovelReaderPage>
           .clamp(NovelService.minFontSize, NovelService.maxFontSize)
           .toDouble();
       _themeIndex = themeIndex.clamp(0, _readerThemes.length - 1).toInt();
+      _lineSpacingIndex = lineSpacingIndex.clamp(0, 2).toInt();
       _novel = novel;
       _chapterIndex = chapter;
+      _sliderChapter = chapter;
       _savedChapter = chapter;
       _savedSentence = sentence;
       _savedWord = word;
-      _savedPercent =
-          chapterCount == 0 ? 0 : chapter / chapterCount * 100;
+      _savedPercent = chapterCount == 0 ? 0 : chapter / chapterCount * 100;
 
       await _progressSub?.cancel();
       _registeredChapters.clear();
@@ -180,7 +183,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
         enableTapPage: true,
         enableVerticalDrag: false,
         loadingWidget: _buildPageLoading(),
-        readStyle: _buildReadStyle(_readerThemes[_themeIndex], _fontSize),
+        readStyle: _buildReadStyle(),
         onEdgeCallback: _onEdge,
       );
       _progressSub = controller.onPageIndexChanged.listen(_onProgress);
@@ -195,11 +198,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
         });
         return;
       }
-      await _startReading(
-        chapter: chapter,
-        sentence: sentence,
-        word: word,
-      );
+      await _startReading(chapter: chapter, sentence: sentence, word: word);
     } on Object catch (error) {
       if (!mounted) {
         return;
@@ -229,16 +228,21 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     return match == null ? null : int.tryParse(match.group(1)!);
   }
 
-  ReadStyle _buildReadStyle(_ReaderTheme theme, double fontSize) {
+  static const List<double> _lineSpacings = [4, 10, 18];
+  static const List<double> _lineHeights = [1.45, 1.6, 1.8];
+
+  ReadStyle _buildReadStyle() {
+    final theme = _theme;
+    final index = _lineSpacingIndex.clamp(0, 2);
     return ReadStyle(
       textStyle: TextStyle(
         color: theme.text,
-        fontSize: fontSize,
-        height: 1.6,
+        fontSize: _fontSize,
+        height: _lineHeights[index],
       ),
       titleTextStyle: TextStyle(
         color: theme.text,
-        fontSize: fontSize + 6,
+        fontSize: _fontSize + 6,
         fontWeight: FontWeight.w700,
         height: 1.4,
       ),
@@ -246,10 +250,14 @@ class _NovelReaderPageState extends State<NovelReaderPage>
       titleTextAlign: TextAlign.left,
       bgColor: theme.background,
       sentenceSpacing: 16,
-      lineSpacing: 10,
+      lineSpacing: _lineSpacings[index],
       wordSpacing: 2,
       padding: const EdgeInsets.fromLTRB(22, 30, 22, 58),
     );
+  }
+
+  void _applyReadStyle() {
+    _controller?.readStyle = _buildReadStyle();
   }
 
   Widget _buildPageLoading() {
@@ -307,7 +315,9 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     final words = sentences.isEmpty
         ? const <BookWord>[]
         : sentences[safeSentence].words;
-    final safeWord = words.isEmpty ? 0 : word.clamp(0, words.length - 1).toInt();
+    final safeWord = words.isEmpty
+        ? 0
+        : word.clamp(0, words.length - 1).toInt();
 
     final requestId = ++_requestId;
     _chapterIndex = index;
@@ -372,10 +382,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
       return;
     }
     controller
-        .addChapter(
-          ChapterSource(sentences, novel.chapters[next].title),
-          next,
-        )
+        .addChapter(ChapterSource(sentences, novel.chapters[next].title), next)
         .catchError((Object _) => -1);
   }
 
@@ -392,8 +399,9 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     if (_loading && index != _chapterIndex) {
       return;
     }
-    if (index != _chapterIndex) {
+    if (index != _chapterIndex || _sliderChapter != index) {
       _chapterIndex = index;
+      _sliderChapter = index;
       setState(() {});
     }
     _ensureNextChapterRegistered(index);
@@ -404,13 +412,12 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     final sentenceCount = _sentenceCounts[index] ?? 0;
     final chapterFraction = sentenceCount > 0
         ? ((progress.sentenceIndex + 1) / sentenceCount)
-            .clamp(0.0, 1.0)
-            .toDouble()
+              .clamp(0.0, 1.0)
+              .toDouble()
         : 0.0;
-    _savedPercent =
-        (((index + chapterFraction) / total) * 100)
-            .clamp(0.0, 100.0)
-            .toDouble();
+    _savedPercent = (((index + chapterFraction) / total) * 100)
+        .clamp(0.0, 100.0)
+        .toDouble();
     _scheduleSave();
   }
 
@@ -477,7 +484,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
       _fontSize = next;
     });
     NovelService.saveFontSize(next);
-    _controller?.readStyle = _buildReadStyle(_theme, next);
+    _applyReadStyle();
   }
 
   void _changeTheme(int index) {
@@ -488,7 +495,30 @@ class _NovelReaderPageState extends State<NovelReaderPage>
       _themeIndex = index;
     });
     NovelService.saveThemeIndex(index);
-    _controller?.readStyle = _buildReadStyle(_readerThemes[index], _fontSize);
+    _applyReadStyle();
+  }
+
+  void _changeLineSpacing(int index) {
+    if (index == _lineSpacingIndex) {
+      return;
+    }
+    setState(() {
+      _lineSpacingIndex = index;
+    });
+    NovelService.saveLineSpacingIndex(index);
+    _applyReadStyle();
+  }
+
+  void _resetReaderSettings() {
+    setState(() {
+      _fontSize = NovelService.defaultFontSize;
+      _themeIndex = 0;
+      _lineSpacingIndex = 1;
+    });
+    NovelService.saveFontSize(_fontSize);
+    NovelService.saveThemeIndex(0);
+    NovelService.saveLineSpacingIndex(1);
+    _applyReadStyle();
   }
 
   Future<void> _showCatalog() async {
@@ -510,8 +540,10 @@ class _NovelReaderPageState extends State<NovelReaderPage>
           if (!scrollController.hasClients) {
             return;
           }
-          final target = (_chapterIndex * itemExtent)
-              .clamp(0.0, scrollController.position.maxScrollExtent);
+          final target = (_chapterIndex * itemExtent).clamp(
+            0.0,
+            scrollController.position.maxScrollExtent,
+          );
           scrollController.jumpTo(target.toDouble());
         });
         return SizedBox(
@@ -553,10 +585,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
                   ],
                 ),
               ),
-              Divider(
-                height: 1,
-                color: theme.text.withValues(alpha: 0.08),
-              ),
+              Divider(height: 1, color: theme.text.withValues(alpha: 0.08)),
               Expanded(
                 child: ListView.builder(
                   controller: scrollController,
@@ -695,9 +724,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
                 child: Center(
                   child: Text(
                     l10n.novelNoContent,
-                    style: TextStyle(
-                      color: theme.text.withValues(alpha: 0.6),
-                    ),
+                    style: TextStyle(color: theme.text.withValues(alpha: 0.6)),
                   ),
                 ),
               ),
@@ -766,6 +793,11 @@ class _NovelReaderPageState extends State<NovelReaderPage>
                   tooltip: l10n.novelCatalog,
                   onPressed: _showCatalog,
                 ),
+                IconButton(
+                  icon: Icon(Icons.settings_outlined, color: theme.text),
+                  tooltip: l10n.novelSettings,
+                  onPressed: () => _showReaderSettings(section: 2),
+                ),
               ],
             ),
           ),
@@ -776,8 +808,9 @@ class _NovelReaderPageState extends State<NovelReaderPage>
 
   Widget _buildBottomBar(_ReaderTheme theme) {
     final l10n = AppLocalizations.of(context);
-    final novel = _novel;
-    final chapterCount = novel?.chapters.length ?? 0;
+    final chapterCount = _novel?.chapters.length ?? 0;
+    final sliderMax = chapterCount > 0 ? chapterCount - 1 : 0;
+    final sliderValue = _sliderChapter.clamp(0, sliderMax).toDouble();
     return Positioned(
       bottom: 0,
       left: 0,
@@ -788,12 +821,11 @@ class _NovelReaderPageState extends State<NovelReaderPage>
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
                     IconButton(
                       tooltip: l10n.novelPreviousChapter,
@@ -802,10 +834,26 @@ class _NovelReaderPageState extends State<NovelReaderPage>
                           : null,
                       icon: Icon(Icons.skip_previous, color: theme.text),
                     ),
-                    IconButton(
-                      tooltip: l10n.novelCatalog,
-                      onPressed: _showCatalog,
-                      icon: Icon(Icons.menu_book, color: theme.text),
+                    Expanded(
+                      child: Tooltip(
+                        message: l10n.novelChapterSlider,
+                        child: Slider(
+                          value: sliderValue,
+                          min: 0,
+                          max: sliderMax == 0 ? 1 : sliderMax.toDouble(),
+                          divisions: sliderMax == 0 ? 1 : sliderMax,
+                          onChanged: chapterCount > 1
+                              ? (value) => setState(
+                                  () => _sliderChapter = value.round(),
+                                )
+                              : null,
+                          onChangeEnd: chapterCount > 1
+                              ? (value) => _openChapter(value.round())
+                              : null,
+                          activeColor: theme.accent,
+                          inactiveColor: theme.text.withValues(alpha: 0.2),
+                        ),
+                      ),
                     ),
                     IconButton(
                       tooltip: l10n.novelNextChapter,
@@ -816,52 +864,47 @@ class _NovelReaderPageState extends State<NovelReaderPage>
                     ),
                   ],
                 ),
+                if (chapterCount > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      l10n.novelChapterProgress(
+                        _sliderChapter + 1,
+                        chapterCount,
+                      ),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.text.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(
-                        Icons.remove_circle_outline,
-                        color: theme.text,
-                      ),
-                      tooltip: l10n.novelFontSize,
-                      onPressed: () => _changeFontSize(-2),
+                    _buildToolAction(
+                      Icons.list,
+                      l10n.novelCatalog,
+                      _showCatalog,
+                      theme,
                     ),
-                    Text(
-                      _fontSize.toInt().toString(),
-                      style: TextStyle(fontSize: 13, color: theme.text),
+                    _buildToolAction(
+                      Icons.text_fields,
+                      l10n.novelFont,
+                      () => _showReaderSettings(section: 0),
+                      theme,
                     ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(Icons.add_circle_outline, color: theme.text),
-                      tooltip: l10n.novelFontSize,
-                      onPressed: () => _changeFontSize(2),
+                    _buildToolAction(
+                      Icons.brightness_6,
+                      l10n.novelAppearance,
+                      () => _showReaderSettings(section: 1),
+                      theme,
                     ),
-                    const Spacer(),
-                    for (var i = 0; i < _readerThemes.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: Tooltip(
-                          message: l10n.novelTheme,
-                          child: GestureDetector(
-                            onTap: () => _changeTheme(i),
-                            child: Container(
-                              width: 24,
-                              height: 24,
-                              decoration: BoxDecoration(
-                                color: _readerThemes[i].background,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: i == _themeIndex
-                                      ? theme.accent
-                                      : theme.text.withValues(alpha: 0.2),
-                                  width: i == _themeIndex ? 2 : 1,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                    _buildToolAction(
+                      Icons.settings_outlined,
+                      l10n.novelSettings,
+                      () => _showReaderSettings(section: 2),
+                      theme,
+                    ),
                   ],
                 ),
               ],
@@ -869,6 +912,255 @@ class _NovelReaderPageState extends State<NovelReaderPage>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildToolAction(
+    IconData icon,
+    String label,
+    VoidCallback onTap,
+    _ReaderTheme theme,
+  ) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 22, color: theme.text),
+              const SizedBox(height: 4),
+              Text(label, style: TextStyle(fontSize: 11, color: theme.text)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _settingsLabel(String label, _ReaderTheme theme) {
+    return Text(
+      label,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: theme.text,
+      ),
+    );
+  }
+
+  Widget _stepButton(IconData icon, VoidCallback onTap, _ReaderTheme theme) {
+    return IconButton.filledTonal(
+      onPressed: onTap,
+      icon: Icon(icon, size: 18),
+      style: IconButton.styleFrom(
+        foregroundColor: theme.text,
+        backgroundColor: theme.surface,
+      ),
+    );
+  }
+
+  Widget _choiceChip(
+    String label,
+    bool selected,
+    _ReaderTheme theme,
+    VoidCallback onTap,
+  ) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: selected
+              ? theme.accent.withValues(alpha: 0.16)
+              : theme.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? theme.accent : Colors.transparent,
+          ),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: selected ? theme.accent : theme.text,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showReaderSettings({required int section}) async {
+    final l10n = AppLocalizations.of(context);
+    final theme = _theme;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: theme.background,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            void refresh() => setSheetState(() {});
+            final title = switch (section) {
+              0 => l10n.novelFont,
+              1 => l10n.novelAppearance,
+              _ => l10n.novelReaderSettings,
+            };
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: theme.text.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: theme.text,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    if (section == 0 || section == 2) ...[
+                      _settingsLabel(l10n.novelFontSize, theme),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          _stepButton(Icons.remove, () {
+                            _changeFontSize(-2);
+                            refresh();
+                          }, theme),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Slider(
+                              value: _fontSize,
+                              min: NovelService.minFontSize,
+                              max: NovelService.maxFontSize,
+                              divisions:
+                                  (NovelService.maxFontSize -
+                                          NovelService.minFontSize)
+                                      .round(),
+                              onChanged: (value) {
+                                _changeFontSize(value - _fontSize);
+                                refresh();
+                              },
+                              activeColor: theme.accent,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          _stepButton(Icons.add, () {
+                            _changeFontSize(2);
+                            refresh();
+                          }, theme),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      _settingsLabel(l10n.novelLineSpacing, theme),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          for (var i = 0; i < 3; i++)
+                            Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.only(right: i == 2 ? 0 : 8),
+                                child: _choiceChip(
+                                  [
+                                    l10n.novelLineSpacingCompact,
+                                    l10n.novelLineSpacingNormal,
+                                    l10n.novelLineSpacingLoose,
+                                  ][i],
+                                  _lineSpacingIndex == i,
+                                  theme,
+                                  () {
+                                    _changeLineSpacing(i);
+                                    refresh();
+                                  },
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                    if (section == 1 || section == 2) ...[
+                      if (section == 2) const SizedBox(height: 24),
+                      _settingsLabel(l10n.novelTheme, theme),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          for (var i = 0; i < _readerThemes.length; i++)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 14),
+                              child: GestureDetector(
+                                onTap: () {
+                                  _changeTheme(i);
+                                  refresh();
+                                },
+                                child: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: _readerThemes[i].background,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: i == _themeIndex
+                                          ? theme.accent
+                                          : theme.text.withValues(alpha: 0.2),
+                                      width: i == _themeIndex ? 3 : 1,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                    if (section == 2) ...[
+                      const SizedBox(height: 28),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            _resetReaderSettings();
+                            refresh();
+                          },
+                          icon: Icon(Icons.restart_alt, color: theme.text),
+                          label: Text(
+                            l10n.novelResetDefaults,
+                            style: TextStyle(color: theme.text),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(
+                              color: theme.text.withValues(alpha: 0.3),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

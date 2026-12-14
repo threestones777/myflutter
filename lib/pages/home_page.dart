@@ -1,13 +1,15 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
+import 'package:intaroado/services/phone_sms_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import './call_blocker.dart';
-import './index.dart';
 import './network_control.dart';
 import './novel_shelf.dart';
+import './phone_sms.dart';
 
 class HomePage extends StatefulWidget {
   @override
@@ -19,16 +21,41 @@ class _HomePageState extends State<HomePage> {
   static const _actionColor = Color(0xFFc4f8e7);
 
   int _currentIndex = 0;
+  final GlobalKey<NovelShelfPageState> _novelShelfKey =
+      GlobalKey<NovelShelfPageState>();
+
+  @override
+  void initState() {
+    super.initState();
+    PhoneSmsService.setEventHandler((call) async {
+      if (call.method == 'dialIntent' && call.arguments is String) {
+        if (!mounted) return;
+        setState(() => _currentIndex = 0);
+        PhoneSmsService.incomingDial.value = call.arguments as String;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    // The splash transition replaces this page with a new one; keep the
+    // shared channel handler so dial intents still reach the new instance.
+    super.dispose();
+  }
+
+  void _importNovel() {
+    _novelShelfKey.currentState?.importBooks();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
     final List<Widget> pages = [
-      Index(),
+      const PhoneSmsPage(),
       const CallBlockerPage(),
       const NetworkControlPage(),
-      const NovelShelfPage(),
+      NovelShelfPage(key: _novelShelfKey),
     ];
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -47,7 +74,7 @@ class _HomePageState extends State<HomePage> {
           currentIndex: _currentIndex,
           type: BottomNavigationBarType.fixed,
           items: [
-            BottomNavigationBarItem(icon: Icon(Icons.home), label: l10n.home),
+            BottomNavigationBarItem(icon: Icon(Icons.phone), label: l10n.phoneSms),
             BottomNavigationBarItem(
               icon: Icon(Icons.shield_outlined),
               label: l10n.callBlocker,
@@ -71,13 +98,28 @@ class _HomePageState extends State<HomePage> {
         ),
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         floatingActionButton: Builder(
-          builder: (context) => FloatingActionButton(
-            heroTag: null,
-            tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
-            backgroundColor: _navigationColor,
-            foregroundColor: _actionColor,
-            onPressed: Scaffold.of(context).openDrawer,
-            child: const Icon(Icons.menu),
+          builder: (context) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_currentIndex == 3 && !kIsWeb)
+                FloatingActionButton(
+                  heroTag: 'novel-import',
+                  tooltip: l10n.novelImport,
+                  backgroundColor: _navigationColor,
+                  foregroundColor: _actionColor,
+                  onPressed: _importNovel,
+                  child: const Icon(Icons.add),
+                ),
+              const SizedBox(height: 12),
+              FloatingActionButton(
+                heroTag: 'menu',
+                tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
+                backgroundColor: _navigationColor,
+                foregroundColor: _actionColor,
+                onPressed: Scaffold.of(context).openDrawer,
+                child: const Icon(Icons.menu),
+              ),
+            ],
           ),
         ),
       ),
@@ -102,10 +144,15 @@ class _HomePageState extends State<HomePage> {
               padding: EdgeInsets.zero,
               children: [
                 DrawerHeader(
+                  margin: EdgeInsets.zero,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   decoration: const BoxDecoration(color: _navigationColor),
-                  child: Text(
-                    l10n.menuTitle,
-                    style: TextStyle(color: Colors.white, fontSize: 24),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      l10n.menuTitle,
+                      style: const TextStyle(color: Colors.white, fontSize: 24),
+                    ),
                   ),
                 ),
                 ListTile(

@@ -24,6 +24,11 @@ class CallBlockerService {
     return granted ?? false;
   }
 
+  Future<bool> requestSmsRole() async {
+    final granted = await channel.invokeMethod<bool>('requestSmsRole');
+    return granted ?? false;
+  }
+
   Future<CallBlockerState> setEnabled(bool enabled) async {
     final map = await channel.invokeMapMethod<Object?, Object?>(
       'setEnabled',
@@ -38,6 +43,7 @@ class CallBlockerService {
     required List<String> whitelist,
     required Set<String> citiesMobile,
     required Set<String> citiesLandline,
+    required List<String> keywords,
   }) async {
     final map = await channel.invokeMapMethod<Object?, Object?>('saveRules', {
       'prefixes': prefixes,
@@ -45,13 +51,15 @@ class CallBlockerService {
       'whitelist': whitelist,
       'citiesMobile': citiesMobile.toList(),
       'citiesLandline': citiesLandline.toList(),
+      'keywords': keywords,
     });
     return CallBlockerState.fromMap(map ?? const {});
   }
 
-  Future<CallBlockerState> clearBlockLog() async {
+  Future<CallBlockerState> clearBlockLog({String? type}) async {
     final map = await channel.invokeMapMethod<Object?, Object?>(
       'clearBlockLog',
+      type,
     );
     return CallBlockerState.fromMap(map ?? const {});
   }
@@ -80,7 +88,7 @@ String? normalizePhoneNumber(String? raw) {
     digits = digits.substring(2);
     strippedCountry = true;
   }
-  if (digits.isEmpty || digits.length > 15) return null;
+  if (digits.isEmpty || digits.length > 20) return null;
   if (digits.length == 11 && digits.startsWith('1')) return digits;
   if (strippedCountry &&
       !digits.startsWith('0') &&
@@ -101,12 +109,20 @@ String? normalizePrefix(String? raw) {
   return digits;
 }
 
+String? normalizeKeyword(String? raw) {
+  final trimmed = raw?.trim() ?? '';
+  if (trimmed.isEmpty || trimmed.length > 30) return null;
+  return trimmed;
+}
+
 class BlockLogRecord {
   const BlockLogRecord({
     required this.time,
     required this.number,
     required this.rule,
     required this.detail,
+    this.type = 'call',
+    this.preview = '',
   });
 
   factory BlockLogRecord.fromMap(Map<Object?, Object?> map) {
@@ -115,6 +131,8 @@ class BlockLogRecord {
       number: map['number'] as String? ?? '',
       rule: map['rule'] as String? ?? '',
       detail: map['detail'] as String? ?? '',
+      type: map['type'] as String? ?? 'call',
+      preview: map['preview'] as String? ?? '',
     );
   }
 
@@ -122,18 +140,22 @@ class BlockLogRecord {
   final String number;
   final String rule;
   final String detail;
+  final String type;
+  final String preview;
 }
 
 class CallBlockerState {
   const CallBlockerState({
     required this.supported,
     required this.roleHeld,
+    required this.smsDefault,
     required this.enabled,
     required this.prefixes,
     required this.exactNumbers,
     required this.whitelist,
     required this.citiesMobile,
     required this.citiesLandline,
+    required this.keywords,
     required this.blockLog,
     required this.dataVersion,
     required this.dataUpdated,
@@ -145,12 +167,14 @@ class CallBlockerState {
     return CallBlockerState(
       supported: map['supported'] == true,
       roleHeld: map['roleHeld'] == true,
+      smsDefault: map['smsDefault'] == true,
       enabled: map['enabled'] == true,
       prefixes: _list(map['prefixes']).whereType<String>().toList(),
       exactNumbers: _set(map['exactNumbers']),
       whitelist: _set(map['whitelist']),
       citiesMobile: _set(map['citiesMobile']),
       citiesLandline: _set(map['citiesLandline']),
+      keywords: _list(map['keywords']).whereType<String>().toList(),
       blockLog: _list(map['blockLog'])
           .whereType<Map>()
           .map(
@@ -167,12 +191,14 @@ class CallBlockerState {
 
   final bool supported;
   final bool roleHeld;
+  final bool smsDefault;
   final bool enabled;
   final List<String> prefixes;
   final Set<String> exactNumbers;
   final Set<String> whitelist;
   final Set<String> citiesMobile;
   final Set<String> citiesLandline;
+  final List<String> keywords;
   final List<BlockLogRecord> blockLog;
   final String dataVersion;
   final String dataUpdated;
