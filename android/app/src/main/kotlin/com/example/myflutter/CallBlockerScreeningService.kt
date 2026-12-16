@@ -83,6 +83,7 @@ class CallBlockerScreeningService : CallScreeningService() {
     }
 
     private fun evaluate(context: Context, number: String): BlockHit? {
+        if (ContactNames.lookupName(context, number) != null) return null
         val config = CallBlockerStore.config(context)
         return CallBlockerMatcher.match(
             number = number,

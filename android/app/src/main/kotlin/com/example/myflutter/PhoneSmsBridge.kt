@@ -39,13 +39,18 @@ internal object PhoneSmsBridge {
         "callLogWriteGranted" to granted(context, Manifest.permission.WRITE_CALL_LOG),
         "smsGranted" to granted(context, Manifest.permission.READ_SMS),
         "callGranted" to granted(context, Manifest.permission.CALL_PHONE),
+        "contactsGranted" to ContactNames.granted(context),
     )
+
+    fun contactNames(context: Context, numbers: List<String>): Map<String, String> =
+        ContactNames.names(context, numbers)
 
     private fun granted(context: Context, permission: String): Boolean =
         context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    fun callLog(context: Context, limit: Int): List<Map<String, Any?>> {
-        val result = mutableListOf<Map<String, Any?>>()
+    fun callLogPage(context: Context, offset: Int, limit: Int): Map<String, Any> {
+        val entries = mutableListOf<Map<String, Any?>>()
+        var total = 0
         val cursor = try {
             context.contentResolver.query(
                 CallLog.Calls.CONTENT_URI,
@@ -63,12 +68,15 @@ internal object PhoneSmsBridge {
         } catch (error: Exception) {
             Log.w(TAG, "Could not query the call log", error)
             null
-        } ?: return result
-        cursor.use { rows ->
-            while (rows.moveToNext() && result.size < limit) {
+        }
+        cursor?.use { rows ->
+            while (rows.moveToNext()) {
                 val number = rows.getString(1)?.trim().orEmpty()
                 if (number.isEmpty()) continue
-                result.add(
+                val index = total
+                total++
+                if (index < offset || entries.size >= limit) continue
+                entries.add(
                     mapOf(
                         "id" to rows.getLong(0),
                         "number" to number,
@@ -79,7 +87,11 @@ internal object PhoneSmsBridge {
                 )
             }
         }
-        return result
+        return mapOf(
+            "entries" to entries,
+            "hasMore" to (offset + entries.size < total),
+            "total" to total,
+        )
     }
 
     fun deleteCallLogEntry(context: Context, id: Long) {

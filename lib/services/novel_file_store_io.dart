@@ -21,7 +21,7 @@ class NovelFileStore {
     final directory = await _novelDirectory();
     final files = <File>[];
     await for (final entity in directory.list()) {
-      if (entity is File && entity.path.toLowerCase().endsWith('.txt')) {
+      if (entity is File && _isSupported(entity.path)) {
         files.add(entity);
       }
     }
@@ -43,12 +43,16 @@ class NovelFileStore {
     if (name.isEmpty) {
       name = 'imported.txt';
     }
-    if (!name.toLowerCase().endsWith('.txt')) {
+    if (!_isSupported(name)) {
       name = '$name.txt';
     }
     final destination = File(p.join(directory.path, name));
     await destination.writeAsBytes(bytes, flush: true);
     return destination.path;
+  }
+
+  static bool _isSupported(String path) {
+    return path.toLowerCase().endsWith('.txt');
   }
 
   static Future<Uint8List> readBytes(String path) {

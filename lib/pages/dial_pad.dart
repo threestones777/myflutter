@@ -1,14 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
-import 'package:intaroado/services/call_blocker_service.dart' show normalizePhoneNumber;
+import 'package:intaroado/services/call_blocker_service.dart'
+    show normalizePhoneNumber;
 import 'package:intaroado/services/phone_sms_service.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/app_theme.dart';
 import './sms_thread.dart';
-
-const _padBackground = Color(0xFF143229);
-const _padMint = Color(0xFFC4F8E7);
-const _padMuted = Color(0xFF8FA79E);
 
 class DialPadPage extends StatefulWidget {
   const DialPadPage({super.key, this.initialNumber = ''});
@@ -82,84 +80,96 @@ class _DialPadPageState extends State<DialPadPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Scaffold(
-      backgroundColor: _padBackground,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: Colors.white,
-        title: Text(l10n.phoneSmsDialPad),
+    final palette = AppPalette.of(context);
+    final onMain = palette.main.computeLuminance() > 0.45
+        ? Brightness.dark
+        : Brightness.light;
+    final muted = palette.onMain.withValues(alpha: 0.7);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarIconBrightness: onMain,
+        statusBarBrightness: onMain == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
       ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: Align(
-                      alignment: const Alignment(0, 0.35),
-                      child: Text(
-                        _number.isEmpty ? '' : _number,
-                        key: const ValueKey('dialpad-number'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                          letterSpacing: 1.2,
+      child: Scaffold(
+        backgroundColor: palette.main,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          foregroundColor: palette.onMain,
+          title: Text(l10n.phoneSmsDialPad),
+        ),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: const Alignment(0, 0.35),
+                        child: Text(
+                          _number.isEmpty ? '' : _number,
+                          key: const ValueKey('dialpad-number'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w600,
+                            color: palette.onMain,
+                            letterSpacing: 1.2,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  for (final row in _keys)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
-                        children: [
-                          for (final key in row)
-                            Expanded(
-                              child: _DialKey(
-                                label: key,
-                                onTap: () => _append(key),
+                    for (final row in _keys)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          children: [
+                            for (final key in row)
+                              Expanded(
+                                child: _DialKey(
+                                  label: key,
+                                  onTap: () => _append(key),
+                                  foreground: palette.onMain,
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _PadAction(
+                            key: const ValueKey('dialpad-message'),
+                            icon: Icons.sms_outlined,
+                            label: l10n.phoneSmsSendSms,
+                            color: muted,
+                            onTap: _message,
+                          ),
+                        ),
+                        _CallButton(busy: _busy, onTap: _call),
+                        Expanded(
+                          child: _PadAction(
+                            key: const ValueKey('dialpad-backspace'),
+                            icon: Icons.backspace_outlined,
+                            label: l10n.phoneSmsBackspace,
+                            color: muted,
+                            onTap: _number.isEmpty ? null : _backspace,
+                            onLongPress: _number.isEmpty
+                                ? null
+                                : () => setState(() => _number = ''),
+                          ),
+                        ),
+                      ],
                     ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _PadAction(
-                          key: const ValueKey('dialpad-message'),
-                          icon: Icons.sms_outlined,
-                          label: l10n.phoneSmsSendSms,
-                          color: _padMuted,
-                          onTap: _message,
-                        ),
-                      ),
-                      _CallButton(busy: _busy, onTap: _call),
-                      Expanded(
-                        child: _PadAction(
-                          key: const ValueKey('dialpad-backspace'),
-                          icon: Icons.backspace_outlined,
-                          label: l10n.phoneSmsBackspace,
-                          color: _padMuted,
-                          onTap: _number.isEmpty
-                              ? null
-                              : _backspace,
-                          onLongPress: _number.isEmpty
-                              ? null
-                              : () => setState(() => _number = ''),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -170,16 +180,21 @@ class _DialPadPageState extends State<DialPadPage> {
 }
 
 class _DialKey extends StatelessWidget {
-  const _DialKey({required this.label, required this.onTap});
+  const _DialKey({
+    required this.label,
+    required this.onTap,
+    required this.foreground,
+  });
 
   final String label;
   final VoidCallback onTap;
+  final Color foreground;
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Material(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: foreground.withValues(alpha: 0.1),
         shape: const CircleBorder(),
         child: InkWell(
           key: ValueKey('dialpad-key-$label'),
@@ -191,10 +206,10 @@ class _DialKey extends StatelessWidget {
             child: Center(
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w500,
-                  color: Colors.white,
+                  color: foreground,
                 ),
               ),
             ),
@@ -213,8 +228,9 @@ class _CallButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     return Material(
-      color: _padMint,
+      color: palette.onMain,
       shape: const CircleBorder(),
       child: InkWell(
         key: const ValueKey('dialpad-call'),
@@ -224,14 +240,14 @@ class _CallButton extends StatelessWidget {
           width: 72,
           height: 72,
           child: busy
-              ? const Padding(
-                  padding: EdgeInsets.all(22),
+              ? Padding(
+                  padding: const EdgeInsets.all(22),
                   child: CircularProgressIndicator(
                     strokeWidth: 2.4,
-                    color: _padBackground,
+                    color: palette.main,
                   ),
                 )
-              : const Icon(Icons.call, size: 30, color: _padBackground),
+              : Icon(Icons.call, size: 30, color: palette.main),
         ),
       ),
     );
@@ -266,7 +282,11 @@ class _PadAction extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 22, color: enabled ? color : color.withValues(alpha: 0.35)),
+            Icon(
+              icon,
+              size: 22,
+              color: enabled ? color : color.withValues(alpha: 0.35),
+            ),
             const SizedBox(height: 4),
             Text(
               label,

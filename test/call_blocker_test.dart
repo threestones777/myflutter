@@ -298,10 +298,7 @@ void main() {
       find.descendant(of: find.byType(TabBar), matching: find.text('号段')),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.text('短信与电话共用号段、完整号码和白名单规则；城市规则仅作用于电话。'),
-      findsOneWidget,
-    );
+    expect(find.text('短信与电话共用号段、完整号码和白名单规则；城市规则仅作用于电话。'), findsOneWidget);
 
     await tester.tap(find.text('设为默认短信应用'));
     await tester.pumpAndSettle();

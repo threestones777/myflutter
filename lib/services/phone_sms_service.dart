@@ -13,7 +13,14 @@ class PhoneSmsService {
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   // A dial intent (ACTION_DIAL) that arrived before the page was listening.
-  static final ValueNotifier<String?> incomingDial = ValueNotifier<String?>(null);
+  static final ValueNotifier<String?> incomingDial = ValueNotifier<String?>(
+    null,
+  );
+
+  // A notification tap (new SMS / missed call) that arrived while the app was
+  // running.
+  static final ValueNotifier<PhoneSmsOpenTarget?> incomingOpen =
+      ValueNotifier<PhoneSmsOpenTarget?>(null);
 
   Future<PhoneSmsState> getState() async {
     final map = await channel.invokeMapMethod<Object?, Object?>('getState');
@@ -38,13 +45,22 @@ class PhoneSmsService {
     return granted ?? false;
   }
 
-  Future<List<CallLogEntry>> getCallLog() async {
-    final list = await channel.invokeListMethod<Object?>('getCallLog', 200);
-    return (list ?? const [])
+  Future<CallLogPage> getCallLog({int offset = 0, int limit = 50}) async {
+    final map = await channel.invokeMapMethod<Object?, Object?>('getCallLog', {
+      'offset': offset,
+      'limit': limit,
+    });
+    final entries = ((map?['entries'] as List?) ?? const [])
         .whereType<Map>()
         .map((item) => CallLogEntry.fromMap(Map<Object?, Object?>.from(item)))
         .where((item) => item.number.isNotEmpty)
         .toList();
+    final total = (map?['total'] as num?)?.toInt() ?? entries.length;
+    return CallLogPage(
+      entries: entries,
+      hasMore: map?['hasMore'] == true,
+      total: total,
+    );
   }
 
   Future<Map<String, PhoneAttribution>> getAttributions(
@@ -66,11 +82,28 @@ class PhoneSmsService {
     return result;
   }
 
+  Future<Map<String, String>> getContactNames(List<String> numbers) async {
+    if (numbers.isEmpty) return const {};
+    final map = await channel.invokeMapMethod<String, Object?>(
+      'getContactNames',
+      numbers,
+    );
+    final result = <String, String>{};
+    map?.forEach((number, value) {
+      if (value is String && value.trim().isNotEmpty) {
+        result[number] = value;
+      }
+    });
+    return result;
+  }
+
   Future<List<SmsConversation>> getConversations() async {
     final list = await channel.invokeListMethod<Object?>('getConversations');
     return (list ?? const [])
         .whereType<Map>()
-        .map((item) => SmsConversation.fromMap(Map<Object?, Object?>.from(item)))
+        .map(
+          (item) => SmsConversation.fromMap(Map<Object?, Object?>.from(item)),
+        )
         .toList();
   }
 
@@ -102,11 +135,37 @@ class PhoneSmsService {
   Future<String?> takePendingDialNumber() =>
       channel.invokeMethod<String>('takePendingDialNumber');
 
+  Future<PhoneSmsOpenTarget?> takePendingOpen() async {
+    final map = await channel.invokeMapMethod<Object?, Object?>(
+      'takePendingOpen',
+    );
+    return map == null ? null : PhoneSmsOpenTarget.fromMap(map);
+  }
+
   static void setEventHandler(Future<void> Function(MethodCall call)? handler) {
     channel.setMethodCallHandler(
       handler == null ? null : (call) async => handler(call),
     );
   }
+}
+
+class PhoneSmsOpenTarget {
+  const PhoneSmsOpenTarget({required this.kind, this.address, this.threadId});
+
+  factory PhoneSmsOpenTarget.fromMap(Map<Object?, Object?> map) {
+    return PhoneSmsOpenTarget(
+      kind: map['kind'] as String? ?? '',
+      address: map['address'] as String?,
+      threadId: (map['threadId'] as num?)?.toInt(),
+    );
+  }
+
+  static const kindCalls = 'calls';
+  static const kindSms = 'sms';
+
+  final String kind;
+  final String? address;
+  final int? threadId;
 }
 
 class PhoneSmsState {
@@ -118,6 +177,7 @@ class PhoneSmsState {
     required this.callLogWriteGranted,
     required this.smsGranted,
     required this.callGranted,
+    required this.contactsGranted,
   });
 
   const PhoneSmsState.initial()
@@ -127,7 +187,8 @@ class PhoneSmsState {
       callLogGranted = false,
       callLogWriteGranted = false,
       smsGranted = false,
-      callGranted = false;
+      callGranted = false,
+      contactsGranted = false;
 
   factory PhoneSmsState.fromMap(Map<Object?, Object?> map) {
     return PhoneSmsState(
@@ -138,6 +199,7 @@ class PhoneSmsState {
       callLogWriteGranted: map['callLogWriteGranted'] == true,
       smsGranted: map['smsGranted'] == true,
       callGranted: map['callGranted'] == true,
+      contactsGranted: map['contactsGranted'] == true,
     );
   }
 
@@ -148,6 +210,19 @@ class PhoneSmsState {
   final bool callLogWriteGranted;
   final bool smsGranted;
   final bool callGranted;
+  final bool contactsGranted;
+}
+
+class CallLogPage {
+  const CallLogPage({
+    required this.entries,
+    required this.hasMore,
+    required this.total,
+  });
+
+  final List<CallLogEntry> entries;
+  final bool hasMore;
+  final int total;
 }
 
 class CallLogEntry {
@@ -245,3 +320,25 @@ String formatPhoneSmsTime(int milliseconds) {
   if (time.year == now.year) return DateFormat('M/d').format(time);
   return DateFormat('yyyy/M/d').format(time);
 }
+
+/// 短信详情里的完整时间，精确到年月日时分秒并带上星期几；当年省略年份。
+String formatPhoneSmsFullTime(int milliseconds) {
+  if (milliseconds <= 0) return '';
+  final time = DateTime.fromMillisecondsSinceEpoch(milliseconds);
+  final now = DateTime.now();
+  final date = time.year == now.year
+      ? DateFormat('MM-dd').format(time)
+      : DateFormat('yyyy-MM-dd').format(time);
+  final weekday = _smsWeekdayNames[time.weekday - 1];
+  return '$date ${DateFormat('HH:mm:ss').format(time)} $weekday';
+}
+
+const List<String> _smsWeekdayNames = [
+  '星期一',
+  '星期二',
+  '星期三',
+  '星期四',
+  '星期五',
+  '星期六',
+  '星期日',
+];

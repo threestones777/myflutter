@@ -8,6 +8,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
@@ -32,7 +35,7 @@ class NetworkControlVpnService : VpnService() {
 
         internal fun update(
             context: Context,
-            packages: Set<String>,
+            rules: NetworkRules.Rules,
             complete: (String?) -> Unit,
         ) {
             if (pendingUpdate != null) {
@@ -40,14 +43,14 @@ class NetworkControlVpnService : VpnService() {
                 return
             }
 
-            if (packages.isEmpty() && instance == null) {
-                NetworkRules.save(context, emptySet())
+            if (rules.isEmpty && instance == null) {
+                NetworkRules.save(context, rules)
                 NetworkRules.notifyChanged()
                 complete(null)
                 return
             }
 
-            pendingUpdate = Update(packages, complete)
+            pendingUpdate = Update(rules, complete)
             try {
                 // This entry point is called from the visible app. Android can
                 // also start the service independently for always-on VPN.
@@ -60,26 +63,43 @@ class NetworkControlVpnService : VpnService() {
         }
     }
 
-    private data class Update(val packages: Set<String>, val complete: (String?) -> Unit)
+    private data class Update(
+        val rules: NetworkRules.Rules,
+        val complete: (String?) -> Unit,
+    )
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var tunnel: PacketSink? = null
+    private var transport = NetworkRules.Transport.NONE
+    private var watchingNetwork = false
+
+    // Apps currently routed into the VPN allowlist (the effective rules for
+    // the active transport, limited to installed apps).
     internal var blockedPackages: Set<String> = emptySet()
         private set
 
+    // The saved rules this service is enforcing; compared against the saved
+    // rules to detect interruption.
+    internal var appliedWifi: Set<String> = emptySet()
+        private set
+    internal var appliedMobile: Set<String> = emptySet()
+        private set
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            val next = NetworkRules.transportOf(capabilities) ?: return
+            mainHandler.post {
+                if (next == transport) return@post
+                transport = next
+                refreshRules()
+            }
+        }
+    }
+
     private val packageChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            val packageName = intent.data?.schemeSpecificPart
-            if (packageName !in NetworkRules.supportedPackages ||
-                intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
-            ) return
-            try {
-                applyRules(NetworkRules.savedPackages(context), save = false)
-                if (tunnel == null) stopSelf()
-            } catch (error: Exception) {
-                Log.w(TAG, "Could not refresh rules after the package changed", error)
-            }
-            NetworkRules.notifyChanged()
+            if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+            refreshRules()
         }
     }
 
@@ -96,38 +116,68 @@ class NetworkControlVpnService : VpnService() {
         } else {
             registerReceiver(packageChanges, filter)
         }
+        val manager = getSystemService(ConnectivityManager::class.java)
+        if (manager != null) {
+            val active = manager.activeNetwork
+            transport = NetworkRules.transportOf(
+                if (active != null) manager.getNetworkCapabilities(active) else null,
+            ) ?: NetworkRules.Transport.NONE
+            try {
+                manager.registerDefaultNetworkCallback(networkCallback)
+                watchingNetwork = true
+            } catch (error: RuntimeException) {
+                Log.w(TAG, "Could not watch the default network", error)
+            }
+        }
+    }
+
+    private fun refreshRules() {
+        val rules = NetworkRules.rules(this)
+        try {
+            applyRules(rules, save = false)
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not refresh network rules", error)
+        }
+        NetworkRules.notifyChanged()
+        if (tunnel == null && rules.isEmpty) stopSelf()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val update = pendingUpdate
         pendingUpdate = null
+        val rules = update?.rules ?: NetworkRules.rules(this)
         var failure: String? = null
         try {
-            applyRules(
-                update?.packages ?: NetworkRules.savedPackages(this),
-                save = update != null,
-            )
+            applyRules(rules, save = update != null)
         } catch (error: Exception) {
             Log.w(TAG, "Could not apply network rules", error)
             failure = "apply_failed"
         }
         NetworkRules.notifyChanged()
         update?.complete?.invoke(failure)
-        if (tunnel == null) {
+        if (tunnel == null && rules.isEmpty) {
             stopSelfResult(startId)
             return START_NOT_STICKY
         }
         return START_STICKY
     }
 
-    private fun applyRules(requested: Set<String>, save: Boolean) {
+    private fun applyRules(rules: NetworkRules.Rules, save: Boolean) {
         if (Build.VERSION.SDK_INT >= 29 && isLockdownEnabled) {
             closeTunnel()
+            appliedWifi = emptySet()
+            appliedMobile = emptySet()
             error("System lockdown blocks traffic outside the VPN.")
         }
 
-        val packages = requested.intersect(NetworkRules.installedPackages(this))
-        if (packages.isNotEmpty() && packages != blockedPackages) {
+        val effective = NetworkRules.effective(
+            rules,
+            transport,
+            NetworkRules.installedPackages(this),
+        )
+        if (effective.isEmpty()) {
+            closeTunnel()
+        } else if (effective != blockedPackages) {
             // An empty Android VPN allowlist would select every app.
             val builder = Builder()
                 .setSession(getString(R.string.network_control_session))
@@ -138,19 +188,12 @@ class NetworkControlVpnService : VpnService() {
                 .addRoute("::", 0)
                 .addDnsServer("192.0.2.2")
                 .addDnsServer("2001:db8::2")
-            for (packageName in packages) {
+            for (packageName in effective) {
                 builder.addAllowedApplication(packageName)
             }
 
             val descriptor = checkNotNull(builder.establish()) { "VPN permission is unavailable." }
             // A successful establish has already moved the VPN routes to the new descriptor.
-            try {
-                showForegroundNotification()
-            } catch (error: RuntimeException) {
-                descriptor.close()
-                closeTunnel()
-                throw error
-            }
             val replacement = PacketSink(descriptor) { source, error ->
                 mainHandler.post {
                     if (tunnel === source) {
@@ -163,13 +206,25 @@ class NetworkControlVpnService : VpnService() {
             }
             tunnel?.close()
             tunnel = replacement
-            blockedPackages = packages
+            blockedPackages = effective
             replacement.start()
-        } else if (packages.isEmpty()) {
-            closeTunnel()
         }
 
-        if (save) NetworkRules.save(this, packages)
+        if (rules.isEmpty) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            try {
+                showForegroundNotification()
+            } catch (error: RuntimeException) {
+                closeTunnel()
+                appliedWifi = emptySet()
+                appliedMobile = emptySet()
+                throw error
+            }
+        }
+        appliedWifi = rules.wifi
+        appliedMobile = rules.mobile
+        if (save) NetworkRules.save(this, rules)
     }
 
     private fun notificationIntent(): PendingIntent = PendingIntent.getActivity(
@@ -210,14 +265,25 @@ class NetworkControlVpnService : VpnService() {
     override fun onRevoke() {
         mainHandler.post {
             closeTunnel()
+            appliedWifi = emptySet()
+            appliedMobile = emptySet()
             NetworkRules.notifyChanged()
             stopSelf()
         }
     }
 
     override fun onDestroy() {
+        if (watchingNetwork) {
+            runCatching {
+                getSystemService(ConnectivityManager::class.java)
+                    ?.unregisterNetworkCallback(networkCallback)
+            }
+            watchingNetwork = false
+        }
         unregisterReceiver(packageChanges)
         closeTunnel()
+        appliedWifi = emptySet()
+        appliedMobile = emptySet()
         if (instance === this) instance = null
         NetworkRules.notifyChanged()
         super.onDestroy()

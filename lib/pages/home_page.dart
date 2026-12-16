@@ -1,13 +1,13 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
+import 'package:intaroado/services/contacts_service.dart';
 import 'package:intaroado/services/phone_sms_service.dart';
 import 'package:material_ui/material_ui.dart';
 
-import './call_blocker.dart';
-import './network_control.dart';
+import '../services/app_theme.dart';
+import '../widgets/protruding_bottom_bar.dart';
+import './mine_page.dart';
 import './novel_shelf.dart';
 import './phone_sms.dart';
 
@@ -16,31 +16,67 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
-  static const _navigationColor = Color(0xFF1c3c31);
-  static const _actionColor = Color(0xFFc4f8e7);
-
+class _HomePageState extends State<HomePage>
+    with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
+  final Set<int> _visitedTabs = {0};
+  late final AnimationController _tabController;
+  double _tabFrom = 0;
   final GlobalKey<NovelShelfPageState> _novelShelfKey =
       GlobalKey<NovelShelfPageState>();
 
   @override
   void initState() {
     super.initState();
+    _tabController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+      value: 1,
+    );
     PhoneSmsService.setEventHandler((call) async {
+      if (!mounted) return;
       if (call.method == 'dialIntent' && call.arguments is String) {
-        if (!mounted) return;
-        setState(() => _currentIndex = 0);
+        _selectTab(0);
         PhoneSmsService.incomingDial.value = call.arguments as String;
+      } else if (call.method == 'openIntent' && call.arguments is Map) {
+        _selectTab(0);
+        PhoneSmsService.incomingOpen.value = PhoneSmsOpenTarget.fromMap(
+          Map<Object?, Object?>.from(call.arguments as Map),
+        );
+      }
+    });
+    ContactsService.setEventHandler((call) async {
+      if (!mounted) return;
+      if (call.method == 'contactIntent' && call.arguments is Map) {
+        _selectTab(0);
+        ContactsService.incomingOpen.value = ContactOpenTarget.fromMap(
+          Map<Object?, Object?>.from(call.arguments as Map),
+        );
       }
     });
   }
 
   @override
   void dispose() {
+    _tabController.dispose();
     // The splash transition replaces this page with a new one; keep the
     // shared channel handler so dial intents still reach the new instance.
     super.dispose();
+  }
+
+  double get _tabPosition {
+    final t = Curves.easeOutCubic.transform(_tabController.value);
+    return _tabFrom + (_currentIndex - _tabFrom) * t;
+  }
+
+  void _selectTab(int index) {
+    if (index == _currentIndex) return;
+    _tabFrom = _tabPosition;
+    setState(() {
+      _currentIndex = index;
+      _visitedTabs.add(index);
+    });
+    _tabController.forward(from: 0);
   }
 
   void _importNovel() {
@@ -50,233 +86,104 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final palette = AppPalette.of(context);
+    final onMain = palette.onMain.computeLuminance() > 0.45
+        ? Brightness.dark
+        : Brightness.light;
+    final onBackground = palette.bg.computeLuminance() > 0.45
+        ? Brightness.dark
+        : Brightness.light;
 
     final List<Widget> pages = [
       const PhoneSmsPage(),
-      const CallBlockerPage(),
-      const NetworkControlPage(),
+      const MinePage(),
       NovelShelfPage(key: _novelShelfKey),
     ];
+    final showImport = _currentIndex == 2 && !kIsWeb;
+    final navItems = [
+      ProtrudingNavItem(
+        key: const ValueKey('nav-phone-sms'),
+        icon: Icons.phone,
+        label: l10n.phoneSms,
+      ),
+      ProtrudingNavItem(
+        key: const ValueKey('nav-mine'),
+        icon: Icons.person_outline,
+        activeIcon: Icons.person,
+        label: l10n.mine,
+      ),
+      ProtrudingNavItem(
+        key: const ValueKey('nav-novels'),
+        icon: Icons.auto_stories,
+        label: l10n.myNovels,
+      ),
+    ];
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
-        systemNavigationBarIconBrightness: Brightness.light,
+      value: SystemUiOverlayStyle(
+        statusBarIconBrightness: onBackground,
+        statusBarBrightness: onBackground == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
+        systemNavigationBarIconBrightness: onMain,
       ),
       child: Scaffold(
-        drawer: _buildDrawer(context),
-        body: SafeArea(
-          bottom: false,
-          child: ColoredBox(color: Colors.white, child: pages[_currentIndex]),
-        ),
-        bottomNavigationBar: BottomNavigationBar(
-          backgroundColor: _navigationColor,
-          currentIndex: _currentIndex,
-          type: BottomNavigationBarType.fixed,
-          items: [
-            BottomNavigationBarItem(icon: Icon(Icons.phone), label: l10n.phoneSms),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.shield_outlined),
-              label: l10n.callBlocker,
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.wifi),
-              label: l10n.networkControl,
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.auto_stories),
-              label: l10n.myNovels,
-            ),
-          ],
-          selectedItemColor: _actionColor,
-          unselectedItemColor: Colors.white,
-          onTap: (index) {
-            setState(() {
-              _currentIndex = index;
-            });
-          },
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-        floatingActionButton: Builder(
-          builder: (context) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_currentIndex == 3 && !kIsWeb)
-                FloatingActionButton(
-                  heroTag: 'novel-import',
-                  tooltip: l10n.novelImport,
-                  backgroundColor: _navigationColor,
-                  foregroundColor: _actionColor,
-                  onPressed: _importNovel,
-                  child: const Icon(Icons.add),
-                ),
-              const SizedBox(height: 12),
-              FloatingActionButton(
-                heroTag: 'menu',
-                tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
-                backgroundColor: _navigationColor,
-                foregroundColor: _actionColor,
-                onPressed: Scaffold.of(context).openDrawer,
-                child: const Icon(Icons.menu),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDrawer(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Builder(
-      builder: (drawerContext) => PopScope<void>(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) Scaffold.of(drawerContext).closeDrawer();
-        },
-        child: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: const SystemUiOverlayStyle(
-            statusBarIconBrightness: Brightness.light,
-            statusBarBrightness: Brightness.dark,
-          ),
-          child: Drawer(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                DrawerHeader(
-                  margin: EdgeInsets.zero,
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  decoration: const BoxDecoration(color: _navigationColor),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      l10n.menuTitle,
-                      style: const TextStyle(color: Colors.white, fontSize: 24),
-                    ),
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: SafeArea(
+                bottom: false,
+                child: ColoredBox(
+                  color: palette.bg,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      for (var i = 0; i < pages.length; i++)
+                        if (_visitedTabs.contains(i))
+                          Positioned.fill(
+                            key: ValueKey('tab-page-$i'),
+                            child: Offstage(
+                              offstage: i != _currentIndex,
+                              child: TickerMode(
+                                enabled: i == _currentIndex,
+                                child: pages[i],
+                              ),
+                            ),
+                          ),
+                    ],
                   ),
                 ),
-                ListTile(
-                  leading: const Icon(Icons.settings_outlined),
-                  title: Text(l10n.settings),
-                  onTap: () {
-                    Scaffold.of(drawerContext).closeDrawer();
-                    Navigator.pushNamed(drawerContext, '/second');
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.person_outline),
-                  title: Text(l10n.personalProfile),
-                  onTap: () {
-                    Navigator.pushNamed(context, '/myProfile');
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.photo),
-                  title: Text(l10n.photos),
-                  onTap: () {
-                    Navigator.pushNamed(context, '/photo');
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.chat),
-                  title: Text(l10n.chat),
-                  onTap: () {
-                    Navigator.pushNamed(context, '/chat');
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.dangerous),
-                  title: Text('404'),
-                  onTap: () {
-                    Navigator.pushNamed(context, '/chat7');
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.password),
-                  title: Text(l10n.oneTimePassword),
-                  onTap: () {
-                    Navigator.pushNamed(context, '/otp');
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.book_online),
-                  title: Text(l10n.productDetails),
-                  onTap: () {
-                    Navigator.pushNamed(context, '/productDetails');
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.html),
-                  title: Text(l10n.webPage),
-                  onTap: () {
-                    Navigator.pushNamed(
-                      context,
-                      '/html',
-                      arguments: {
-                        'title': l10n.notes,
-                        'url': "https://share.note.youdao.com/s/Fj4O4upm",
-                      },
-                    );
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.video_call),
-                  title: Text(l10n.video),
-                  onTap: () {
-                    Scaffold.of(drawerContext).closeDrawer();
-                    Navigator.pushNamed(drawerContext, '/videos');
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.widgets),
-                  title: Text('UI-GetWidget'),
-                  onTap: () {
-                    Navigator.pushNamed(context, '/getwidget');
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.exit_to_app),
-                  title: Text(l10n.exitApp),
-                  onTap: () {
-                    _showExitConfirmationDialog(context);
-                  },
-                ),
-              ],
+              ),
             ),
-          ),
+            if (showImport)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 30,
+                child: Center(
+                  child: FloatingActionButton(
+                    heroTag: 'novel-import',
+                    tooltip: l10n.novelImport,
+                    backgroundColor: palette.main,
+                    foregroundColor: palette.onMain,
+                    onPressed: _importNovel,
+                    child: const Icon(Icons.add),
+                  ),
+                ),
+              ),
+          ],
         ),
-      ),
-    );
-  }
-
-  void _showExitConfirmationDialog(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.confirmExit),
-        content: Text(l10n.exitQuestion),
-        actions: [
-          Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min, // 让Row只占用最小空间
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(l10n.cancel),
-                ),
-                SizedBox(width: 16), // 添加间距
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(context); // 关闭对话框
-                    exit(0); // 这会立即终止应用程序
-                  },
-                  child: Text(l10n.confirmExit),
-                ),
-              ],
-            ),
-          ),
-        ],
+        bottomNavigationBar: AnimatedBuilder(
+          animation: _tabController,
+          builder: (context, _) {
+            return ProtrudingBottomNav(
+              position: _tabPosition,
+              currentIndex: _currentIndex,
+              palette: palette,
+              items: navItems,
+              onTap: _selectTab,
+            );
+          },
+        ),
       ),
     );
   }

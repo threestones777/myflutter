@@ -1,6 +1,8 @@
 import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/app_theme.dart';
+
 // 启动页组件
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -23,49 +25,39 @@ class _SplashScreenState extends State<SplashScreen> {
     if (!mounted) return;
 
     // 使用 pushNamedAndRemoveUntil 清除所有路由，跳转到首页
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      '/',
-      (route) => false,
-    );
+    Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
   }
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     return Scaffold(
-      backgroundColor: Colors.teal, // 使用主题色作为背景
+      backgroundColor: palette.main,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // 应用图标或logo
-            Icon(
-              Icons.apps,
-              size: 80,
-              color: Colors.white,
-            ),
-            SizedBox(height: 20),
-            // 应用名称
+            Icon(Icons.apps, size: 80, color: palette.onMain),
+            const SizedBox(height: 20),
             Text(
               'InTaroAdo',
               style: TextStyle(
-                color: Colors.white,
+                color: palette.onMain,
                 fontSize: 28,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            SizedBox(height: 10),
-            // 版本信息
+            const SizedBox(height: 10),
             Text(
               AppLocalizations.of(context).splashVersion('1.0.0'),
               style: TextStyle(
-                color: Colors.white70,
+                color: palette.onMain.withValues(alpha: 0.7),
                 fontSize: 16,
               ),
             ),
-            SizedBox(height: 40),
-            // 加载指示器
+            const SizedBox(height: 40),
             CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+              valueColor: AlwaysStoppedAnimation<Color>(palette.onMain),
             ),
           ],
         ),

@@ -210,7 +210,8 @@ class InCallActivity : Activity() {
             return
         }
         val rawNumber = call.details?.handle?.schemeSpecificPart.orEmpty()
-        numberView.text = rawNumber.ifEmpty { "未知号码" }
+        numberView.text = ContactNames.lookupName(this, rawNumber)
+            ?: rawNumber.ifEmpty { "未知号码" }
         statusView.text = when (state) {
             Call.STATE_RINGING -> "来电"
             Call.STATE_DIALING -> "正在呼叫"

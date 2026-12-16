@@ -99,24 +99,6 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
-  /// No description provided for @hello.
-  ///
-  /// In en, this message translates to:
-  /// **'Hello'**
-  String get hello;
-
-  /// No description provided for @welcome.
-  ///
-  /// In en, this message translates to:
-  /// **'Welcome to Flutter'**
-  String get welcome;
-
-  /// No description provided for @settings.
-  ///
-  /// In en, this message translates to:
-  /// **'Settings'**
-  String get settings;
-
   /// No description provided for @language.
   ///
   /// In en, this message translates to:
@@ -129,23 +111,11 @@ abstract class AppLocalizations {
   /// **'Theme'**
   String get theme;
 
-  /// No description provided for @logout.
-  ///
-  /// In en, this message translates to:
-  /// **'Logout'**
-  String get logout;
-
-  /// Welcome message with user name
+  /// No description provided for @userWelcome.
   ///
   /// In en, this message translates to:
   /// **'Hello {name}!'**
-  String userWelcome(String name);
-
-  /// Message count notification
-  ///
-  /// In en, this message translates to:
-  /// **'You have {count} unread messages'**
-  String unreadMessages(int count);
+  String userWelcome(Object name);
 
   /// No description provided for @selectLanguage.
   ///
@@ -177,77 +147,47 @@ abstract class AppLocalizations {
   /// **'English'**
   String get english;
 
-  /// No description provided for @home.
+  /// No description provided for @themeModeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Home'**
-  String get home;
+  /// **'Display mode'**
+  String get themeModeTitle;
 
-  /// No description provided for @form.
+  /// No description provided for @themeAuto.
   ///
   /// In en, this message translates to:
-  /// **'Form'**
-  String get form;
+  /// **'Auto'**
+  String get themeAuto;
 
-  /// No description provided for @myVideos.
+  /// No description provided for @themeDay.
   ///
   /// In en, this message translates to:
-  /// **'My videos'**
-  String get myVideos;
+  /// **'Day'**
+  String get themeDay;
 
-  /// No description provided for @menuTitle.
+  /// No description provided for @themeNight.
   ///
   /// In en, this message translates to:
-  /// **'Menu'**
-  String get menuTitle;
+  /// **'Night'**
+  String get themeNight;
 
-  /// No description provided for @personalProfile.
+  /// No description provided for @themeAutoHint.
   ///
   /// In en, this message translates to:
-  /// **'Personal profile'**
-  String get personalProfile;
+  /// **'Follows the system dark mode to switch between day and night themes automatically.'**
+  String get themeAutoHint;
 
-  /// No description provided for @photos.
+  /// No description provided for @themeDayThemes.
   ///
   /// In en, this message translates to:
-  /// **'Photos'**
-  String get photos;
+  /// **'Day themes'**
+  String get themeDayThemes;
 
-  /// No description provided for @chat.
+  /// No description provided for @themeNightThemes.
   ///
   /// In en, this message translates to:
-  /// **'Chat'**
-  String get chat;
-
-  /// No description provided for @oneTimePassword.
-  ///
-  /// In en, this message translates to:
-  /// **'One-time password'**
-  String get oneTimePassword;
-
-  /// No description provided for @productDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'Product details'**
-  String get productDetails;
-
-  /// No description provided for @webPage.
-  ///
-  /// In en, this message translates to:
-  /// **'Web page'**
-  String get webPage;
-
-  /// No description provided for @notes.
-  ///
-  /// In en, this message translates to:
-  /// **'Notes'**
-  String get notes;
-
-  /// No description provided for @video.
-  ///
-  /// In en, this message translates to:
-  /// **'Video'**
-  String get video;
+  /// **'Night themes'**
+  String get themeNightThemes;
 
   /// No description provided for @exitApp.
   ///
@@ -266,138 +206,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Are you sure you want to exit the app?'**
   String get exitQuestion;
-
-  /// No description provided for @currentLanguage.
-  ///
-  /// In en, this message translates to:
-  /// **'Current language: {name}'**
-  String currentLanguage(String name);
-
-  /// No description provided for @history.
-  ///
-  /// In en, this message translates to:
-  /// **'History'**
-  String get history;
-
-  /// No description provided for @images.
-  ///
-  /// In en, this message translates to:
-  /// **'Images'**
-  String get images;
-
-  /// No description provided for @historyContent.
-  ///
-  /// In en, this message translates to:
-  /// **'History content'**
-  String get historyContent;
-
-  /// No description provided for @imageList.
-  ///
-  /// In en, this message translates to:
-  /// **'Image list'**
-  String get imageList;
-
-  /// No description provided for @searchHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a search term...'**
-  String get searchHint;
-
-  /// No description provided for @headlineLakers.
-  ///
-  /// In en, this message translates to:
-  /// **'Anthony Davis declines Lakers extension | Wuhan reports pneumonia outbreak'**
-  String get headlineLakers;
-
-  /// No description provided for @headlineIran.
-  ///
-  /// In en, this message translates to:
-  /// **'Iran may launch a third round of attacks | Photos of older Volkswagen CC models'**
-  String get headlineIran;
-
-  /// No description provided for @headlineApple.
-  ///
-  /// In en, this message translates to:
-  /// **'How to set up Apple\'s breathing light | Hongqi H9 makes its global debut'**
-  String get headlineApple;
-
-  /// No description provided for @headlineVolvo.
-  ///
-  /// In en, this message translates to:
-  /// **'Update on the Wuhan pneumonia outbreak | Volvo XC70 photos'**
-  String get headlineVolvo;
-
-  /// No description provided for @headlineBeijing.
-  ///
-  /// In en, this message translates to:
-  /// **'Beijing household registration requirements | Hongqi H9 sedan'**
-  String get headlineBeijing;
-
-  /// No description provided for @headlineSpurs.
-  ///
-  /// In en, this message translates to:
-  /// **'Wuhan novel coronavirus | San Antonio Spurs'**
-  String get headlineSpurs;
-
-  /// No description provided for @flutterDevelopment.
-  ///
-  /// In en, this message translates to:
-  /// **'Flutter development'**
-  String get flutterDevelopment;
-
-  /// No description provided for @flutterDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'A cross-platform app framework'**
-  String get flutterDescription;
-
-  /// No description provided for @dartLanguage.
-  ///
-  /// In en, this message translates to:
-  /// **'Dart language'**
-  String get dartLanguage;
-
-  /// No description provided for @dartDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'An object-oriented programming language'**
-  String get dartDescription;
-
-  /// No description provided for @uiDesign.
-  ///
-  /// In en, this message translates to:
-  /// **'UI design'**
-  String get uiDesign;
-
-  /// No description provided for @uiDesignDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Beautiful user interfaces'**
-  String get uiDesignDescription;
-
-  /// No description provided for @invalidNoteFormat.
-  ///
-  /// In en, this message translates to:
-  /// **'Invalid JSON format'**
-  String get invalidNoteFormat;
-
-  /// No description provided for @noteLoadFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to load notes: {error}'**
-  String noteLoadFailed(String error);
-
-  /// No description provided for @noNotesFound.
-  ///
-  /// In en, this message translates to:
-  /// **'No notes found'**
-  String get noNotesFound;
-
-  /// No description provided for @untitled.
-  ///
-  /// In en, this message translates to:
-  /// **'Untitled'**
-  String get untitled;
 
   /// No description provided for @callBlocker.
   ///
@@ -435,18 +243,6 @@ abstract class AppLocalizations {
   /// **'Call screening authorized'**
   String get callBlockerRoleHeld;
 
-  /// No description provided for @callBlockerEnabled.
-  ///
-  /// In en, this message translates to:
-  /// **'On · Rules run before the phone rings'**
-  String get callBlockerEnabled;
-
-  /// No description provided for @callBlockerDisabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get callBlockerDisabled;
-
   /// No description provided for @callBlockerRoleRevoked.
   ///
   /// In en, this message translates to:
@@ -462,7 +258,7 @@ abstract class AppLocalizations {
   /// No description provided for @callBlockerPrivacy.
   ///
   /// In en, this message translates to:
-  /// **'No contacts permission. Android skips calls from saved contacts. All matching happens on this device.'**
+  /// **'Saved contacts always ring. All matching happens on this device.'**
   String get callBlockerPrivacy;
 
   /// No description provided for @callBlockerFailOpen.
@@ -530,12 +326,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Apps cannot revoke the default SMS app role themselves. In Settings → Default apps, choose another SMS app. Turning off the switch above also stops message blocking.'**
   String get callBlockerRoleRevokeBodySms;
-
-  /// No description provided for @callBlockerNumbers.
-  ///
-  /// In en, this message translates to:
-  /// **'Numbers'**
-  String get callBlockerNumbers;
 
   /// No description provided for @callBlockerNumbersTab.
   ///
@@ -691,7 +481,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Location data: {source} · {version} · {license}'**
-  String callBlockerDataCredit(String source, String version, String license);
+  String callBlockerDataCredit(Object license, Object source, Object version);
 
   /// No description provided for @callBlockerWhitelist.
   ///
@@ -799,19 +589,13 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Matched: {detail}'**
-  String callBlockerLogDetail(String detail);
+  String callBlockerLogDetail(Object detail);
 
   /// No description provided for @callBlockerRefresh.
   ///
   /// In en, this message translates to:
   /// **'Refresh'**
   String get callBlockerRefresh;
-
-  /// No description provided for @callBlockerSystemRole.
-  ///
-  /// In en, this message translates to:
-  /// **'Android 10+ · SIM calls'**
-  String get callBlockerSystemRole;
 
   /// No description provided for @callBlockerModeCall.
   ///
@@ -951,551 +735,17 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get close;
 
-  /// No description provided for @photoTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Photos'**
-  String get photoTitle;
-
-  /// No description provided for @photoPrompt.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a photo or take one'**
-  String get photoPrompt;
-
-  /// No description provided for @photoTake.
-  ///
-  /// In en, this message translates to:
-  /// **'Take a photo'**
-  String get photoTake;
-
-  /// No description provided for @photoChoose.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a photo'**
-  String get photoChoose;
-
-  /// No description provided for @videoLoadFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not load video: {error}'**
-  String videoLoadFailed(String error);
-
-  /// No description provided for @videoTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Video'**
-  String get videoTitle;
-
-  /// No description provided for @videoRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry'**
-  String get videoRetry;
-
-  /// No description provided for @videoNotReady.
-  ///
-  /// In en, this message translates to:
-  /// **'The video player is not ready'**
-  String get videoNotReady;
-
-  /// No description provided for @profileVideos.
-  ///
-  /// In en, this message translates to:
-  /// **'Videos'**
-  String get profileVideos;
-
-  /// No description provided for @profileIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'Browse the video collection'**
-  String get profileIntro;
-
-  /// No description provided for @profileQuark.
-  ///
-  /// In en, this message translates to:
-  /// **'Quark'**
-  String get profileQuark;
-
-  /// No description provided for @profileViewDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap for details'**
-  String get profileViewDetails;
-
-  /// No description provided for @notFoundTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Lost in Space!'**
-  String get notFoundTitle;
-
-  /// No description provided for @notFoundDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'The page you are looking for seems to be missing. Please go back or visit the homepage.'**
-  String get notFoundDescription;
-
-  /// No description provided for @notFoundHome.
-  ///
-  /// In en, this message translates to:
-  /// **'Back to home'**
-  String get notFoundHome;
-
   /// No description provided for @splashVersion.
   ///
   /// In en, this message translates to:
   /// **'Version {version}'**
-  String splashVersion(String version);
-
-  /// No description provided for @rechargePrimaryAccount.
-  ///
-  /// In en, this message translates to:
-  /// **'Primary account (balance: {amount})'**
-  String rechargePrimaryAccount(String amount);
-
-  /// No description provided for @rechargeReserveAccount.
-  ///
-  /// In en, this message translates to:
-  /// **'Reserve account (balance: {amount})'**
-  String rechargeReserveAccount(String amount);
-
-  /// No description provided for @rechargeVipAccount.
-  ///
-  /// In en, this message translates to:
-  /// **'VIP account'**
-  String get rechargeVipAccount;
-
-  /// No description provided for @rechargeStandardAccount.
-  ///
-  /// In en, this message translates to:
-  /// **'Standard account'**
-  String get rechargeStandardAccount;
-
-  /// No description provided for @rechargePromotionAccount.
-  ///
-  /// In en, this message translates to:
-  /// **'Promotional account'**
-  String get rechargePromotionAccount;
-
-  /// No description provided for @rechargePayment.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment account'**
-  String get rechargePayment;
-
-  /// No description provided for @rechargeDestination.
-  ///
-  /// In en, this message translates to:
-  /// **'Recharge account'**
-  String get rechargeDestination;
-
-  /// No description provided for @rechargeSelectPayment.
-  ///
-  /// In en, this message translates to:
-  /// **'Select a payment account'**
-  String get rechargeSelectPayment;
-
-  /// No description provided for @rechargeSelectDestination.
-  ///
-  /// In en, this message translates to:
-  /// **'Select a recharge account'**
-  String get rechargeSelectDestination;
-
-  /// No description provided for @rechargeAmount.
-  ///
-  /// In en, this message translates to:
-  /// **'Recharge amount'**
-  String get rechargeAmount;
-
-  /// No description provided for @rechargeEnterAmount.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the recharge amount'**
-  String get rechargeEnterAmount;
-
-  /// No description provided for @rechargeCurrency.
-  ///
-  /// In en, this message translates to:
-  /// **'CNY'**
-  String get rechargeCurrency;
-
-  /// No description provided for @rechargeInvalidNumber.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a valid number'**
-  String get rechargeInvalidNumber;
-
-  /// No description provided for @rechargePositiveAmount.
-  ///
-  /// In en, this message translates to:
-  /// **'The amount must be greater than zero'**
-  String get rechargePositiveAmount;
-
-  /// No description provided for @rechargeExceedsBalance.
-  ///
-  /// In en, this message translates to:
-  /// **'The amount exceeds the account balance'**
-  String get rechargeExceedsBalance;
-
-  /// No description provided for @rechargeReceived.
-  ///
-  /// In en, this message translates to:
-  /// **'Amount received'**
-  String get rechargeReceived;
-
-  /// No description provided for @rechargeSubmit.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm recharge'**
-  String get rechargeSubmit;
-
-  /// No description provided for @rechargeUseBalance.
-  ///
-  /// In en, this message translates to:
-  /// **'Use full balance'**
-  String get rechargeUseBalance;
-
-  /// No description provided for @rechargeSelectPaymentFirst.
-  ///
-  /// In en, this message translates to:
-  /// **'Select a payment account first'**
-  String get rechargeSelectPaymentFirst;
-
-  /// No description provided for @rechargeConfirmTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm recharge'**
-  String get rechargeConfirmTitle;
-
-  /// No description provided for @rechargeConfirmQuestion.
-  ///
-  /// In en, this message translates to:
-  /// **'Do you want to proceed with this recharge?'**
-  String get rechargeConfirmQuestion;
-
-  /// No description provided for @rechargeSuccess.
-  ///
-  /// In en, this message translates to:
-  /// **'Recharge successful'**
-  String get rechargeSuccess;
-
-  /// No description provided for @rechargeToggle.
-  ///
-  /// In en, this message translates to:
-  /// **'Toggle'**
-  String get rechargeToggle;
-
-  /// No description provided for @rechargeActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Active'**
-  String get rechargeActive;
-
-  /// No description provided for @rechargeFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed'**
-  String get rechargeFailed;
-
-  /// No description provided for @rechargePaymentSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment account: {account}'**
-  String rechargePaymentSummary(String account);
-
-  /// No description provided for @rechargeDestinationSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'Recharge account: {account}'**
-  String rechargeDestinationSummary(String account);
-
-  /// No description provided for @rechargeAmountSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'Recharge amount: {amount} CNY'**
-  String rechargeAmountSummary(String amount);
-
-  /// No description provided for @rechargeReceivedSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'Amount received: {amount} CNY'**
-  String rechargeReceivedSummary(String amount);
-
-  /// No description provided for @chatSupport.
-  ///
-  /// In en, this message translates to:
-  /// **'Technical support'**
-  String get chatSupport;
-
-  /// No description provided for @chatOnline.
-  ///
-  /// In en, this message translates to:
-  /// **'Online'**
-  String get chatOnline;
-
-  /// No description provided for @chatStart.
-  ///
-  /// In en, this message translates to:
-  /// **'Start a conversation'**
-  String get chatStart;
-
-  /// No description provided for @chatMessageHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Type a message…'**
-  String get chatMessageHint;
-
-  /// No description provided for @chatChooseEmoji.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose an emoji'**
-  String get chatChooseEmoji;
-
-  /// No description provided for @otpTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'OTP Verification'**
-  String get otpTitle;
-
-  /// No description provided for @otpResend.
-  ///
-  /// In en, this message translates to:
-  /// **'Resend code'**
-  String get otpResend;
-
-  /// No description provided for @otpContinue.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue'**
-  String get otpContinue;
-
-  /// No description provided for @otpCodeSent.
-  ///
-  /// In en, this message translates to:
-  /// **'We sent your code to {phoneNumber}.\nIt expires in {timeRemaining}.'**
-  String otpCodeSent(String phoneNumber, String timeRemaining);
-
-  /// No description provided for @myProfileSales.
-  ///
-  /// In en, this message translates to:
-  /// **'Your Overall Sales'**
-  String get myProfileSales;
-
-  /// No description provided for @myProfileBrandBank.
-  ///
-  /// In en, this message translates to:
-  /// **'Brand Bank'**
-  String get myProfileBrandBank;
-
-  /// No description provided for @myProfileBranches.
-  ///
-  /// In en, this message translates to:
-  /// **'Number Of Branches'**
-  String get myProfileBranches;
-
-  /// No description provided for @myProfileRedeemed.
-  ///
-  /// In en, this message translates to:
-  /// **'Total Redeemed Cards'**
-  String get myProfileRedeemed;
-
-  /// No description provided for @myProfileReceived.
-  ///
-  /// In en, this message translates to:
-  /// **'Received'**
-  String get myProfileReceived;
-
-  /// No description provided for @myProfileSent.
-  ///
-  /// In en, this message translates to:
-  /// **'Sent'**
-  String get myProfileSent;
-
-  /// No description provided for @myProfileFriends.
-  ///
-  /// In en, this message translates to:
-  /// **'Friends'**
-  String get myProfileFriends;
-
-  /// No description provided for @myProfileHistory.
-  ///
-  /// In en, this message translates to:
-  /// **'History'**
-  String get myProfileHistory;
-
-  /// No description provided for @productAddToCart.
-  ///
-  /// In en, this message translates to:
-  /// **'Add to cart'**
-  String get productAddToCart;
-
-  /// No description provided for @productMoreDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'See more details'**
-  String get productMoreDetails;
-
-  /// No description provided for @getWidgetAppBar.
-  ///
-  /// In en, this message translates to:
-  /// **'GF Appbar'**
-  String get getWidgetAppBar;
-
-  /// No description provided for @getWidgetPrimary.
-  ///
-  /// In en, this message translates to:
-  /// **'Primary'**
-  String get getWidgetPrimary;
-
-  /// No description provided for @getWidgetTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Title'**
-  String get getWidgetTitle;
-
-  /// No description provided for @getWidgetSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Sample list item description'**
-  String get getWidgetSubtitle;
-
-  /// No description provided for @getWidgetShowToast.
-  ///
-  /// In en, this message translates to:
-  /// **'Show toast with trailing icon'**
-  String get getWidgetShowToast;
-
-  /// No description provided for @getWidgetToastMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'GetFlutter is an open source library with 1000+ UI components.'**
-  String get getWidgetToastMessage;
-
-  /// No description provided for @counterTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Counter'**
-  String get counterTitle;
-
-  /// No description provided for @counterDecrement.
-  ///
-  /// In en, this message translates to:
-  /// **'Decrement'**
-  String get counterDecrement;
-
-  /// No description provided for @counterIncrement.
-  ///
-  /// In en, this message translates to:
-  /// **'Increment'**
-  String get counterIncrement;
-
-  /// No description provided for @counterValue.
-  ///
-  /// In en, this message translates to:
-  /// **'Count: {value}'**
-  String counterValue(String value);
-
-  /// No description provided for @wordFavorites.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorites'**
-  String get wordFavorites;
-
-  /// No description provided for @wordLike.
-  ///
-  /// In en, this message translates to:
-  /// **'Like'**
-  String get wordLike;
-
-  /// No description provided for @wordNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Next'**
-  String get wordNext;
-
-  /// No description provided for @wordNoFavorites.
-  ///
-  /// In en, this message translates to:
-  /// **'No favorites yet.'**
-  String get wordNoFavorites;
-
-  /// No description provided for @wordFavoritesCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorites ({count})'**
-  String wordFavoritesCount(String count);
-
-  /// No description provided for @peopleName.
-  ///
-  /// In en, this message translates to:
-  /// **'Name'**
-  String get peopleName;
-
-  /// No description provided for @peopleAge.
-  ///
-  /// In en, this message translates to:
-  /// **'Age'**
-  String get peopleAge;
-
-  /// No description provided for @peopleOccupation.
-  ///
-  /// In en, this message translates to:
-  /// **'Occupation'**
-  String get peopleOccupation;
-
-  /// No description provided for @peopleEngineer.
-  ///
-  /// In en, this message translates to:
-  /// **'Engineer'**
-  String get peopleEngineer;
-
-  /// No description provided for @peopleDesigner.
-  ///
-  /// In en, this message translates to:
-  /// **'Designer'**
-  String get peopleDesigner;
-
-  /// No description provided for @productDemoController.
-  ///
-  /// In en, this message translates to:
-  /// **'Wireless Controller for PS4™'**
-  String get productDemoController;
-
-  /// No description provided for @productDemoPants.
-  ///
-  /// In en, this message translates to:
-  /// **'Nike Sport White - Man Pant'**
-  String get productDemoPants;
-
-  /// No description provided for @productDemoGloves.
-  ///
-  /// In en, this message translates to:
-  /// **'Gloves XC Omega - Polygon'**
-  String get productDemoGloves;
-
-  /// No description provided for @productDemoControllerDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'The wireless controller for PS4™ lets you play with precision and share your gameplay…'**
-  String get productDemoControllerDescription;
+  String splashVersion(Object version);
 
   /// No description provided for @networkControl.
   ///
   /// In en, this message translates to:
   /// **'Network control'**
   String get networkControl;
-
-  /// No description provided for @networkAllowAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Allow all'**
-  String get networkAllowAll;
-
-  /// No description provided for @networkBlockAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Block all'**
-  String get networkBlockAll;
 
   /// No description provided for @networkBlock.
   ///
@@ -1509,77 +759,47 @@ abstract class AppLocalizations {
   /// **'Internet allowed'**
   String get networkAllow;
 
-  /// No description provided for @networkNotInstalled.
+  /// No description provided for @networkUserApps.
   ///
   /// In en, this message translates to:
-  /// **'Not installed'**
-  String get networkNotInstalled;
+  /// **'Uninstallable apps'**
+  String get networkUserApps;
 
-  /// No description provided for @networkJd.
+  /// No description provided for @networkSystemApps.
   ///
   /// In en, this message translates to:
-  /// **'JD'**
-  String get networkJd;
+  /// **'System apps'**
+  String get networkSystemApps;
 
-  /// No description provided for @networkMeituan.
+  /// No description provided for @networkAll.
   ///
   /// In en, this message translates to:
-  /// **'Meituan'**
-  String get networkMeituan;
+  /// **'All'**
+  String get networkAll;
 
-  /// No description provided for @networkTaobao.
+  /// No description provided for @networkData.
   ///
   /// In en, this message translates to:
-  /// **'Taobao'**
-  String get networkTaobao;
+  /// **'Data'**
+  String get networkData;
 
-  /// No description provided for @networkFlash.
+  /// No description provided for @networkWifi.
   ///
   /// In en, this message translates to:
-  /// **'Taobao Instant Commerce'**
-  String get networkFlash;
+  /// **'WLAN'**
+  String get networkWifi;
 
-  /// No description provided for @networkTaobaoDeals.
+  /// No description provided for @networkSearch.
   ///
   /// In en, this message translates to:
-  /// **'Taobao Deals'**
-  String get networkTaobaoDeals;
+  /// **'Search apps'**
+  String get networkSearch;
 
-  /// No description provided for @networkBaiduDrive.
+  /// No description provided for @networkNoApps.
   ///
   /// In en, this message translates to:
-  /// **'Baidu Netdisk'**
-  String get networkBaiduDrive;
-
-  /// No description provided for @networkQuark.
-  ///
-  /// In en, this message translates to:
-  /// **'Quark'**
-  String get networkQuark;
-
-  /// No description provided for @networkNeteaseMusic.
-  ///
-  /// In en, this message translates to:
-  /// **'NetEase Cloud Music'**
-  String get networkNeteaseMusic;
-
-  /// No description provided for @networkXunlei.
-  ///
-  /// In en, this message translates to:
-  /// **'Xunlei'**
-  String get networkXunlei;
-
-  /// No description provided for @networkInactive.
-  ///
-  /// In en, this message translates to:
-  /// **'No apps are blocked'**
-  String get networkInactive;
-
-  /// No description provided for @networkActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Internet blocked for {count} apps'**
-  String networkActive(int count);
+  /// **'No apps to show'**
+  String get networkNoApps;
 
   /// No description provided for @networkInterrupted.
   ///
@@ -1638,13 +858,19 @@ abstract class AppLocalizations {
   /// No description provided for @myNovels.
   ///
   /// In en, this message translates to:
-  /// **'My novels'**
+  /// **'Novels'**
   String get myNovels;
+
+  /// No description provided for @mine.
+  ///
+  /// In en, this message translates to:
+  /// **'Me'**
+  String get mine;
 
   /// No description provided for @novelShelfEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No imported txt novels yet. Tap the bottom-right button to import one.'**
+  /// **'No imported txt novels yet. Tap the button below to import one.'**
   String get novelShelfEmpty;
 
   /// No description provided for @novelStartReading.
@@ -1657,13 +883,13 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Continue · {percent}%'**
-  String novelContinueReading(int percent);
+  String novelContinueReading(Object percent);
 
   /// No description provided for @novelChapterProgress.
   ///
   /// In en, this message translates to:
   /// **'Chapter {current} of {total}'**
-  String novelChapterProgress(int current, int total);
+  String novelChapterProgress(Object current, Object total);
 
   /// No description provided for @novelPreviousChapter.
   ///
@@ -1683,6 +909,12 @@ abstract class AppLocalizations {
   /// **'Chapters'**
   String get novelCatalog;
 
+  /// No description provided for @novelNoChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'No table of contents available.'**
+  String get novelNoChapters;
+
   /// No description provided for @novelLoading.
   ///
   /// In en, this message translates to:
@@ -1693,7 +925,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Could not load the novel: {error}'**
-  String novelLoadFailed(String error);
+  String novelLoadFailed(Object error);
 
   /// No description provided for @novelRetry.
   ///
@@ -1729,13 +961,13 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Imported {count} novel(s)'**
-  String novelImportSuccess(int count);
+  String novelImportSuccess(Object count);
 
   /// No description provided for @novelImportFailed.
   ///
   /// In en, this message translates to:
   /// **'Import failed: {error}'**
-  String novelImportFailed(String error);
+  String novelImportFailed(Object error);
 
   /// No description provided for @novelSettings.
   ///
@@ -1754,6 +986,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Appearance'**
   String get novelAppearance;
+
+  /// No description provided for @novelPageTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Page turn'**
+  String get novelPageTurn;
+
+  /// No description provided for @novelPageTurnHorizontal.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left/right'**
+  String get novelPageTurnHorizontal;
+
+  /// No description provided for @novelPageTurnVertical.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe up/down'**
+  String get novelPageTurnVertical;
 
   /// No description provided for @novelLineSpacing.
   ///
@@ -1807,7 +1057,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Delete \"{title}\"? This cannot be undone.'**
-  String novelDeleteConfirm(String title);
+  String novelDeleteConfirm(Object title);
 
   /// No description provided for @novelDeleteSuccess.
   ///
@@ -1819,12 +1069,12 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Delete failed: {error}'**
-  String novelDeleteFailed(String error);
+  String novelDeleteFailed(Object error);
 
   /// No description provided for @phoneSms.
   ///
   /// In en, this message translates to:
-  /// **'Phone & SMS'**
+  /// **'Comms'**
   String get phoneSms;
 
   /// No description provided for @phoneSmsModeCall.
@@ -1845,12 +1095,6 @@ abstract class AppLocalizations {
   /// **'Recents'**
   String get phoneSmsCallLog;
 
-  /// No description provided for @phoneSmsCallLogHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap the call icon to call back; long-press to confirm.'**
-  String get phoneSmsCallLogHint;
-
   /// No description provided for @phoneSmsCallBack.
   ///
   /// In en, this message translates to:
@@ -1862,6 +1106,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Call this number back?'**
   String get phoneSmsCallBackConfirm;
+
+  /// No description provided for @phoneSmsUnsavedNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved number'**
+  String get phoneSmsUnsavedNumber;
+
+  /// No description provided for @phoneSmsSaveContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Save contact'**
+  String get phoneSmsSaveContact;
 
   /// No description provided for @phoneSmsNoCalls.
   ///
@@ -1887,29 +1143,11 @@ abstract class AppLocalizations {
   /// **'Missed'**
   String get phoneSmsMissed;
 
-  /// No description provided for @phoneSmsDial.
-  ///
-  /// In en, this message translates to:
-  /// **'Call'**
-  String get phoneSmsDial;
-
   /// No description provided for @phoneSmsDialPad.
   ///
   /// In en, this message translates to:
   /// **'Dial pad'**
   String get phoneSmsDialPad;
-
-  /// No description provided for @phoneSmsDialPadEntryHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a number to call or message.'**
-  String get phoneSmsDialPadEntryHint;
-
-  /// No description provided for @phoneSmsDialPadEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a number'**
-  String get phoneSmsDialPadEmpty;
 
   /// No description provided for @phoneSmsBackspace.
   ///
@@ -1935,12 +1173,6 @@ abstract class AppLocalizations {
   /// **'Conversations'**
   String get phoneSmsConversations;
 
-  /// No description provided for @phoneSmsConversationsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap a conversation to read and reply.'**
-  String get phoneSmsConversationsHint;
-
   /// No description provided for @phoneSmsNoConversations.
   ///
   /// In en, this message translates to:
@@ -1952,12 +1184,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New message'**
   String get phoneSmsNewSms;
-
-  /// No description provided for @phoneSmsNewSmsEntryHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a number to start a conversation.'**
-  String get phoneSmsNewSmsEntryHint;
 
   /// No description provided for @phoneSmsRecipient.
   ///
@@ -2049,6 +1275,18 @@ abstract class AppLocalizations {
   /// **'Allow access to messages to see conversations here.'**
   String get phoneSmsPermSmsBody;
 
+  /// No description provided for @phoneSmsPermContactsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts permission needed'**
+  String get phoneSmsPermContactsTitle;
+
+  /// No description provided for @phoneSmsPermContactsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow access to contacts to show saved names for calls and messages.'**
+  String get phoneSmsPermContactsBody;
+
   /// No description provided for @phoneSmsPermAction.
   ///
   /// In en, this message translates to:
@@ -2079,6 +1317,54 @@ abstract class AppLocalizations {
   /// **'Could not delete the record.'**
   String get phoneSmsDeleteFailed;
 
+  /// No description provided for @phoneSmsBatchDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch delete'**
+  String get phoneSmsBatchDelete;
+
+  /// No description provided for @phoneSmsSelectItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to select'**
+  String get phoneSmsSelectItems;
+
+  /// No description provided for @phoneSmsSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get phoneSmsSelectAll;
+
+  /// No description provided for @phoneSmsDeselectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect all'**
+  String get phoneSmsDeselectAll;
+
+  /// No description provided for @phoneSmsDeleteSelectedConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} selected item(s)?'**
+  String phoneSmsDeleteSelectedConfirm(Object count);
+
+  /// No description provided for @phoneSmsDeletedSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {count} item(s)'**
+  String phoneSmsDeletedSelected(Object count);
+
+  /// No description provided for @phoneSmsSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String phoneSmsSelectedCount(Object count);
+
+  /// No description provided for @phoneSmsBackToTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to top'**
+  String get phoneSmsBackToTop;
+
   /// No description provided for @phoneSmsAndroidOnly.
   ///
   /// In en, this message translates to:
@@ -2096,6 +1382,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not open the link'**
   String get phoneSmsLinkFailed;
+
+  /// No description provided for @contacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts'**
+  String get contacts;
+
+  /// No description provided for @contactsAndroidOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts requires Android 10 or later.'**
+  String get contactsAndroidOnly;
+
+  /// No description provided for @contactsPermTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts permission needed'**
+  String get contactsPermTitle;
+
+  /// No description provided for @contactsPermBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow access to contacts to view and manage them here.'**
+  String get contactsPermBody;
+
+  /// No description provided for @contactsPermWriteDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission to modify contacts was not granted.'**
+  String get contactsPermWriteDenied;
+
+  /// No description provided for @contactsAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'New contact'**
+  String get contactsAdd;
+
+  /// No description provided for @contactSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search name or number'**
+  String get contactSearchHint;
+
+  /// No description provided for @contactsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No contacts yet.'**
+  String get contactsEmpty;
+
+  /// No description provided for @contactsNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching contacts.'**
+  String get contactsNoMatches;
+
+  /// No description provided for @contactsNoNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'No phone numbers'**
+  String get contactsNoNumber;
+
+  /// No description provided for @contactsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load contacts.'**
+  String get contactsLoadFailed;
+
+  /// No description provided for @contactsMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This contact no longer exists.'**
+  String get contactsMissing;
+
+  /// No description provided for @contactEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit contact'**
+  String get contactEditTitle;
+
+  /// No description provided for @contactNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get contactNameLabel;
+
+  /// No description provided for @contactNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact name'**
+  String get contactNameHint;
+
+  /// No description provided for @contactNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get contactNameRequired;
+
+  /// No description provided for @contactPhoneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get contactPhoneLabel;
+
+  /// No description provided for @contactPhoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get contactPhoneHint;
+
+  /// No description provided for @contactAddPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Add number'**
+  String get contactAddPhone;
+
+  /// No description provided for @contactRemovePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove number'**
+  String get contactRemovePhone;
+
+  /// No description provided for @contactSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get contactSave;
+
+  /// No description provided for @contactSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the contact.'**
+  String get contactSaveFailed;
+
+  /// No description provided for @contactDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete contact'**
+  String get contactDeleteTitle;
+
+  /// No description provided for @contactDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”?'**
+  String contactDeleteConfirm(Object name);
+
+  /// No description provided for @contactDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the contact.'**
+  String get contactDeleteFailed;
+
+  /// No description provided for @contactCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get contactCall;
+
+  /// No description provided for @contactCallFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start the call.'**
+  String get contactCallFailed;
+
+  /// No description provided for @contactMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get contactMessage;
+
+  /// No description provided for @contactEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get contactEdit;
 }
 
 class _AppLocalizationsDelegate

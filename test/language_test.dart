@@ -30,25 +30,30 @@ void main() {
       await openHome(tester, preferences);
       expect(find.byType(AppBar), findsNothing);
       expect(find.byTooltip('选择语言'), findsNothing);
-      expect(find.text('电话短信'), findsOneWidget);
-      final menu = find.byIcon(Icons.menu);
-      final navigation = find.byType(BottomNavigationBar);
-      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.text('通讯'), findsOneWidget);
+      expect(find.byType(Drawer), findsNothing);
+      expect(find.byIcon(Icons.menu), findsNothing);
+      expect(find.byType(FloatingActionButton), findsNothing);
       expect(find.byTooltip('设置'), findsNothing);
+      final phoneTab = find.byKey(const ValueKey('nav-phone-sms'));
+      final mineTab = find.byKey(const ValueKey('nav-mine'));
+      final novelsTab = find.byKey(const ValueKey('nav-novels'));
       expect(
-        tester.getCenter(menu).dx,
-        greaterThan(tester.getCenter(navigation).dx),
+        tester.getCenter(phoneTab).dx,
+        lessThan(tester.getCenter(mineTab).dx),
       );
       expect(
-        tester.getCenter(menu).dy,
-        lessThan(tester.getTopLeft(navigation).dy),
+        tester.getCenter(mineTab).dx,
+        lessThan(tester.getCenter(novelsTab).dx),
       );
+      expect(find.text('小说'), findsOneWidget);
+      expect(find.text('我的'), findsOneWidget);
+      expect(find.byTooltip('通讯'), findsOneWidget);
 
-      await tapAndAnimate(tester, menu);
-      await tapAndAnimate(tester, find.widgetWithText(ListTile, '设置'));
-      expect(find.text('设置'), findsOneWidget);
-      expect(find.byType(ListTile), findsOneWidget);
+      await tapAndAnimate(tester, mineTab);
       expect(find.widgetWithText(ListTile, '中文'), findsOneWidget);
+      expect(find.text('语言'), findsOneWidget);
+      expect(find.text('主题'), findsOneWidget);
 
       await tapAndAnimate(tester, find.text('语言'));
       await tapAndAnimate(tester, find.text('English'));
@@ -67,21 +72,22 @@ void main() {
       await tapAndAnimate(tester, find.text('语言'));
       await tapAndAnimate(tester, find.text('English'));
       await tapAndAnimate(tester, find.text('确认'));
-      expect(find.text('Settings'), findsOneWidget);
-      expect(find.widgetWithText(ListTile, 'English'), findsOneWidget);
-      await tapAndAnimate(tester, find.byType(BackButton));
       expect(find.byType(Drawer), findsNothing);
-      expect(find.text('Phone & SMS'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Language'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'English'), findsOneWidget);
+      expect(find.text('Comms'), findsOneWidget);
+      expect(find.byTooltip('Me'), findsOneWidget);
+      expect(find.text('Novels'), findsOneWidget);
       expect(find.text('GitHub users'), findsNothing);
-      expect(find.text('Call blocker'), findsOneWidget);
+      expect(find.text('Call blocker'), findsNothing);
+      expect(find.text('Network control'), findsNothing);
       expect(preferences.getString('languageCode'), 'en');
 
       await tester.pumpWidget(const SizedBox.shrink());
       await preferences.reload();
       await openHome(tester, preferences);
-      expect(find.text('Phone & SMS'), findsOneWidget);
-      await tapAndAnimate(tester, menu);
-      await tapAndAnimate(tester, find.widgetWithText(ListTile, 'Settings'));
+      expect(find.text('Comms'), findsOneWidget);
+      await tapAndAnimate(tester, find.byKey(const ValueKey('nav-mine')));
       await tapAndAnimate(tester, find.text('Language'));
       await tapAndAnimate(tester, find.text('中文'));
       await tapAndAnimate(tester, find.text('Confirm'));

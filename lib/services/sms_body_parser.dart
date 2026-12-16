@@ -67,11 +67,15 @@ List<SmsBodySegment> parseSmsBody(String body) {
         ),
       );
     }
-    segments.add(SmsBodySegment(span.kind, body.substring(span.start, span.end)));
+    segments.add(
+      SmsBodySegment(span.kind, body.substring(span.start, span.end)),
+    );
     cursor = span.end;
   }
   if (cursor < body.length) {
-    segments.add(SmsBodySegment(SmsBodySegmentKind.text, body.substring(cursor)));
+    segments.add(
+      SmsBodySegment(SmsBodySegmentKind.text, body.substring(cursor)),
+    );
   }
   return segments;
 }

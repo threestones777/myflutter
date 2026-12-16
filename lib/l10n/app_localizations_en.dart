@@ -12,31 +12,14 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get hello => 'Hello';
-
-  @override
-  String get welcome => 'Welcome to Flutter';
-
-  @override
-  String get settings => 'Settings';
-
-  @override
   String get language => 'Language';
 
   @override
   String get theme => 'Theme';
 
   @override
-  String get logout => 'Logout';
-
-  @override
-  String userWelcome(String name) {
+  String userWelcome(Object name) {
     return 'Hello $name!';
-  }
-
-  @override
-  String unreadMessages(int count) {
-    return 'You have $count unread messages';
   }
 
   @override
@@ -55,40 +38,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get english => 'English';
 
   @override
-  String get home => 'Home';
+  String get themeModeTitle => 'Display mode';
 
   @override
-  String get form => 'Form';
+  String get themeAuto => 'Auto';
 
   @override
-  String get myVideos => 'My videos';
+  String get themeDay => 'Day';
 
   @override
-  String get menuTitle => 'Menu';
+  String get themeNight => 'Night';
 
   @override
-  String get personalProfile => 'Personal profile';
+  String get themeAutoHint =>
+      'Follows the system dark mode to switch between day and night themes automatically.';
 
   @override
-  String get photos => 'Photos';
+  String get themeDayThemes => 'Day themes';
 
   @override
-  String get chat => 'Chat';
-
-  @override
-  String get oneTimePassword => 'One-time password';
-
-  @override
-  String get productDetails => 'Product details';
-
-  @override
-  String get webPage => 'Web page';
-
-  @override
-  String get notes => 'Notes';
-
-  @override
-  String get video => 'Video';
+  String get themeNightThemes => 'Night themes';
 
   @override
   String get exitApp => 'Exit';
@@ -98,81 +67,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exitQuestion => 'Are you sure you want to exit the app?';
-
-  @override
-  String currentLanguage(String name) {
-    return 'Current language: $name';
-  }
-
-  @override
-  String get history => 'History';
-
-  @override
-  String get images => 'Images';
-
-  @override
-  String get historyContent => 'History content';
-
-  @override
-  String get imageList => 'Image list';
-
-  @override
-  String get searchHint => 'Enter a search term...';
-
-  @override
-  String get headlineLakers =>
-      'Anthony Davis declines Lakers extension | Wuhan reports pneumonia outbreak';
-
-  @override
-  String get headlineIran =>
-      'Iran may launch a third round of attacks | Photos of older Volkswagen CC models';
-
-  @override
-  String get headlineApple =>
-      'How to set up Apple\'s breathing light | Hongqi H9 makes its global debut';
-
-  @override
-  String get headlineVolvo =>
-      'Update on the Wuhan pneumonia outbreak | Volvo XC70 photos';
-
-  @override
-  String get headlineBeijing =>
-      'Beijing household registration requirements | Hongqi H9 sedan';
-
-  @override
-  String get headlineSpurs => 'Wuhan novel coronavirus | San Antonio Spurs';
-
-  @override
-  String get flutterDevelopment => 'Flutter development';
-
-  @override
-  String get flutterDescription => 'A cross-platform app framework';
-
-  @override
-  String get dartLanguage => 'Dart language';
-
-  @override
-  String get dartDescription => 'An object-oriented programming language';
-
-  @override
-  String get uiDesign => 'UI design';
-
-  @override
-  String get uiDesignDescription => 'Beautiful user interfaces';
-
-  @override
-  String get invalidNoteFormat => 'Invalid JSON format';
-
-  @override
-  String noteLoadFailed(String error) {
-    return 'Failed to load notes: $error';
-  }
-
-  @override
-  String get noNotesFound => 'No notes found';
-
-  @override
-  String get untitled => 'Untitled';
 
   @override
   String get callBlocker => 'Call blocker';
@@ -194,12 +88,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callBlockerRoleHeld => 'Call screening authorized';
 
   @override
-  String get callBlockerEnabled => 'On · Rules run before the phone rings';
-
-  @override
-  String get callBlockerDisabled => 'Off';
-
-  @override
   String get callBlockerRoleRevoked =>
       'Call screening authorization was lost. Re-authorize to keep blocking calls.';
 
@@ -209,7 +97,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callBlockerPrivacy =>
-      'No contacts permission. Android skips calls from saved contacts. All matching happens on this device.';
+      'Saved contacts always ring. All matching happens on this device.';
 
   @override
   String get callBlockerFailOpen =>
@@ -250,9 +138,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get callBlockerRoleRevokeBodySms =>
       'Apps cannot revoke the default SMS app role themselves. In Settings → Default apps, choose another SMS app. Turning off the switch above also stops message blocking.';
-
-  @override
-  String get callBlockerNumbers => 'Numbers';
 
   @override
   String get callBlockerNumbersTab => 'Segments';
@@ -337,7 +222,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'If the location is unknown, other enabled rules still apply.';
 
   @override
-  String callBlockerDataCredit(String source, String version, String license) {
+  String callBlockerDataCredit(Object license, Object source, Object version) {
     return 'Location data: $source · $version · $license';
   }
 
@@ -394,15 +279,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callBlockerLogRuleSmsKeyword => 'Keyword';
 
   @override
-  String callBlockerLogDetail(String detail) {
+  String callBlockerLogDetail(Object detail) {
     return 'Matched: $detail';
   }
 
   @override
   String get callBlockerRefresh => 'Refresh';
-
-  @override
-  String get callBlockerSystemRole => 'Android 10+ · SIM calls';
 
   @override
   String get callBlockerModeCall => 'Phone';
@@ -484,303 +366,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get close => 'Close';
 
   @override
-  String get photoTitle => 'Photos';
-
-  @override
-  String get photoPrompt => 'Choose a photo or take one';
-
-  @override
-  String get photoTake => 'Take a photo';
-
-  @override
-  String get photoChoose => 'Choose a photo';
-
-  @override
-  String videoLoadFailed(String error) {
-    return 'Could not load video: $error';
-  }
-
-  @override
-  String get videoTitle => 'Video';
-
-  @override
-  String get videoRetry => 'Retry';
-
-  @override
-  String get videoNotReady => 'The video player is not ready';
-
-  @override
-  String get profileVideos => 'Videos';
-
-  @override
-  String get profileIntro => 'Browse the video collection';
-
-  @override
-  String get profileQuark => 'Quark';
-
-  @override
-  String get profileViewDetails => 'Tap for details';
-
-  @override
-  String get notFoundTitle => 'Lost in Space!';
-
-  @override
-  String get notFoundDescription =>
-      'The page you are looking for seems to be missing. Please go back or visit the homepage.';
-
-  @override
-  String get notFoundHome => 'Back to home';
-
-  @override
-  String splashVersion(String version) {
+  String splashVersion(Object version) {
     return 'Version $version';
   }
 
   @override
-  String rechargePrimaryAccount(String amount) {
-    return 'Primary account (balance: $amount)';
-  }
-
-  @override
-  String rechargeReserveAccount(String amount) {
-    return 'Reserve account (balance: $amount)';
-  }
-
-  @override
-  String get rechargeVipAccount => 'VIP account';
-
-  @override
-  String get rechargeStandardAccount => 'Standard account';
-
-  @override
-  String get rechargePromotionAccount => 'Promotional account';
-
-  @override
-  String get rechargePayment => 'Payment account';
-
-  @override
-  String get rechargeDestination => 'Recharge account';
-
-  @override
-  String get rechargeSelectPayment => 'Select a payment account';
-
-  @override
-  String get rechargeSelectDestination => 'Select a recharge account';
-
-  @override
-  String get rechargeAmount => 'Recharge amount';
-
-  @override
-  String get rechargeEnterAmount => 'Enter the recharge amount';
-
-  @override
-  String get rechargeCurrency => 'CNY';
-
-  @override
-  String get rechargeInvalidNumber => 'Enter a valid number';
-
-  @override
-  String get rechargePositiveAmount => 'The amount must be greater than zero';
-
-  @override
-  String get rechargeExceedsBalance => 'The amount exceeds the account balance';
-
-  @override
-  String get rechargeReceived => 'Amount received';
-
-  @override
-  String get rechargeSubmit => 'Confirm recharge';
-
-  @override
-  String get rechargeUseBalance => 'Use full balance';
-
-  @override
-  String get rechargeSelectPaymentFirst => 'Select a payment account first';
-
-  @override
-  String get rechargeConfirmTitle => 'Confirm recharge';
-
-  @override
-  String get rechargeConfirmQuestion =>
-      'Do you want to proceed with this recharge?';
-
-  @override
-  String get rechargeSuccess => 'Recharge successful';
-
-  @override
-  String get rechargeToggle => 'Toggle';
-
-  @override
-  String get rechargeActive => 'Active';
-
-  @override
-  String get rechargeFailed => 'Failed';
-
-  @override
-  String rechargePaymentSummary(String account) {
-    return 'Payment account: $account';
-  }
-
-  @override
-  String rechargeDestinationSummary(String account) {
-    return 'Recharge account: $account';
-  }
-
-  @override
-  String rechargeAmountSummary(String amount) {
-    return 'Recharge amount: $amount CNY';
-  }
-
-  @override
-  String rechargeReceivedSummary(String amount) {
-    return 'Amount received: $amount CNY';
-  }
-
-  @override
-  String get chatSupport => 'Technical support';
-
-  @override
-  String get chatOnline => 'Online';
-
-  @override
-  String get chatStart => 'Start a conversation';
-
-  @override
-  String get chatMessageHint => 'Type a message…';
-
-  @override
-  String get chatChooseEmoji => 'Choose an emoji';
-
-  @override
-  String get otpTitle => 'OTP Verification';
-
-  @override
-  String get otpResend => 'Resend code';
-
-  @override
-  String get otpContinue => 'Continue';
-
-  @override
-  String otpCodeSent(String phoneNumber, String timeRemaining) {
-    return 'We sent your code to $phoneNumber.\nIt expires in $timeRemaining.';
-  }
-
-  @override
-  String get myProfileSales => 'Your Overall Sales';
-
-  @override
-  String get myProfileBrandBank => 'Brand Bank';
-
-  @override
-  String get myProfileBranches => 'Number Of Branches';
-
-  @override
-  String get myProfileRedeemed => 'Total Redeemed Cards';
-
-  @override
-  String get myProfileReceived => 'Received';
-
-  @override
-  String get myProfileSent => 'Sent';
-
-  @override
-  String get myProfileFriends => 'Friends';
-
-  @override
-  String get myProfileHistory => 'History';
-
-  @override
-  String get productAddToCart => 'Add to cart';
-
-  @override
-  String get productMoreDetails => 'See more details';
-
-  @override
-  String get getWidgetAppBar => 'GF Appbar';
-
-  @override
-  String get getWidgetPrimary => 'Primary';
-
-  @override
-  String get getWidgetTitle => 'Title';
-
-  @override
-  String get getWidgetSubtitle => 'Sample list item description';
-
-  @override
-  String get getWidgetShowToast => 'Show toast with trailing icon';
-
-  @override
-  String get getWidgetToastMessage =>
-      'GetFlutter is an open source library with 1000+ UI components.';
-
-  @override
-  String get counterTitle => 'Counter';
-
-  @override
-  String get counterDecrement => 'Decrement';
-
-  @override
-  String get counterIncrement => 'Increment';
-
-  @override
-  String counterValue(String value) {
-    return 'Count: $value';
-  }
-
-  @override
-  String get wordFavorites => 'Favorites';
-
-  @override
-  String get wordLike => 'Like';
-
-  @override
-  String get wordNext => 'Next';
-
-  @override
-  String get wordNoFavorites => 'No favorites yet.';
-
-  @override
-  String wordFavoritesCount(String count) {
-    return 'Favorites ($count)';
-  }
-
-  @override
-  String get peopleName => 'Name';
-
-  @override
-  String get peopleAge => 'Age';
-
-  @override
-  String get peopleOccupation => 'Occupation';
-
-  @override
-  String get peopleEngineer => 'Engineer';
-
-  @override
-  String get peopleDesigner => 'Designer';
-
-  @override
-  String get productDemoController => 'Wireless Controller for PS4™';
-
-  @override
-  String get productDemoPants => 'Nike Sport White - Man Pant';
-
-  @override
-  String get productDemoGloves => 'Gloves XC Omega - Polygon';
-
-  @override
-  String get productDemoControllerDescription =>
-      'The wireless controller for PS4™ lets you play with precision and share your gameplay…';
-
-  @override
   String get networkControl => 'Network control';
-
-  @override
-  String get networkAllowAll => 'Allow all';
-
-  @override
-  String get networkBlockAll => 'Block all';
 
   @override
   String get networkBlock => 'Block internet access';
@@ -789,42 +380,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get networkAllow => 'Internet allowed';
 
   @override
-  String get networkNotInstalled => 'Not installed';
+  String get networkUserApps => 'Uninstallable apps';
 
   @override
-  String get networkJd => 'JD';
+  String get networkSystemApps => 'System apps';
 
   @override
-  String get networkMeituan => 'Meituan';
+  String get networkAll => 'All';
 
   @override
-  String get networkTaobao => 'Taobao';
+  String get networkData => 'Data';
 
   @override
-  String get networkFlash => 'Taobao Instant Commerce';
+  String get networkWifi => 'WLAN';
 
   @override
-  String get networkTaobaoDeals => 'Taobao Deals';
+  String get networkSearch => 'Search apps';
 
   @override
-  String get networkBaiduDrive => 'Baidu Netdisk';
-
-  @override
-  String get networkQuark => 'Quark';
-
-  @override
-  String get networkNeteaseMusic => 'NetEase Cloud Music';
-
-  @override
-  String get networkXunlei => 'Xunlei';
-
-  @override
-  String get networkInactive => 'No apps are blocked';
-
-  @override
-  String networkActive(int count) {
-    return 'Internet blocked for $count apps';
-  }
+  String get networkNoApps => 'No apps to show';
 
   @override
   String get networkInterrupted =>
@@ -857,22 +431,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get networkAndroidOnly => 'Network control is available on Android.';
 
   @override
-  String get myNovels => 'My novels';
+  String get myNovels => 'Novels';
+
+  @override
+  String get mine => 'Me';
 
   @override
   String get novelShelfEmpty =>
-      'No imported txt novels yet. Tap the bottom-right button to import one.';
+      'No imported txt novels yet. Tap the button below to import one.';
 
   @override
   String get novelStartReading => 'Start reading';
 
   @override
-  String novelContinueReading(int percent) {
+  String novelContinueReading(Object percent) {
     return 'Continue · $percent%';
   }
 
   @override
-  String novelChapterProgress(int current, int total) {
+  String novelChapterProgress(Object current, Object total) {
     return 'Chapter $current of $total';
   }
 
@@ -886,10 +463,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get novelCatalog => 'Chapters';
 
   @override
+  String get novelNoChapters => 'No table of contents available.';
+
+  @override
   String get novelLoading => 'Loading novel…';
 
   @override
-  String novelLoadFailed(String error) {
+  String novelLoadFailed(Object error) {
     return 'Could not load the novel: $error';
   }
 
@@ -909,12 +489,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get novelImport => 'Import novel';
 
   @override
-  String novelImportSuccess(int count) {
+  String novelImportSuccess(Object count) {
     return 'Imported $count novel(s)';
   }
 
   @override
-  String novelImportFailed(String error) {
+  String novelImportFailed(Object error) {
     return 'Import failed: $error';
   }
 
@@ -926,6 +506,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get novelAppearance => 'Appearance';
+
+  @override
+  String get novelPageTurn => 'Page turn';
+
+  @override
+  String get novelPageTurnHorizontal => 'Swipe left/right';
+
+  @override
+  String get novelPageTurnVertical => 'Swipe up/down';
 
   @override
   String get novelLineSpacing => 'Line spacing';
@@ -952,7 +541,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get novelDelete => 'Delete';
 
   @override
-  String novelDeleteConfirm(String title) {
+  String novelDeleteConfirm(Object title) {
     return 'Delete \"$title\"? This cannot be undone.';
   }
 
@@ -960,12 +549,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get novelDeleteSuccess => 'Novel deleted';
 
   @override
-  String novelDeleteFailed(String error) {
+  String novelDeleteFailed(Object error) {
     return 'Delete failed: $error';
   }
 
   @override
-  String get phoneSms => 'Phone & SMS';
+  String get phoneSms => 'Comms';
 
   @override
   String get phoneSmsModeCall => 'Calls';
@@ -977,14 +566,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneSmsCallLog => 'Recents';
 
   @override
-  String get phoneSmsCallLogHint =>
-      'Tap the call icon to call back; long-press to confirm.';
-
-  @override
   String get phoneSmsCallBack => 'Call back';
 
   @override
   String get phoneSmsCallBackConfirm => 'Call this number back?';
+
+  @override
+  String get phoneSmsUnsavedNumber => 'Unsaved number';
+
+  @override
+  String get phoneSmsSaveContact => 'Save contact';
 
   @override
   String get phoneSmsNoCalls => 'No recent calls.';
@@ -999,16 +590,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneSmsMissed => 'Missed';
 
   @override
-  String get phoneSmsDial => 'Call';
-
-  @override
   String get phoneSmsDialPad => 'Dial pad';
-
-  @override
-  String get phoneSmsDialPadEntryHint => 'Enter a number to call or message.';
-
-  @override
-  String get phoneSmsDialPadEmpty => 'Enter a number';
 
   @override
   String get phoneSmsBackspace => 'Delete';
@@ -1023,18 +605,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneSmsConversations => 'Conversations';
 
   @override
-  String get phoneSmsConversationsHint =>
-      'Tap a conversation to read and reply.';
-
-  @override
   String get phoneSmsNoConversations => 'No messages yet.';
 
   @override
   String get phoneSmsNewSms => 'New message';
-
-  @override
-  String get phoneSmsNewSmsEntryHint =>
-      'Enter a number to start a conversation.';
 
   @override
   String get phoneSmsRecipient => 'Recipient number';
@@ -1086,6 +660,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow access to messages to see conversations here.';
 
   @override
+  String get phoneSmsPermContactsTitle => 'Contacts permission needed';
+
+  @override
+  String get phoneSmsPermContactsBody =>
+      'Allow access to contacts to show saved names for calls and messages.';
+
+  @override
   String get phoneSmsPermAction => 'Allow access';
 
   @override
@@ -1101,6 +682,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneSmsDeleteFailed => 'Could not delete the record.';
 
   @override
+  String get phoneSmsBatchDelete => 'Batch delete';
+
+  @override
+  String get phoneSmsSelectItems => 'Tap to select';
+
+  @override
+  String get phoneSmsSelectAll => 'Select all';
+
+  @override
+  String get phoneSmsDeselectAll => 'Deselect all';
+
+  @override
+  String phoneSmsDeleteSelectedConfirm(Object count) {
+    return 'Delete $count selected item(s)?';
+  }
+
+  @override
+  String phoneSmsDeletedSelected(Object count) {
+    return 'Deleted $count item(s)';
+  }
+
+  @override
+  String phoneSmsSelectedCount(Object count) {
+    return '$count selected';
+  }
+
+  @override
+  String get phoneSmsBackToTop => 'Back to top';
+
+  @override
   String get phoneSmsAndroidOnly => 'Phone & SMS requires Android 10 or later.';
 
   @override
@@ -1108,4 +719,95 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSmsLinkFailed => 'Could not open the link';
+
+  @override
+  String get contacts => 'Contacts';
+
+  @override
+  String get contactsAndroidOnly => 'Contacts requires Android 10 or later.';
+
+  @override
+  String get contactsPermTitle => 'Contacts permission needed';
+
+  @override
+  String get contactsPermBody =>
+      'Allow access to contacts to view and manage them here.';
+
+  @override
+  String get contactsPermWriteDenied =>
+      'Permission to modify contacts was not granted.';
+
+  @override
+  String get contactsAdd => 'New contact';
+
+  @override
+  String get contactSearchHint => 'Search name or number';
+
+  @override
+  String get contactsEmpty => 'No contacts yet.';
+
+  @override
+  String get contactsNoMatches => 'No matching contacts.';
+
+  @override
+  String get contactsNoNumber => 'No phone numbers';
+
+  @override
+  String get contactsLoadFailed => 'Could not load contacts.';
+
+  @override
+  String get contactsMissing => 'This contact no longer exists.';
+
+  @override
+  String get contactEditTitle => 'Edit contact';
+
+  @override
+  String get contactNameLabel => 'Name';
+
+  @override
+  String get contactNameHint => 'Contact name';
+
+  @override
+  String get contactNameRequired => 'Enter a name.';
+
+  @override
+  String get contactPhoneLabel => 'Phone';
+
+  @override
+  String get contactPhoneHint => 'Phone number';
+
+  @override
+  String get contactAddPhone => 'Add number';
+
+  @override
+  String get contactRemovePhone => 'Remove number';
+
+  @override
+  String get contactSave => 'Save';
+
+  @override
+  String get contactSaveFailed => 'Could not save the contact.';
+
+  @override
+  String get contactDeleteTitle => 'Delete contact';
+
+  @override
+  String contactDeleteConfirm(Object name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String get contactDeleteFailed => 'Could not delete the contact.';
+
+  @override
+  String get contactCall => 'Call';
+
+  @override
+  String get contactCallFailed => 'Could not start the call.';
+
+  @override
+  String get contactMessage => 'Message';
+
+  @override
+  String get contactEdit => 'Edit';
 }

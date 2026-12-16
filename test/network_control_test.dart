@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intaroado/pages/home_page.dart';
 import 'package:intaroado/pages/language_provider.dart';
+import 'package:intaroado/services/phone_sms_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -12,116 +13,230 @@ void main() {
   const jd = 'com.jingdong.app.mall';
   const meituan = 'com.sankuai.meituan';
   const taobao = 'com.taobao.taobao';
-  const flash = 'me.ele';
-  const taobaoDeals = 'com.taobao.litetao';
-  const baiduDrive = 'com.baidu.netdisk';
-  const quark = 'com.quark.browser';
-  const standaloneDrive = 'com.quark.clouddrive';
-  const neteaseMusic = 'com.netease.cloudmusic';
-  const xunlei = 'com.xunlei.downloadprovider';
-  const originalApps = [jd, meituan, taobao, flash];
-  const newApps = [taobaoDeals, baiduDrive, quark, neteaseMusic, xunlei];
-  const installed = [jd, taobao, ...newApps];
+  const settings = 'com.android.settings';
 
-  testWidgets('The network tab controls only the installed target apps', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 680);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  Map<String, Object?> app(
+    String package,
+    String label, {
+    bool system = false,
+  }) => {'package': package, 'label': label, 'system': system, 'icon': null};
 
-    final updates = <List<String>>[];
-    var blocked = <String>[];
-    var deny = false;
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'setBlockedApps') {
-        final requested = List<String>.from(call.arguments as List);
-        updates.add(requested);
-        if (deny) throw PlatformException(code: 'permission_denied');
-        blocked = requested;
-      }
-      return {
-        'installed': [...installed, standaloneDrive, 'unrelated.app'],
-        'blocked': blocked,
-        'requested': blocked,
+  testWidgets(
+    'Network control opened from the phone menu manages installed apps per transport',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 680);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      var wifi = <String>[];
+      var mobile = <String>[];
+      var appliedWifi = <String>[];
+      var appliedMobile = <String>[];
+      final updates = <Map<String, List<String>>>[];
+      var deny = false;
+      Map<String, Object?> status() => {
+        'installed': [jd, meituan, taobao, settings],
+        'wifi': wifi,
+        'mobile': mobile,
+        'appliedWifi': appliedWifi,
+        'appliedMobile': appliedMobile,
         'lockdown': false,
       };
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => LanguageProvider(null),
-        child: localizedApp(HomePage()),
-      ),
-    );
-    await tester.tap(find.text('联网控制'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(SwitchListTile), findsNothing);
-    expect(find.text('夸克'), findsOneWidget);
-    expect(find.byKey(const ValueKey(standaloneDrive)), findsNothing);
-    for (final package in [...originalApps, ...newApps]) {
-      expect(find.byKey(ValueKey(package)), findsOneWidget);
-    }
-    Color? cardColor(String package) =>
-        tester.widget<Material>(find.byKey(ValueKey(package))).color;
-
-    final jdCard = find.byKey(const ValueKey(jd));
-    var previousRowY = double.negativeInfinity;
-    for (final row in [
-      [jd, meituan, taobao],
-      [flash, taobaoDeals, baiduDrive],
-      [quark, neteaseMusic, xunlei],
-    ]) {
-      final positions = [
-        for (final package in row)
-          tester.getTopLeft(find.byKey(ValueKey(package))),
+      final apps = [
+        app(jd, '京东'),
+        app(meituan, '美团'),
+        app(taobao, '淘宝'),
+        app(settings, '设置', system: true),
       ];
-      final rowY = positions.first.dy;
-      expect(rowY, greaterThan(previousRowY));
-      expect(positions.map((position) => position.dy), everyElement(rowY));
-      expect(positions[1].dx, greaterThan(positions[0].dx));
-      expect(positions[2].dx, greaterThan(positions[1].dx));
-      previousRowY = rowY;
-    }
-    expect(tester.getCenter(find.text('京东')).dx, tester.getCenter(jdCard).dx);
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'getApps':
+            return apps;
+          case 'getStatus':
+            return status();
+          case 'setRules':
+            final args = Map<Object?, Object?>.from(call.arguments as Map);
+            final nextWifi = (args['blockedWifi'] as List).cast<String>();
+            final nextMobile = (args['blockedMobile'] as List).cast<String>();
+            updates.add({'wifi': nextWifi, 'mobile': nextMobile});
+            if (deny) throw PlatformException(code: 'permission_denied');
+            wifi = List.of(nextWifi);
+            mobile = List.of(nextMobile);
+            appliedWifi = List.of(nextWifi);
+            appliedMobile = List.of(nextMobile);
+            return status();
+          default:
+            return null;
+        }
+      });
+      messenger.setMockMethodCallHandler(PhoneSmsService.channel, (call) async {
+        switch (call.method) {
+          case 'getState':
+            return {
+              'supported': true,
+              'phoneDefault': true,
+              'smsDefault': true,
+              'callLogGranted': true,
+              'callLogWriteGranted': true,
+              'smsGranted': true,
+              'callGranted': true,
+              'contactsGranted': false,
+            };
+          case 'getCallLog':
+            return {'entries': <Object?>[], 'hasMore': false, 'total': 0};
+          case 'getConversations':
+            return <Object?>[];
+          default:
+            return null;
+        }
+      });
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('intaroado/contacts'),
+        (call) async {
+          switch (call.method) {
+            case 'getState':
+              return {
+                'supported': true,
+                'readGranted': false,
+                'writeGranted': false,
+              };
+            default:
+              return null;
+          }
+        },
+      );
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(channel, null);
+        messenger.setMockMethodCallHandler(PhoneSmsService.channel, null);
+        messenger.setMockMethodCallHandler(
+          const MethodChannel('intaroado/contacts'),
+          null,
+        );
+      });
 
-    final allowedColor = cardColor(jd);
-    expect(cardColor(taobao), allowedColor);
-    expect(cardColor(meituan), isNot(allowedColor));
-    await tester.tap(find.byKey(const ValueKey(meituan)));
-    await tester.pumpAndSettle();
-    expect(updates, isEmpty);
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => LanguageProvider(null),
+          child: localizedApp(HomePage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('联网控制'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('phone-sms-more')));
+      await tester.pumpAndSettle();
+      expect(find.text('骚扰拦截'), findsOneWidget);
+      expect(find.text('联网控制'), findsOneWidget);
+      expect(
+        tester.getCenter(find.text('联网控制')).dy,
+        greaterThan(tester.getCenter(find.text('骚扰拦截')).dy),
+      );
+      await tester.tap(find.text('联网控制'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('network-back')), findsOneWidget);
+      expect(find.text('联网控制'), findsOneWidget);
+      expect(find.text('数据'), findsOneWidget);
+      expect(find.text('WLAN'), findsOneWidget);
 
-    deny = true;
-    await tester.tap(find.text('全部禁止联网'));
-    await tester.pumpAndSettle();
-    expect(updates.single, installed);
-    expect(cardColor(jd), allowedColor);
-    expect(cardColor(taobao), allowedColor);
+      // Uninstallable apps are listed first; system apps have their own tab.
+      expect(find.text('京东'), findsOneWidget);
+      expect(find.text('美团'), findsOneWidget);
+      expect(find.text('淘宝'), findsOneWidget);
+      expect(find.text('设置'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('network-tab-system')));
+      await tester.pumpAndSettle();
+      expect(find.text('设置'), findsOneWidget);
+      expect(find.text('京东'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('network-tab-user')));
+      await tester.pumpAndSettle();
 
-    deny = false;
-    await tester.tap(find.text('全部禁止联网'));
-    await tester.pumpAndSettle();
-    expect(updates.last, installed);
-    final blockedColor = cardColor(jd);
-    expect(blockedColor, isNot(allowedColor));
-    expect(cardColor(taobao), blockedColor);
-    expect(cardColor(quark), blockedColor);
+      Finder circleIcon(String key, IconData icon) => find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byIcon(icon),
+      );
+      expect(circleIcon('network-data-$meituan', Icons.check), findsOneWidget);
+      expect(circleIcon('network-wifi-$meituan', Icons.check), findsOneWidget);
+      expect(circleIcon('network-all-data', Icons.check), findsOneWidget);
+      expect(circleIcon('network-all-wifi', Icons.check), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey(jd)));
-    await tester.pumpAndSettle();
-    expect(updates.last, [taobao, ...newApps]);
-    expect(cardColor(jd), allowedColor);
-    expect(cardColor(taobao), blockedColor);
+      // Data and WLAN are controlled independently.
+      await tester.tap(find.byKey(const ValueKey('network-data-$meituan')));
+      await tester.pumpAndSettle();
+      expect(updates.single['mobile'], [meituan]);
+      expect(updates.single['wifi'], isEmpty);
+      expect(circleIcon('network-data-$meituan', Icons.check), findsNothing);
+      expect(circleIcon('network-wifi-$meituan', Icons.check), findsOneWidget);
+      expect(circleIcon('network-all-data', Icons.remove), findsOneWidget);
 
-    await tester.tap(find.text('全部允许联网'));
-    await tester.pumpAndSettle();
-    expect(updates.last, isEmpty);
-    expect(cardColor(taobao), allowedColor);
-  });
+      await tester.tap(find.byKey(const ValueKey('network-wifi-$taobao')));
+      await tester.pumpAndSettle();
+      expect(updates.last['wifi'], [taobao]);
+      expect(updates.last['mobile'], [meituan]);
+      expect(circleIcon('network-wifi-$taobao', Icons.check), findsNothing);
+      expect(circleIcon('network-all-wifi', Icons.remove), findsOneWidget);
+
+      // Header circle: mixed selection allows all, then blocks all in the tab.
+      await tester.tap(find.byKey(const ValueKey('network-all-wifi')));
+      await tester.pumpAndSettle();
+      expect(updates.last['wifi'], isEmpty);
+      expect(updates.last['mobile'], [meituan]);
+
+      await tester.tap(find.byKey(const ValueKey('network-all-wifi')));
+      await tester.pumpAndSettle();
+      expect(updates.last['wifi'], unorderedEquals([jd, meituan, taobao]));
+      expect(updates.last['mobile'], [meituan]);
+      expect(circleIcon('network-all-wifi', Icons.check), findsNothing);
+      expect(circleIcon('network-wifi-$jd', Icons.check), findsNothing);
+
+      // A denied VPN request keeps the previous rules and reports the error.
+      deny = true;
+      await tester.tap(find.byKey(const ValueKey('network-data-$jd')));
+      await tester.pumpAndSettle();
+      expect(find.text('未获得 VPN 授权。'), findsOneWidget);
+      expect(circleIcon('network-data-$jd', Icons.check), findsOneWidget);
+      deny = false;
+
+      // Search filters the active tab.
+      await tester.tap(find.byKey(const ValueKey('network-search')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('network-search-field')),
+        '美团',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('美团'), findsWidgets);
+      expect(find.text('京东'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('network-search')));
+      await tester.pumpAndSettle();
+      expect(find.text('京东'), findsOneWidget);
+
+      // Interrupted rules show the restore banner, which resends saved rules.
+      appliedWifi = [];
+      appliedMobile = [];
+      await messenger.handlePlatformMessage(
+        channel.name,
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall('statusChanged', status()),
+        ),
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('联网控制已中断，可恢复已保存的规则。'), findsOneWidget);
+      await tester.tap(find.text('恢复规则'));
+      await tester.pumpAndSettle();
+      expect(updates.last['wifi'], unorderedEquals([jd, meituan, taobao]));
+      expect(updates.last['mobile'], [meituan]);
+      expect(find.text('联网控制已中断，可恢复已保存的规则。'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('network-back')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('network-back')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('phone-sms-dialpad-entry')),
+        findsWidgets,
+      );
+    },
+  );
 }

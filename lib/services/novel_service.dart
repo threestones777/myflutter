@@ -78,6 +78,7 @@ class NovelService {
   static const String _fontSizeKey = 'novel_reader_font_size';
   static const String _themeKey = 'novel_reader_theme';
   static const String _lineSpacingKey = 'novel_reader_line_spacing';
+  static const String _pageTurnKey = 'novel_reader_page_turn';
 
   /// 章节标题：第X章/节/回/卷，以及常见的非编号章节。
   static final RegExp _chapterPattern = RegExp(
@@ -97,11 +98,16 @@ class NovelService {
     }
   }
 
+  static String _stripExtension(String fileName) {
+    const extension = '.txt';
+    return fileName.toLowerCase().endsWith(extension)
+        ? fileName.substring(0, fileName.length - extension.length)
+        : fileName;
+  }
+
   static NovelBook _bookFromFile(String path) {
     final fileName = path.split(RegExp(r'[/\\]')).last;
-    final baseName = fileName.toLowerCase().endsWith('.txt')
-        ? fileName.substring(0, fileName.length - 4)
-        : fileName;
+    final baseName = _stripExtension(fileName);
     final parts = baseName.split('_');
     final title = parts.first.trim();
     final author = parts.length > 1 ? parts.sublist(1).join('_').trim() : '';
@@ -236,6 +242,17 @@ class NovelService {
   static Future<void> saveLineSpacingIndex(int index) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_lineSpacingKey, index);
+  }
+
+  /// 翻页方式：0 左右滑动、1 上下滑动。
+  static Future<int> loadPageTurnMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_pageTurnKey) ?? 0;
+  }
+
+  static Future<void> savePageTurnMode(int mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_pageTurnKey, mode);
   }
 }
 

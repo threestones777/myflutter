@@ -3,10 +3,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import '../services/app_theme.dart';
 import '../services/novel_service.dart';
 import 'novel_reader.dart';
 
-/// 「我的小说」书架，只展示用户导入的 txt 文件。
+/// 「小说」书架，展示用户导入的 txt 文件。
 class NovelShelfPage extends StatefulWidget {
   const NovelShelfPage({super.key});
 
@@ -194,7 +195,9 @@ class NovelShelfPageState extends State<NovelShelfPage> {
 
   Future<void> _openBook(NovelBook book) async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => NovelReaderPage(book: book)),
+      MaterialPageRoute<void>(
+        builder: (_) => NovelReaderPage(book: book),
+      ),
     );
     if (mounted) {
       _refreshProgress();
@@ -204,8 +207,9 @@ class NovelShelfPageState extends State<NovelShelfPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final palette = AppPalette.of(context);
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(child: CircularProgressIndicator(color: palette.accent));
     }
     if (_error != null) {
       return Center(
@@ -214,15 +218,22 @@ class NovelShelfPageState extends State<NovelShelfPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.error_outline, size: 40, color: Colors.grey.shade500),
+              Icon(Icons.error_outline, size: 40, color: palette.mutedText),
               const SizedBox(height: 12),
               Text(
                 l10n.novelLoadFailed(_error!),
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey.shade600),
+                style: TextStyle(color: palette.textSecondary),
               ),
               const SizedBox(height: 12),
-              FilledButton(onPressed: _loadBooks, child: Text(l10n.novelRetry)),
+              FilledButton(
+                onPressed: _loadBooks,
+                style: FilledButton.styleFrom(
+                  backgroundColor: palette.main,
+                  foregroundColor: palette.onMain,
+                ),
+                child: Text(l10n.novelRetry),
+              ),
             ],
           ),
         ),
@@ -233,7 +244,7 @@ class NovelShelfPageState extends State<NovelShelfPage> {
       onRefresh: _loadBooks,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
         children: [
           if (_books.isEmpty)
             Padding(
@@ -243,13 +254,13 @@ class NovelShelfPageState extends State<NovelShelfPage> {
                   Icon(
                     Icons.menu_book_outlined,
                     size: 44,
-                    color: Colors.grey.shade400,
+                    color: palette.mutedText,
                   ),
                   const SizedBox(height: 12),
                   Text(
                     l10n.novelShelfEmpty,
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey.shade600),
+                    style: TextStyle(color: palette.textSecondary),
                   ),
                 ],
               ),
@@ -303,8 +314,9 @@ class NovelShelfPageState extends State<NovelShelfPage> {
     bool hasProgress,
     Color coverColor,
   ) {
+    final palette = AppPalette.of(context);
     return Material(
-      color: Colors.white,
+      color: palette.surface,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -313,12 +325,14 @@ class NovelShelfPageState extends State<NovelShelfPage> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFEDEDED)),
-            boxShadow: const [
+            border: Border.all(color: palette.outline.withValues(alpha: 0.65)),
+            boxShadow: [
               BoxShadow(
-                color: Color(0x0F000000),
+                color: Colors.black.withValues(
+                  alpha: palette.isDark ? 0.22 : 0.06,
+                ),
                 blurRadius: 10,
-                offset: Offset(0, 4),
+                offset: const Offset(0, 4),
               ),
             ],
           ),
@@ -346,10 +360,10 @@ class NovelShelfPageState extends State<NovelShelfPage> {
                       book.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF222222),
+                        color: palette.text,
                       ),
                     ),
                     if (book.author.isNotEmpty) ...[
@@ -360,7 +374,7 @@ class NovelShelfPageState extends State<NovelShelfPage> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.grey.shade600,
+                          color: palette.textSecondary,
                         ),
                       ),
                     ],
@@ -369,10 +383,7 @@ class NovelShelfPageState extends State<NovelShelfPage> {
                       hasProgress
                           ? l10n.novelContinueReading(progress.percent.round())
                           : l10n.novelStartReading,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF2E5E4E),
-                      ),
+                      style: TextStyle(fontSize: 12, color: palette.accent),
                     ),
                     if (hasProgress && progress.chapterTitle.isNotEmpty)
                       Padding(
@@ -383,14 +394,14 @@ class NovelShelfPageState extends State<NovelShelfPage> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11,
-                            color: Colors.grey.shade500,
+                            color: palette.mutedText,
                           ),
                         ),
                       ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: Color(0xFFBDBDBD)),
+              Icon(Icons.chevron_right, color: palette.mutedText),
             ],
           ),
         ),
@@ -441,6 +452,7 @@ class DismissibleNovelCardState extends State<DismissibleNovelCard>
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: Stack(
@@ -451,7 +463,7 @@ class DismissibleNovelCardState extends State<DismissibleNovelCard>
               child: SizedBox(
                 width: _deleteWidth,
                 child: Material(
-                  color: Colors.red.shade600,
+                  color: palette.solidDanger,
                   child: InkWell(
                     onTap: _handleDelete,
                     child: Column(

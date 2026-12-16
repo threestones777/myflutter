@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
@@ -6,20 +8,19 @@ import 'package:intaroado/services/sms_body_parser.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const _navColor = Color(0xFF1C3C31);
-const _accent = Color(0xFF1C6E64);
-const _mint = Color(0xFFC4F8E7);
-const _background = Color(0xFFF3F6F5);
-const _bubbleMine = Color(0xFF1C6E64);
-const _bubbleTheirs = Color(0xFFFFFFFF);
-const _textPrimary = Color(0xFF1D2925);
-const _muted = Color(0xFF8A9591);
+import '../services/app_theme.dart';
 
 class SmsThreadPage extends StatefulWidget {
-  const SmsThreadPage({super.key, this.threadId, required this.address});
+  const SmsThreadPage({
+    super.key,
+    this.threadId,
+    required this.address,
+    this.contactName,
+  });
 
   final int? threadId;
   final String address;
+  final String? contactName;
 
   @override
   State<SmsThreadPage> createState() => _SmsThreadPageState();
@@ -31,16 +32,33 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
   List<SmsMessage> _messages = [];
+  String? _contactName;
   bool _loading = false;
   bool _sending = false;
 
   @override
   void initState() {
     super.initState();
+    _contactName = widget.contactName;
+    unawaited(_loadContactName());
     final threadId = widget.threadId;
     if (threadId != null) {
       _loading = true;
       _loadThread(threadId);
+    }
+  }
+
+  Future<void> _loadContactName() async {
+    if (widget.address.isEmpty) return;
+    try {
+      final names = await _service.getContactNames([widget.address]);
+      final name = names[widget.address];
+      if (!mounted || name == null || name == _contactName) return;
+      setState(() => _contactName = name);
+    } on PlatformException {
+      // Keep showing the number.
+    } on MissingPluginException {
+      // Keep showing the number.
     }
   }
 
@@ -119,15 +137,44 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final palette = AppPalette.of(context);
     return Scaffold(
-      backgroundColor: _background,
+      backgroundColor: palette.bg,
       appBar: AppBar(
-        backgroundColor: _navColor,
-        foregroundColor: Colors.white,
-        title: Text(
-          widget.address,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-        ),
+        backgroundColor: palette.main,
+        foregroundColor: palette.onMain,
+        title: _contactName == null
+            ? Text(
+                widget.address,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _contactName!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    widget.address,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: palette.onMain.withValues(alpha: 0.72),
+                    ),
+                  ),
+                ],
+              ),
       ),
       body: SafeArea(
         top: false,
@@ -147,10 +194,9 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
   }
 
   Widget _buildMessages(AppLocalizations l10n) {
+    final palette = AppPalette.of(context);
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: _accent),
-      );
+      return Center(child: CircularProgressIndicator(color: palette.accent));
     }
     if (_messages.isEmpty) {
       return Center(
@@ -159,7 +205,7 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
           child: Text(
             l10n.phoneSmsEmptyThread,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, color: _muted),
+            style: TextStyle(fontSize: 12, color: palette.mutedText),
           ),
         ),
       );
@@ -176,11 +222,14 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
   }
 
   Widget _buildComposer(AppLocalizations l10n) {
+    final palette = AppPalette.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE3E9E7))),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        border: Border(
+          top: BorderSide(color: palette.outline.withValues(alpha: 0.6)),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -188,7 +237,7 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
           Expanded(
             child: Container(
               decoration: BoxDecoration(
-                color: _background,
+                color: palette.field,
                 borderRadius: BorderRadius.circular(20),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -199,10 +248,13 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
                 maxLines: 4,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _send(),
-                style: const TextStyle(fontSize: 14, color: _textPrimary),
+                style: TextStyle(fontSize: 14, color: palette.text),
                 decoration: InputDecoration(
                   hintText: l10n.phoneSmsMessageHint,
-                  hintStyle: const TextStyle(fontSize: 13.5, color: _muted),
+                  hintStyle: TextStyle(
+                    fontSize: 13.5,
+                    color: palette.mutedText,
+                  ),
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(vertical: 11),
                 ),
@@ -215,15 +267,15 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
             onPressed: _sending ? null : _send,
             tooltip: l10n.phoneSmsSend,
             icon: _sending
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.2,
-                      color: _accent,
+                      color: palette.accent,
                     ),
                   )
-                : const Icon(Icons.send, color: _accent),
+                : Icon(Icons.send, color: palette.accent),
           ),
         ],
       ),
@@ -291,14 +343,15 @@ class _MessageBubbleState extends State<_MessageBubble> {
   @override
   Widget build(BuildContext context) {
     _clearRecognizers();
+    final palette = AppPalette.of(context);
     final message = widget.message;
     final mine = message.type == SmsMessage.typeSent;
     final bodyStyle = TextStyle(
       fontSize: 14,
       height: 1.4,
-      color: mine ? Colors.white : _textPrimary,
+      color: mine ? palette.onMain : palette.text,
     );
-    final linkColor = mine ? _mint : _accent;
+    final linkColor = mine ? palette.onMain : palette.accent;
     final linkStyle = bodyStyle.copyWith(
       color: linkColor,
       decoration: TextDecoration.underline,
@@ -334,13 +387,17 @@ class _MessageBubbleState extends State<_MessageBubble> {
           );
       }
     }
+    // 长短信要占满整行，短短信仍按内容收缩；可用宽度与列表内边距对齐。
+    final availableWidth =
+        MediaQuery.sizeOf(context).width.clamp(0.0, 640.0) - 28;
     final bubble = Container(
-      constraints: BoxConstraints(
-        maxWidth: MediaQuery.sizeOf(context).width * 0.72,
-      ),
+      constraints: BoxConstraints(maxWidth: availableWidth),
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
       decoration: BoxDecoration(
-        color: mine ? _bubbleMine : _bubbleTheirs,
+        color: mine ? palette.main : palette.surface,
+        border: mine
+            ? null
+            : Border.all(color: palette.outline.withValues(alpha: 0.55)),
         borderRadius: BorderRadius.only(
           topLeft: const Radius.circular(16),
           topRight: const Radius.circular(16),
@@ -348,22 +405,31 @@ class _MessageBubbleState extends State<_MessageBubble> {
           bottomRight: Radius.circular(mine ? 4 : 16),
         ),
       ),
-      child: Text.rich(TextSpan(children: spans, style: bodyStyle)),
-    );
-    final time = Text(
-      formatPhoneSmsTime(message.date),
-      style: const TextStyle(fontSize: 10, color: _muted),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text.rich(TextSpan(children: spans, style: bodyStyle)),
+          const SizedBox(height: 6),
+          Text(
+            formatPhoneSmsFullTime(message.date),
+            style: TextStyle(
+              fontSize: 10,
+              color: mine
+                  ? palette.onMain.withValues(alpha: 0.7)
+                  : palette.mutedText,
+            ),
+          ),
+        ],
+      ),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Column(
-        crossAxisAlignment:
-            mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-        children: [
-          bubble,
-          const SizedBox(height: 3),
-          time,
-        ],
+        crossAxisAlignment: mine
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: [bubble],
       ),
     );
   }

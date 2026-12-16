@@ -8,6 +8,8 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.CallLog
+import android.provider.ContactsContract
 import android.provider.Settings
 import androidx.annotation.RequiresApi
 import io.flutter.embedding.android.FlutterActivity
@@ -15,7 +17,10 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    private data class Change(val blocked: Set<String>, val result: MethodChannel.Result)
+    private data class Change(
+        val rules: NetworkRules.Rules,
+        val result: MethodChannel.Result,
+    )
 
     private var networkChannel: MethodChannel? = null
     private var pendingChange: Change? = null
@@ -26,6 +31,10 @@ class MainActivity : FlutterActivity() {
     private var pendingPhonePermissions: MethodChannel.Result? = null
     private var pendingDialerRole: MethodChannel.Result? = null
     private var pendingDialNumber: String? = null
+    private var pendingOpenRoute: Map<String, Any>? = null
+    private var contactsChannel: MethodChannel? = null
+    private var pendingContactsPermissions: MethodChannel.Result? = null
+    private var pendingContactRoute: Map<String, Any>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val onNetworkChanged: () -> Unit = {
         networkChannel?.invokeMethod("statusChanged", NetworkRules.status(this))
@@ -45,7 +54,11 @@ class MainActivity : FlutterActivity() {
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "getStatus" -> result.success(NetworkRules.status(this))
-                    "setBlockedApps" -> requestRules(call.arguments as? List<*>, result)
+                    "getApps" -> Thread {
+                        val apps = NetworkRules.apps(this)
+                        mainHandler.post { result.success(apps) }
+                    }.start()
+                    "setRules" -> requestRules(call.arguments as? Map<*, *>, result)
                     "openVpnSettings" -> {
                         try {
                             startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
@@ -119,12 +132,25 @@ class MainActivity : FlutterActivity() {
                     }
                     "requestSmsRole" -> requestSmsRole(result)
                     "getCallLog" -> {
-                        try {
-                            val limit = (call.arguments as? Number)?.toInt() ?: 200
-                            result.success(PhoneSmsBridge.callLog(this, limit))
-                        } catch (_: Exception) {
-                            result.error("read_failed", null, null)
-                        }
+                        val args = call.arguments as? Map<*, *>
+                        val offset = ((args?.get("offset") as? Number)?.toInt() ?: 0)
+                            .coerceAtLeast(0)
+                        val limit = ((args?.get("limit") as? Number)?.toInt() ?: 50)
+                            .coerceAtLeast(1)
+                        Thread {
+                            val page = try {
+                                PhoneSmsBridge.callLogPage(this, offset, limit)
+                            } catch (_: Exception) {
+                                null
+                            }
+                            mainHandler.post {
+                                if (page != null) {
+                                    result.success(page)
+                                } else {
+                                    result.error("read_failed", null, null)
+                                }
+                            }
+                        }.start()
                     }
                     "getPhoneAttributions" -> {
                         val numbers = (call.arguments as? List<*>)
@@ -135,6 +161,19 @@ class MainActivity : FlutterActivity() {
                         } catch (_: Exception) {
                             result.success(emptyMap<String, Any>())
                         }
+                    }
+                    "getContactNames" -> {
+                        val numbers = (call.arguments as? List<*>)
+                            ?.filterIsInstance<String>()
+                            .orEmpty()
+                        Thread {
+                            val names = try {
+                                PhoneSmsBridge.contactNames(this, numbers)
+                            } catch (_: Exception) {
+                                emptyMap<String, String>()
+                            }
+                            mainHandler.post { result.success(names) }
+                        }.start()
                     }
                     "getConversations" -> {
                         try {
@@ -220,13 +259,95 @@ class MainActivity : FlutterActivity() {
                         result.success(pendingDialNumber)
                         pendingDialNumber = null
                     }
+                    "takePendingOpen" -> {
+                        result.success(pendingOpenRoute)
+                        pendingOpenRoute = null
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+        contactsChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "intaroado/contacts",
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getState" -> result.success(ContactsBridge.state(this))
+                    "requestPermissions" -> requestContactsPermissions(
+                        call.arguments as? String,
+                        result,
+                    )
+                    "listContacts" -> Thread {
+                        try {
+                            val contacts = ContactsBridge.list(this)
+                            mainHandler.post { result.success(contacts) }
+                        } catch (_: Exception) {
+                            mainHandler.post { result.error("read_failed", null, null) }
+                        }
+                    }.start()
+                    "getContact" -> {
+                        val id = (call.arguments as? Number)?.toLong() ?: -1L
+                        Thread {
+                            val contact = try {
+                                ContactsBridge.get(this, id)
+                            } catch (_: Exception) {
+                                null
+                            }
+                            mainHandler.post { result.success(contact) }
+                        }.start()
+                    }
+                    "saveContact" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val id = (args?.get("id") as? Number)?.toLong()
+                        val name = (args?.get("name") as? String).orEmpty()
+                        val phones = (args?.get("phones") as? List<*>)
+                            ?.filterIsInstance<String>()
+                            .orEmpty()
+                        Thread {
+                            try {
+                                val contact = ContactsBridge.save(this, id, name, phones)
+                                mainHandler.post { result.success(contact) }
+                            } catch (_: Exception) {
+                                mainHandler.post {
+                                    result.error("save_failed", null, null)
+                                }
+                            }
+                        }.start()
+                    }
+                    "deleteContact" -> {
+                        val id = (call.arguments as? Number)?.toLong() ?: -1L
+                        if (id <= 0) {
+                            result.error("invalid_id", null, null)
+                        } else {
+                            Thread {
+                                try {
+                                    ContactsBridge.delete(this, id)
+                                    mainHandler.post { result.success(null) }
+                                } catch (_: Exception) {
+                                    mainHandler.post {
+                                        result.error("delete_failed", null, null)
+                                    }
+                                }
+                            }.start()
+                        }
+                    }
+                    "takePendingOpen" -> {
+                        result.success(pendingContactRoute)
+                        pendingContactRoute = null
+                    }
                     else -> result.notImplemented()
                 }
             }
         }
         pendingDialNumber = extractDialNumber(intent)
-        if (pendingDialNumber != null) {
-            // Clear the dial data so a configuration change cannot replay it.
+        pendingOpenRoute = extractOpenRoute(intent)
+        pendingContactRoute = extractContactRoute(intent)
+        if (pendingDialNumber != null ||
+            pendingOpenRoute != null ||
+            pendingContactRoute != null
+        ) {
+            // Clear the launch data so a configuration change cannot replay it.
             setIntent(Intent(this, MainActivity::class.java))
         }
     }
@@ -237,14 +358,110 @@ class MainActivity : FlutterActivity() {
         return raw.ifEmpty { null }
     }
 
+    private fun extractOpenRoute(intent: Intent?): Map<String, Any>? {
+        if (intent == null) return null
+        if (intent.action == Intent.ACTION_VIEW &&
+            (intent.type == CALLS_MIME_TYPE || intent.data == CallLog.Calls.CONTENT_URI)
+        ) {
+            return mapOf("kind" to "calls")
+        }
+        return when (intent.getStringExtra(SmsNotifications.EXTRA_OPEN)) {
+            SmsNotifications.OPEN_CALLS -> mapOf("kind" to "calls")
+            SmsNotifications.OPEN_SMS -> {
+                val route = mutableMapOf<String, Any>("kind" to "sms")
+                val address = intent.getStringExtra(SmsNotifications.EXTRA_ADDRESS)
+                if (!address.isNullOrEmpty()) {
+                    route["address"] = address
+                    val threadId = intent.getLongExtra(SmsNotifications.EXTRA_THREAD_ID, -1L)
+                    if (threadId >= 0) route["threadId"] = threadId
+                }
+                route
+            }
+            else -> null
+        }
+    }
+
+    private fun insertContactRoute(intent: Intent): Map<String, Any> {
+        val route = mutableMapOf<String, Any>("kind" to "insert")
+        val name = intent.getStringExtra(ContactsContract.Intents.Insert.NAME)?.trim()
+        if (!name.isNullOrEmpty()) route["name"] = name
+        val phone = intent.getStringExtra(ContactsContract.Intents.Insert.PHONE)?.trim()
+        if (!phone.isNullOrEmpty()) route["phone"] = phone
+        return route
+    }
+
+    private fun extractContactRoute(intent: Intent?): Map<String, Any>? {
+        if (intent == null) return null
+        val action = intent.action ?: return null
+        val type = intent.type
+        val data = intent.data
+        val isItem = type == CONTACT_MIME_ITEM || type == PERSON_MIME_ITEM
+        val isDir = type == CONTACTS_MIME_DIR
+        val path = if (data?.scheme == "content") data?.path.orEmpty() else ""
+        when (action) {
+            Intent.ACTION_VIEW -> {
+                if (isDir) return mapOf("kind" to "contacts")
+                val looksLikeContact = path.contains("/contacts/") || path.contains("/people/")
+                if (isItem || looksLikeContact) {
+                    val id = ContactsBridge.contactIdForUri(this, data)
+                    return if (id != null) {
+                        mapOf("kind" to "contact", "id" to id)
+                    } else {
+                        mapOf("kind" to "contacts")
+                    }
+                }
+                if (path.endsWith("/contacts") || path.endsWith("/people")) {
+                    return mapOf("kind" to "contacts")
+                }
+                return null
+            }
+            Intent.ACTION_EDIT -> {
+                if (isItem || (type == null && path.contains("/contacts/"))) {
+                    val id = ContactsBridge.contactIdForUri(this, data)
+                    if (id != null) return mapOf("kind" to "edit", "id" to id)
+                }
+                return null
+            }
+            Intent.ACTION_INSERT -> {
+                if (isDir) return insertContactRoute(intent)
+                return null
+            }
+            Intent.ACTION_INSERT_OR_EDIT -> {
+                if (isItem) return insertContactRoute(intent)
+                return null
+            }
+            else -> return null
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val number = extractDialNumber(intent) ?: return
-        val channel = phoneSmsChannel
+        val number = extractDialNumber(intent)
+        if (number != null) {
+            val channel = phoneSmsChannel
+            if (channel != null) {
+                channel.invokeMethod("dialIntent", number)
+            } else {
+                pendingDialNumber = number
+            }
+            return
+        }
+        val route = extractOpenRoute(intent)
+        if (route != null) {
+            val channel = phoneSmsChannel
+            if (channel != null) {
+                channel.invokeMethod("openIntent", route)
+            } else {
+                pendingOpenRoute = route
+            }
+            return
+        }
+        val contactRoute = extractContactRoute(intent) ?: return
+        val channel = contactsChannel
         if (channel != null) {
-            channel.invokeMethod("dialIntent", number)
+            channel.invokeMethod("contactIntent", contactRoute)
         } else {
-            pendingDialNumber = number
+            pendingContactRoute = contactRoute
         }
     }
 
@@ -257,18 +474,25 @@ class MainActivity : FlutterActivity() {
         callBlockerChannel = null
         phoneSmsChannel?.setMethodCallHandler(null)
         phoneSmsChannel = null
+        contactsChannel?.setMethodCallHandler(null)
+        contactsChannel = null
         pendingChange = null
         pendingRole = null
         pendingSmsRole = null
         pendingPhonePermissions = null
         pendingDialerRole = null
+        pendingContactsPermissions = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     @Suppress("DEPRECATION")
-    private fun requestRules(arguments: List<*>?, result: MethodChannel.Result) {
-        if (arguments == null ||
-            arguments.any { it !is String || it !in NetworkRules.supportedPackages }
+    private fun requestRules(arguments: Map<*, *>?, result: MethodChannel.Result) {
+        val installed = NetworkRules.installedPackages(this)
+        val wifi = arguments?.get("blockedWifi") as? List<*>
+        val mobile = arguments?.get("blockedMobile") as? List<*>
+        if (wifi == null || mobile == null ||
+            wifi.any { it !is String || it !in installed } ||
+            mobile.any { it !is String || it !in installed }
         ) {
             result.error("invalid_apps", null, null)
             return
@@ -277,11 +501,13 @@ class MainActivity : FlutterActivity() {
             result.error("busy", null, null)
             return
         }
-        val blocked = arguments.filterIsInstance<String>().toSet()
-            .intersect(NetworkRules.installedPackages(this))
-        pendingChange = Change(blocked, result)
+        val rules = NetworkRules.Rules(
+            wifi = wifi.filterIsInstance<String>().toSet(),
+            mobile = mobile.filterIsInstance<String>().toSet(),
+        )
+        pendingChange = Change(rules, result)
         try {
-            val consent = if (blocked.isNotEmpty()) VpnService.prepare(this) else null
+            val consent = if (!rules.isEmpty) VpnService.prepare(this) else null
             if (consent != null) {
                 startActivityForResult(consent, VPN_CONSENT)
             } else {
@@ -328,7 +554,7 @@ class MainActivity : FlutterActivity() {
 
     private fun askForNotificationsAndApply() {
         val change = pendingChange ?: return
-        if (change.blocked.isNotEmpty() &&
+        if (!change.rules.isEmpty &&
             Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             NetworkRules.shouldAskForNotifications(this)
@@ -351,6 +577,11 @@ class MainActivity : FlutterActivity() {
             pendingPhonePermissions = null
             pending?.success(PhoneSmsBridge.state(this))
         }
+        if (requestCode == CONTACTS_PERMISSIONS_CONSENT) {
+            val pending = pendingContactsPermissions
+            pendingContactsPermissions = null
+            pending?.success(ContactsBridge.state(this))
+        }
         if (requestCode == SMS_PERMISSIONS_CONSENT) {
             val granted = permissions.indices.all {
                 grantResults[it] == PackageManager.PERMISSION_GRANTED
@@ -367,7 +598,7 @@ class MainActivity : FlutterActivity() {
 
     private fun applyChange() {
         val change = pendingChange ?: return
-        NetworkControlVpnService.update(this, change.blocked, ::finishChange)
+        NetworkControlVpnService.update(this, change.rules, ::finishChange)
     }
 
     private fun finishChange(error: String?) {
@@ -544,6 +775,30 @@ class MainActivity : FlutterActivity() {
         return roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
     }
 
+    private fun requestContactsPermissions(kind: String?, result: MethodChannel.Result) {
+        val permissions = when (kind) {
+            "read" -> arrayOf(Manifest.permission.READ_CONTACTS)
+            "write" -> arrayOf(Manifest.permission.WRITE_CONTACTS)
+            else -> {
+                result.error("invalid_kind", null, null)
+                return
+            }
+        }
+        val missing = permissions.filter {
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            result.success(ContactsBridge.state(this))
+            return
+        }
+        if (pendingContactsPermissions != null) {
+            result.error("busy", null, null)
+            return
+        }
+        pendingContactsPermissions = result
+        requestPermissions(missing.toTypedArray(), CONTACTS_PERMISSIONS_CONSENT)
+    }
+
     private fun requestPhonePermissions(kind: String?, result: MethodChannel.Result) {
         val permissions = when (kind) {
             "call" -> arrayOf(Manifest.permission.CALL_PHONE)
@@ -553,6 +808,7 @@ class MainActivity : FlutterActivity() {
                 Manifest.permission.READ_SMS,
                 Manifest.permission.SEND_SMS,
             )
+            "contacts" -> arrayOf(Manifest.permission.READ_CONTACTS)
             else -> {
                 result.error("invalid_kind", null, null)
                 return
@@ -607,6 +863,11 @@ class MainActivity : FlutterActivity() {
         const val SMS_NOTIFICATION_CONSENT = 55
         const val DIALER_ROLE_CONSENT = 56
         const val PHONE_PERMISSIONS_CONSENT = 57
+        const val CONTACTS_PERMISSIONS_CONSENT = 58
+        const val CALLS_MIME_TYPE = "vnd.android.cursor.dir/calls"
+        const val CONTACTS_MIME_DIR = "vnd.android.cursor.dir/contact"
+        const val CONTACT_MIME_ITEM = "vnd.android.cursor.item/contact"
+        const val PERSON_MIME_ITEM = "vnd.android.cursor.item/person"
 
         val SMS_PERMISSIONS = arrayOf(
             Manifest.permission.RECEIVE_SMS,

@@ -52,6 +52,7 @@ class MmsReceiver : BroadcastReceiver() {
                 title = "收到一条彩信",
                 body = "本应用暂不支持彩信，请改用系统短信应用查看。",
                 tag = MMS_CHANNEL_ID,
+                open = SmsNotifications.OPEN_SMS,
             )
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -112,7 +113,7 @@ internal object SmsDelivery {
             }
             return
         }
-        saveToInbox(context, sender, body, timestamp, subscriptionId)
+        val threadId = saveToInbox(context, sender, body, timestamp, subscriptionId)
         try {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -127,9 +128,13 @@ internal object SmsDelivery {
             val notification = SmsNotifications.build(
                 context,
                 channelId = SMS_CHANNEL_ID,
-                title = sender.ifEmpty { SMS_CHANNEL_NAME },
+                title = ContactNames.lookupName(context, sender)
+                    ?: sender.ifEmpty { SMS_CHANNEL_NAME },
                 body = body,
                 tag = sender,
+                open = SmsNotifications.OPEN_SMS,
+                address = sender,
+                threadId = threadId,
             )
             manager.notify(sender.hashCode(), notification)
         } catch (error: Exception) {
@@ -143,7 +148,10 @@ internal object SmsDelivery {
         body: String,
         timestamp: Long,
         subscriptionId: Int,
-    ) {
+    ): Long? {
+        val threadId = runCatching {
+            Telephony.Threads.getOrCreateThreadId(context, address)
+        }.getOrNull()
         try {
             val values = ContentValues().apply {
                 put(Telephony.Sms.ADDRESS, address)
@@ -155,27 +163,38 @@ internal object SmsDelivery {
                 if (subscriptionId >= 0) {
                     put(Telephony.Sms.SUBSCRIPTION_ID, subscriptionId)
                 }
-                runCatching {
-                    Telephony.Threads.getOrCreateThreadId(context, address)
-                }.getOrNull()?.let { put(Telephony.Sms.THREAD_ID, it) }
+                threadId?.let { put(Telephony.Sms.THREAD_ID, it) }
             }
             context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
         } catch (error: Exception) {
             Log.w(TAG, "Could not save the incoming SMS", error)
         }
+        return threadId
     }
 }
 
 internal object SmsNotifications {
+    const val EXTRA_OPEN = "intaroado.open"
+    const val EXTRA_ADDRESS = "intaroado.address"
+    const val EXTRA_THREAD_ID = "intaroado.thread_id"
+    const val OPEN_CALLS = "calls"
+    const val OPEN_SMS = "sms"
+
     fun build(
         context: Context,
         channelId: String,
         title: String,
         body: String,
         tag: String,
+        open: String? = null,
+        address: String? = null,
+        threadId: Long? = null,
     ): Notification {
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (open != null) intent.putExtra(EXTRA_OPEN, open)
+        if (address != null) intent.putExtra(EXTRA_ADDRESS, address)
+        if (threadId != null) intent.putExtra(EXTRA_THREAD_ID, threadId)
         val pending = PendingIntent.getActivity(
             context,
             tag.hashCode(),

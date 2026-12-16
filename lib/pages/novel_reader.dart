@@ -1,52 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_read/flutter_read.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/novel_service.dart';
-
-class _ReaderTheme {
-  const _ReaderTheme({
-    required this.background,
-    required this.text,
-    required this.surface,
-    required this.accent,
-  });
-
-  final Color background;
-  final Color text;
-  final Color surface;
-  final Color accent;
-}
-
-const List<_ReaderTheme> _readerThemes = [
-  _ReaderTheme(
-    background: Color(0xFFF7F0E1),
-    text: Color(0xFF3D332A),
-    surface: Color(0xFFEFE5D0),
-    accent: Color(0xFF8A6D46),
-  ),
-  _ReaderTheme(
-    background: Color(0xFFFFFFFF),
-    text: Color(0xFF1F2328),
-    surface: Color(0xFFF2F3F5),
-    accent: Color(0xFF1C3C31),
-  ),
-  _ReaderTheme(
-    background: Color(0xFFE7F3E7),
-    text: Color(0xFF25362A),
-    surface: Color(0xFFD8EBD8),
-    accent: Color(0xFF3B7A4A),
-  ),
-  _ReaderTheme(
-    background: Color(0xFF16181C),
-    text: Color(0xFFC9CCD1),
-    surface: Color(0xFF23262C),
-    accent: Color(0xFF8FA3B8),
-  ),
-];
+import '../widgets/reader_settings.dart';
 
 /// 基于 flutter_read 的沉浸式 txt 阅读器。
 ///
@@ -63,8 +22,8 @@ class NovelReaderPage extends StatefulWidget {
   State<NovelReaderPage> createState() => _NovelReaderPageState();
 }
 
-class _NovelReaderPageState extends State<NovelReaderPage>
-    with WidgetsBindingObserver {
+class _NovelReaderPageState extends State<NovelReaderPage> {
+  late final ReaderLifecycle _lifecycle;
   static final RegExp _chapterNumberPattern = RegExp(r'第\s*([0-9]+)\s*[章节回卷]');
 
   ReadController? _controller;
@@ -81,9 +40,12 @@ class _NovelReaderPageState extends State<NovelReaderPage>
   final Set<int> _registeredChapters = <int>{};
   final Map<int, int> _sentenceCounts = <int, int>{};
 
-  double _fontSize = NovelService.defaultFontSize;
-  int _themeIndex = 0;
-  int _lineSpacingIndex = 1;
+  /// 上下滑动模式使用独立的滚动视图，与 flutter_read 的分页模式互斥。
+  final ScrollController _verticalScroll = ScrollController();
+  List<String> _verticalParagraphs = const <String>[];
+  bool _chapterSwitchLock = false;
+
+  ReaderSettings _settings = const ReaderSettings();
   int _sliderChapter = 0;
   bool _toolbarVisible = false;
   bool _loading = true;
@@ -91,41 +53,24 @@ class _NovelReaderPageState extends State<NovelReaderPage>
   String? _error;
   Timer? _saveTimer;
 
-  _ReaderTheme get _theme => _readerThemes[_themeIndex];
+  ReaderTheme get _theme => _settings.theme;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _enterImmersive();
+    _lifecycle = ReaderLifecycle(saveProgress: _saveProgress);
     _prepare();
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     _saveTimer?.cancel();
     _saveProgress();
     _progressSub?.cancel();
     _controller = null;
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _verticalScroll.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
-      _saveProgress();
-    } else if (state == AppLifecycleState.resumed) {
-      _enterImmersive();
-    }
-  }
-
-  void _enterImmersive() {
-    // 全屏沉浸：同时隐藏状态栏和系统导航栏。
-    // 系统手势仍可从屏幕边缘滑出系统栏，页面内也保留返回按钮。
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
   Future<void> _prepare() async {
@@ -135,9 +80,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
       _empty = false;
     });
     try {
-      final fontSize = await NovelService.loadFontSize();
-      final themeIndex = await NovelService.loadThemeIndex();
-      final lineSpacingIndex = await NovelService.loadLineSpacingIndex();
+      final settings = await ReaderSettings.load();
       final progress = await NovelService.loadProgress(widget.book.id);
       final novel = await NovelService.load(widget.book);
       if (!mounted) {
@@ -163,11 +106,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
           ? 0
           : chapter.clamp(0, chapterCount - 1).toInt();
 
-      _fontSize = fontSize
-          .clamp(NovelService.minFontSize, NovelService.maxFontSize)
-          .toDouble();
-      _themeIndex = themeIndex.clamp(0, _readerThemes.length - 1).toInt();
-      _lineSpacingIndex = lineSpacingIndex.clamp(0, 2).toInt();
+      _settings = settings;
       _novel = novel;
       _chapterIndex = chapter;
       _sliderChapter = chapter;
@@ -177,19 +116,11 @@ class _NovelReaderPageState extends State<NovelReaderPage>
       _savedPercent = chapterCount == 0 ? 0 : chapter / chapterCount * 100;
 
       await _progressSub?.cancel();
+      _progressSub = null;
       _registeredChapters.clear();
       _sentenceCounts.clear();
-      final controller = ReadController.create(
-        enableTapPage: true,
-        enableVerticalDrag: false,
-        loadingWidget: _buildPageLoading(),
-        readStyle: _buildReadStyle(),
-        onEdgeCallback: _onEdge,
-      );
-      _progressSub = controller.onPageIndexChanged.listen(_onProgress);
-      setState(() {
-        _controller = controller;
-      });
+      _controller = null;
+      _verticalParagraphs = const <String>[];
       if (novel.chapters.isEmpty) {
         setState(() {
           _loading = false;
@@ -198,6 +129,11 @@ class _NovelReaderPageState extends State<NovelReaderPage>
         });
         return;
       }
+      if (_settings.pageTurnMode == 1) {
+        _loadVerticalChapter(chapter, sentenceIndex: sentence);
+        return;
+      }
+      _createController();
       await _startReading(chapter: chapter, sentence: sentence, word: word);
     } on Object catch (error) {
       if (!mounted) {
@@ -228,21 +164,17 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     return match == null ? null : int.tryParse(match.group(1)!);
   }
 
-  static const List<double> _lineSpacings = [4, 10, 18];
-  static const List<double> _lineHeights = [1.45, 1.6, 1.8];
-
   ReadStyle _buildReadStyle() {
     final theme = _theme;
-    final index = _lineSpacingIndex.clamp(0, 2);
     return ReadStyle(
       textStyle: TextStyle(
         color: theme.text,
-        fontSize: _fontSize,
-        height: _lineHeights[index],
+        fontSize: _settings.fontSize,
+        height: _settings.lineHeight,
       ),
       titleTextStyle: TextStyle(
         color: theme.text,
-        fontSize: _fontSize + 6,
+        fontSize: _settings.fontSize + 6,
         fontWeight: FontWeight.w700,
         height: 1.4,
       ),
@@ -250,14 +182,10 @@ class _NovelReaderPageState extends State<NovelReaderPage>
       titleTextAlign: TextAlign.left,
       bgColor: theme.background,
       sentenceSpacing: 16,
-      lineSpacing: _lineSpacings[index],
+      lineSpacing: _settings.lineSpacing,
       wordSpacing: 2,
       padding: const EdgeInsets.fromLTRB(22, 30, 22, 58),
     );
-  }
-
-  void _applyReadStyle() {
-    _controller?.readStyle = _buildReadStyle();
   }
 
   Widget _buildPageLoading() {
@@ -268,6 +196,191 @@ class _NovelReaderPageState extends State<NovelReaderPage>
         child: CircularProgressIndicator(
           strokeWidth: 2,
           color: Color(0xFF9E9E9E),
+        ),
+      ),
+    );
+  }
+
+  ReadController _createController() {
+    final controller = ReadController.create(
+      enableTapPage: true,
+      enableVerticalDrag: false,
+      loadingWidget: _buildPageLoading(),
+      readStyle: _buildReadStyle(),
+      onEdgeCallback: _onEdge,
+    );
+    _progressSub = controller.onPageIndexChanged.listen(_onProgress);
+    _controller = controller;
+    return controller;
+  }
+
+  /// 把章节正文拆成段落，下标与 flutter_read 的句子下标保持一致，进度可跨模式复用。
+  List<String> _chapterParagraphs(ParsedNovel novel, int index) {
+    final text = NovelService.chapterText(novel, index);
+    final paragraphs = <String>[];
+    for (final rawLine in text.split('\n')) {
+      final line = rawLine.endsWith('\r')
+          ? rawLine.substring(0, rawLine.length - 1)
+          : rawLine;
+      if (line.trim().isNotEmpty) {
+        paragraphs.add(line);
+      }
+    }
+    return paragraphs;
+  }
+
+  /// 上下滑动模式：按章渲染成可连续滚动的段落列表。
+  void _loadVerticalChapter(
+    int chapter, {
+    int sentenceIndex = 0,
+    bool atEnd = false,
+  }) {
+    final novel = _novel;
+    if (novel == null || novel.chapters.isEmpty) {
+      return;
+    }
+    final index = chapter.clamp(0, novel.chapters.length - 1).toInt();
+    final paragraphs = _chapterParagraphs(novel, index);
+    final sentence = paragraphs.isEmpty
+        ? 0
+        : sentenceIndex.clamp(0, paragraphs.length - 1).toInt();
+    final chapters = novel.chapters.length;
+    _chapterIndex = index;
+    _sliderChapter = index;
+    _savedChapter = index;
+    _savedSentence = sentence;
+    _savedWord = 0;
+    _savedPercent =
+        (((index + (paragraphs.isEmpty ? 0 : (sentence + 1) / paragraphs.length)) /
+                    chapters) *
+                100)
+            .clamp(0.0, 100.0)
+            .toDouble();
+    _verticalParagraphs = paragraphs;
+    _chapterSwitchLock = true;
+    setState(() {
+      _loading = false;
+      _error = null;
+      _empty = paragraphs.isEmpty;
+      if (_empty) {
+        _toolbarVisible = true;
+      }
+    });
+    _scheduleSave();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_verticalScroll.hasClients) {
+        _chapterSwitchLock = false;
+        return;
+      }
+      final position = _verticalScroll.position;
+      final max = position.maxScrollExtent;
+      if (atEnd) {
+        _verticalScroll.jumpTo(max);
+      } else if (sentence > 0 && max > 0) {
+        final ratio = (sentence / _verticalParagraphs.length).clamp(0.0, 1.0);
+        _verticalScroll.jumpTo((max * ratio).clamp(0.0, max));
+      } else {
+        _verticalScroll.jumpTo(0);
+      }
+      _chapterSwitchLock = false;
+    });
+  }
+
+  /// 按滚动比例估算当前段落，滚动停止时记录进度。
+  void _syncVerticalProgress() {
+    if (_settings.pageTurnMode != 1 || _verticalParagraphs.isEmpty) {
+      return;
+    }
+    if (!_verticalScroll.hasClients) {
+      return;
+    }
+    final position = _verticalScroll.position;
+    final max = position.maxScrollExtent;
+    final ratio = max <= 0 ? 0.0 : (position.pixels / max).clamp(0.0, 1.0);
+    final total = _verticalParagraphs.length;
+    final sentence = (ratio * total).floor().clamp(0, total - 1).toInt();
+    final chapters = _novel?.chapters.length ?? 0;
+    if (chapters == 0) {
+      return;
+    }
+    _savedChapter = _chapterIndex;
+    _savedSentence = sentence;
+    _savedWord = 0;
+    _savedPercent =
+        (((_chapterIndex + (sentence + 1) / total) / chapters) * 100)
+            .clamp(0.0, 100.0)
+            .toDouble();
+    _scheduleSave();
+  }
+
+  bool _onVerticalScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollUpdateNotification ||
+        notification is ScrollEndNotification) {
+      _syncVerticalProgress();
+    }
+    if (notification is OverscrollNotification && !_chapterSwitchLock) {
+      final novel = _novel;
+      if (novel == null) {
+        return false;
+      }
+      // 滑到章末继续上滑进入下一章，到章首继续下滑回到上一章。
+      if (notification.overscroll > 4 &&
+          _chapterIndex < novel.chapters.length - 1) {
+        _chapterSwitchLock = true;
+        _openChapter(_chapterIndex + 1);
+      } else if (notification.overscroll < -4 && _chapterIndex > 0) {
+        _chapterSwitchLock = true;
+        _openChapter(_chapterIndex - 1, atEnd: true);
+      }
+    }
+    return false;
+  }
+
+  Widget _buildVerticalReader(ReaderTheme theme) {
+    final novel = _novel!;
+    final paragraphs = _verticalParagraphs;
+    final chapters = novel.chapters;
+    final title = chapters.isEmpty
+        ? ''
+        : chapters[_chapterIndex.clamp(0, chapters.length - 1).toInt()].title;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _toggleToolbar,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onVerticalScrollNotification,
+        child: ListView.builder(
+          controller: _verticalScroll,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(22, 30, 22, 58),
+          itemCount: paragraphs.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: theme.text,
+                    fontSize: _settings.fontSize + 6,
+                    fontWeight: FontWeight.w700,
+                    height: 1.4,
+                  ),
+                ),
+              );
+            }
+            return Padding(
+              padding: EdgeInsets.only(bottom: _settings.lineSpacing + 6),
+              child: Text(
+                paragraphs[index - 1],
+                textAlign: TextAlign.justify,
+                style: TextStyle(
+                  color: theme.text,
+                  fontSize: _settings.fontSize,
+                  height: _settings.lineHeight,
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -443,13 +556,18 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     );
   }
 
-  void _openChapter(int index) {
+  void _openChapter(int index, {bool atEnd = false}) {
     final novel = _novel;
     if (novel == null || novel.chapters.isEmpty) {
       return;
     }
     final target = index.clamp(0, novel.chapters.length - 1).toInt();
+    _saveTimer?.cancel();
     _saveProgress();
+    if (_settings.pageTurnMode == 1) {
+      _loadVerticalChapter(target, atEnd: atEnd);
+      return;
+    }
     _startReading(chapter: target);
   }
 
@@ -473,52 +591,48 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     });
   }
 
-  void _changeFontSize(double delta) {
-    final next = (_fontSize + delta)
-        .clamp(NovelService.minFontSize, NovelService.maxFontSize)
-        .toDouble();
-    if (next == _fontSize) {
-      return;
-    }
-    setState(() {
-      _fontSize = next;
-    });
-    NovelService.saveFontSize(next);
-    _applyReadStyle();
+  Future<void> _showReaderSettings(ReaderSettingsSection section) {
+    return showReaderSettings(
+      context,
+      section: section,
+      settings: _settings,
+      onChanged: _applySettings,
+    );
   }
 
-  void _changeTheme(int index) {
-    if (index == _themeIndex) {
+  void _applySettings(ReaderSettings next) {
+    final previous = _settings;
+    final modeChanged = next.pageTurnMode != previous.pageTurnMode;
+    setState(() => _settings = next);
+    unawaited(next.saveChanges(previous));
+    if (modeChanged) {
+      _switchPageTurnMode(next.pageTurnMode);
       return;
     }
-    setState(() {
-      _themeIndex = index;
-    });
-    NovelService.saveThemeIndex(index);
-    _applyReadStyle();
+    if (next.fontSize != previous.fontSize ||
+        next.themeIndex != previous.themeIndex ||
+        next.lineSpacingIndex != previous.lineSpacingIndex) {
+      _controller?.readStyle = _buildReadStyle();
+    }
   }
 
-  void _changeLineSpacing(int index) {
-    if (index == _lineSpacingIndex) {
+  /// 在左右翻页与上下滑动之间切换，保留当前章节和章内位置。
+  void _switchPageTurnMode(int mode) {
+    _saveTimer?.cancel();
+    _saveProgress();
+    final chapter = _chapterIndex;
+    final sentence = _savedSentence;
+    if (mode == 1) {
+      _progressSub?.cancel();
+      _progressSub = null;
+      _controller = null;
+      setState(() {});
+      _loadVerticalChapter(chapter, sentenceIndex: sentence);
       return;
     }
-    setState(() {
-      _lineSpacingIndex = index;
-    });
-    NovelService.saveLineSpacingIndex(index);
-    _applyReadStyle();
-  }
-
-  void _resetReaderSettings() {
-    setState(() {
-      _fontSize = NovelService.defaultFontSize;
-      _themeIndex = 0;
-      _lineSpacingIndex = 1;
-    });
-    NovelService.saveFontSize(_fontSize);
-    NovelService.saveThemeIndex(0);
-    NovelService.saveLineSpacingIndex(1);
-    _applyReadStyle();
+    _verticalParagraphs = const <String>[];
+    _createController();
+    unawaited(_startReading(chapter: chapter, sentence: sentence));
   }
 
   Future<void> _showCatalog() async {
@@ -650,7 +764,14 @@ class _NovelReaderPageState extends State<NovelReaderPage>
       backgroundColor: theme.background,
       body: Stack(
         children: [
-          if (controller != null && novel != null && _error == null)
+          if (novel != null && _error == null && _settings.pageTurnMode == 1)
+            Positioned.fill(
+              child: SafeArea(
+                top: false,
+                child: _buildVerticalReader(theme),
+              ),
+            )
+          else if (controller != null && novel != null && _error == null)
             Positioned.fill(
               child: SafeArea(
                 top: false,
@@ -738,7 +859,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     );
   }
 
-  Widget _buildTopBar(_ReaderTheme theme) {
+  Widget _buildTopBar(ReaderTheme theme) {
     final l10n = AppLocalizations.of(context);
     final novel = _novel;
     final chapterCount = novel?.chapters.length ?? 0;
@@ -788,16 +909,6 @@ class _NovelReaderPageState extends State<NovelReaderPage>
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: Icon(Icons.format_list_bulleted, color: theme.text),
-                  tooltip: l10n.novelCatalog,
-                  onPressed: _showCatalog,
-                ),
-                IconButton(
-                  icon: Icon(Icons.settings_outlined, color: theme.text),
-                  tooltip: l10n.novelSettings,
-                  onPressed: () => _showReaderSettings(section: 2),
-                ),
               ],
             ),
           ),
@@ -806,7 +917,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     );
   }
 
-  Widget _buildBottomBar(_ReaderTheme theme) {
+  Widget _buildBottomBar(ReaderTheme theme) {
     final l10n = AppLocalizations.of(context);
     final chapterCount = _novel?.chapters.length ?? 0;
     final sliderMax = chapterCount > 0 ? chapterCount - 1 : 0;
@@ -890,19 +1001,14 @@ class _NovelReaderPageState extends State<NovelReaderPage>
                     _buildToolAction(
                       Icons.text_fields,
                       l10n.novelFont,
-                      () => _showReaderSettings(section: 0),
+                      () => _showReaderSettings(ReaderSettingsSection.font),
                       theme,
                     ),
                     _buildToolAction(
                       Icons.brightness_6,
                       l10n.novelAppearance,
-                      () => _showReaderSettings(section: 1),
-                      theme,
-                    ),
-                    _buildToolAction(
-                      Icons.settings_outlined,
-                      l10n.novelSettings,
-                      () => _showReaderSettings(section: 2),
+                      () =>
+                          _showReaderSettings(ReaderSettingsSection.appearance),
                       theme,
                     ),
                   ],
@@ -919,7 +1025,7 @@ class _NovelReaderPageState extends State<NovelReaderPage>
     IconData icon,
     String label,
     VoidCallback onTap,
-    _ReaderTheme theme,
+    ReaderTheme theme,
   ) {
     return Expanded(
       child: InkWell(
@@ -937,230 +1043,6 @@ class _NovelReaderPageState extends State<NovelReaderPage>
           ),
         ),
       ),
-    );
-  }
-
-  Widget _settingsLabel(String label, _ReaderTheme theme) {
-    return Text(
-      label,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: theme.text,
-      ),
-    );
-  }
-
-  Widget _stepButton(IconData icon, VoidCallback onTap, _ReaderTheme theme) {
-    return IconButton.filledTonal(
-      onPressed: onTap,
-      icon: Icon(icon, size: 18),
-      style: IconButton.styleFrom(
-        foregroundColor: theme.text,
-        backgroundColor: theme.surface,
-      ),
-    );
-  }
-
-  Widget _choiceChip(
-    String label,
-    bool selected,
-    _ReaderTheme theme,
-    VoidCallback onTap,
-  ) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: selected
-              ? theme.accent.withValues(alpha: 0.16)
-              : theme.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? theme.accent : Colors.transparent,
-          ),
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: selected ? theme.accent : theme.text,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showReaderSettings({required int section}) async {
-    final l10n = AppLocalizations.of(context);
-    final theme = _theme;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: theme.background,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (sheetContext, setSheetState) {
-            void refresh() => setSheetState(() {});
-            final title = switch (section) {
-              0 => l10n.novelFont,
-              1 => l10n.novelAppearance,
-              _ => l10n.novelReaderSettings,
-            };
-            return SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: theme.text.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: theme.text,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    if (section == 0 || section == 2) ...[
-                      _settingsLabel(l10n.novelFontSize, theme),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          _stepButton(Icons.remove, () {
-                            _changeFontSize(-2);
-                            refresh();
-                          }, theme),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Slider(
-                              value: _fontSize,
-                              min: NovelService.minFontSize,
-                              max: NovelService.maxFontSize,
-                              divisions:
-                                  (NovelService.maxFontSize -
-                                          NovelService.minFontSize)
-                                      .round(),
-                              onChanged: (value) {
-                                _changeFontSize(value - _fontSize);
-                                refresh();
-                              },
-                              activeColor: theme.accent,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          _stepButton(Icons.add, () {
-                            _changeFontSize(2);
-                            refresh();
-                          }, theme),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      _settingsLabel(l10n.novelLineSpacing, theme),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          for (var i = 0; i < 3; i++)
-                            Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.only(right: i == 2 ? 0 : 8),
-                                child: _choiceChip(
-                                  [
-                                    l10n.novelLineSpacingCompact,
-                                    l10n.novelLineSpacingNormal,
-                                    l10n.novelLineSpacingLoose,
-                                  ][i],
-                                  _lineSpacingIndex == i,
-                                  theme,
-                                  () {
-                                    _changeLineSpacing(i);
-                                    refresh();
-                                  },
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                    if (section == 1 || section == 2) ...[
-                      if (section == 2) const SizedBox(height: 24),
-                      _settingsLabel(l10n.novelTheme, theme),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          for (var i = 0; i < _readerThemes.length; i++)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 14),
-                              child: GestureDetector(
-                                onTap: () {
-                                  _changeTheme(i);
-                                  refresh();
-                                },
-                                child: Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    color: _readerThemes[i].background,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: i == _themeIndex
-                                          ? theme.accent
-                                          : theme.text.withValues(alpha: 0.2),
-                                      width: i == _themeIndex ? 3 : 1,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                    if (section == 2) ...[
-                      const SizedBox(height: 28),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            _resetReaderSettings();
-                            refresh();
-                          },
-                          icon: Icon(Icons.restart_alt, color: theme.text),
-                          label: Text(
-                            l10n.novelResetDefaults,
-                            style: TextStyle(color: theme.text),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(
-                              color: theme.text.withValues(alpha: 0.3),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
     );
   }
 }

@@ -1,0 +1,126 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intaroado/services/novel_service.dart';
+import 'package:intaroado/widgets/reader_settings.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'localized_app.dart';
+
+Future<void> openSettings(
+  WidgetTester tester,
+  ReaderSettingsSection section,
+) async {
+  var settings = await ReaderSettings.load();
+  await tester.pumpWidget(localizedApp(const SizedBox.shrink()));
+  unawaited(
+    showReaderSettings(
+      tester.element(find.byType(Scaffold)),
+      section: section,
+      settings: settings,
+      onChanged: (next) {
+        unawaited(next.saveChanges(settings));
+        settings = next;
+      },
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> tap(WidgetTester tester, Finder target) async {
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('旧版保存的字号超出范围时限制到共用滑块的上下限', () async {
+    await NovelService.saveFontSize(8);
+    expect((await ReaderSettings.load()).fontSize, NovelService.minFontSize);
+    await NovelService.saveFontSize(40);
+    expect((await ReaderSettings.load()).fontSize, NovelService.maxFontSize);
+  });
+
+  testWidgets('字体面板支持按步调节、拖动字号和切换行距', (tester) async {
+    await openSettings(tester, ReaderSettingsSection.font);
+    expect(find.text('字体'), findsOneWidget);
+    expect(find.text('翻页方式'), findsNothing);
+    expect(find.text('背景'), findsNothing);
+
+    final slider = find.byType(Slider);
+    double size() => tester.widget<Slider>(slider).value;
+    await tap(tester, find.byIcon(Icons.add));
+    expect(size(), NovelService.defaultFontSize + 2);
+    await tap(tester, find.byIcon(Icons.remove));
+    expect(size(), NovelService.defaultFontSize);
+
+    final width = tester.getSize(slider).width;
+    await tester.drag(slider, Offset(width, 0));
+    await tester.pumpAndSettle();
+    expect(size(), NovelService.maxFontSize);
+    await tap(tester, find.byIcon(Icons.add));
+    expect(size(), NovelService.maxFontSize);
+    await tester.drag(slider, Offset(-width, 0));
+    await tester.pumpAndSettle();
+    expect(size(), NovelService.minFontSize);
+    await tap(tester, find.byIcon(Icons.remove));
+    expect(size(), NovelService.minFontSize);
+
+    for (final (index, label) in ['紧凑', '标准', '宽松'].indexed) {
+      await tap(tester, find.text(label));
+      expect(
+        tester.getSemantics(find.text(label)),
+        isSemantics(isSelected: true),
+      );
+      final saved = await ReaderSettings.load();
+      expect(saved.lineSpacingIndex, index);
+      expect(saved.fontSize, NovelService.minFontSize);
+    }
+  });
+
+  testWidgets('外观面板单独设置翻页方式和四种背景', (tester) async {
+    await openSettings(tester, ReaderSettingsSection.appearance);
+    expect(find.text('外观'), findsOneWidget);
+    expect(find.text('字号'), findsNothing);
+    expect(find.text('行距'), findsNothing);
+
+    await tap(tester, find.text('上下滑动'));
+    for (final index in [1, 2, 3, 0]) {
+      await tap(tester, find.byKey(ValueKey('reader-theme-$index')));
+      final saved = await ReaderSettings.load();
+      expect(saved.themeIndex, index);
+      expect(saved.pageTurnMode, 1);
+      expect(
+        tester.widget<Text>(find.text('外观')).style?.color,
+        saved.theme.text,
+      );
+    }
+    await tap(tester, find.text('左右滑动'));
+    expect((await ReaderSettings.load()).pageTurnMode, 0);
+  });
+
+  testWidgets('阅读设置恢复所有默认值并保存', (tester) async {
+    await const ReaderSettings(
+      fontSize: 23,
+      lineSpacingIndex: 2,
+      pageTurnMode: 1,
+      themeIndex: 3,
+    ).saveChanges(const ReaderSettings());
+    await openSettings(tester, ReaderSettingsSection.all);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 23);
+    expect(find.text('翻页方式'), findsOneWidget);
+    await tap(tester, find.text('恢复默认'));
+    final saved = await ReaderSettings.load();
+    expect(saved.fontSize, NovelService.defaultFontSize);
+    expect(saved.lineSpacingIndex, 1);
+    expect(saved.pageTurnMode, 0);
+    expect(saved.themeIndex, 0);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, saved.fontSize);
+    expect(
+      tester.getSemantics(find.text('左右滑动')),
+      isSemantics(isSelected: true),
+    );
+  });
+}
