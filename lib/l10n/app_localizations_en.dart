@@ -517,6 +517,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get novelPageTurnVertical => 'Swipe up/down';
 
   @override
+  String get novelPageTurnSimulation => 'Page curl';
+
+  @override
   String get novelLineSpacing => 'Line spacing';
 
   @override
@@ -529,6 +532,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get novelLineSpacingLoose => 'Loose';
 
   @override
+  String get novelFirstLineIndent => 'First-line indent';
+
+  @override
+  String get novelFirstLineFlush => 'Flush left';
+
+  @override
+  String get novelFirstLineIndentOn => 'Indented';
+
+  @override
   String get novelResetDefaults => 'Reset to default';
 
   @override
@@ -536,6 +548,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get novelChapterSlider => 'Drag to switch chapters';
+
+  @override
+  String get novelCatalogGoCurrent => 'Go to current';
+
+  @override
+  String get novelCatalogGoBottom => 'Go to bottom';
+
+  @override
+  String get novelCatalogGoTop => 'Go to top';
 
   @override
   String get novelDelete => 'Delete';
@@ -554,6 +575,38 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get novelSearchHint => 'Search title or author';
+
+  @override
+  String get novelAddBook => 'Add book';
+
+  @override
+  String novelReadPercent(Object percent) {
+    return 'Read $percent%';
+  }
+
+  @override
+  String get novelNotStarted => 'Not started';
+
+  @override
+  String get novelContinue => 'Continue reading';
+
+  @override
+  String get novelUnknownAuthor => 'Unknown author';
+
+  @override
+  String get novelSearchEmpty => 'No matching book';
+
+  @override
+  String get novelSearchEmptyHint => 'Try another title or author keyword';
+
+  @override
+  String get novelMoreActions => 'More actions';
+
+  @override
+  String get novelRefresh => 'Refresh shelf';
+
+  @override
   String get phoneSms => 'Comms';
 
   @override
@@ -567,6 +620,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSmsCallBack => 'Call back';
+
+  @override
+  String get phoneSmsAddContact => 'Add';
 
   @override
   String get phoneSmsCallBackConfirm => 'Call this number back?';
@@ -588,6 +644,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSmsMissed => 'Missed';
+
+  @override
+  String get phoneSmsToday => 'Today';
+
+  @override
+  String get phoneSmsYesterday => 'Yesterday';
 
   @override
   String get phoneSmsDialPad => 'Dial pad';
@@ -682,6 +744,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneSmsDeleteFailed => 'Could not delete the record.';
 
   @override
+  String get phoneSmsBlock => 'Block';
+
+  @override
+  String get phoneSmsUnblock => 'Unblock';
+
+  @override
+  String phoneSmsBlocked(Object number) {
+    return 'Blocked $number';
+  }
+
+  @override
+  String phoneSmsUnblocked(Object number) {
+    return 'Unblocked $number';
+  }
+
+  @override
+  String get phoneSmsBlockFailed =>
+      'Could not add this number to the block list.';
+
+  @override
+  String get phoneSmsUnblockFailed =>
+      'Could not remove this number from the block list.';
+
+  @override
+  String get phoneSmsBlockUnsupported =>
+      'Blocking is not supported on this device.';
+
+  @override
   String get phoneSmsBatchDelete => 'Batch delete';
 
   @override
@@ -716,6 +806,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSmsCodeCopied => 'Verification code copied';
+
+  @override
+  String get phoneSmsCopyNumber => 'Copy number';
+
+  @override
+  String get phoneSmsNumberCopied => 'Number copied';
 
   @override
   String get phoneSmsLinkFailed => 'Could not open the link';
@@ -810,4 +906,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contactEdit => 'Edit';
+
+  @override
+  String contactsCountShort(Object count) {
+    return '$count contacts';
+  }
+
+  @override
+  String get contactEditSubtitle =>
+      'Enter a name and number; it will be added to your contacts.';
 }

@@ -69,11 +69,7 @@ void main() {
     expectSameX(indicator, novels);
     expect(tester.getTopLeft(indicator).dy, lessThan(barTop()));
     expect(find.byTooltip('小说'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsOneWidget);
-    expect(
-      tester.getCenter(find.byType(FloatingActionButton)).dx,
-      closeTo(tester.getCenter(bar).dx, 0.01),
-    );
+    expect(find.byType(FloatingActionButton), findsNothing);
 
     // 切到「我的」：滑到中间并显示我的页面。
     await tester.tap(mine);

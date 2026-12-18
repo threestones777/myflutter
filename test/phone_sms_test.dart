@@ -9,6 +9,7 @@ import 'package:intaroado/pages/language_provider.dart';
 import 'package:intaroado/pages/network_control.dart';
 import 'package:intaroado/pages/phone_sms.dart';
 import 'package:intaroado/pages/theme_provider.dart';
+import 'package:intaroado/services/call_blocker_service.dart';
 import 'package:intaroado/services/contacts_service.dart';
 import 'package:intaroado/services/phone_sms_service.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +35,8 @@ void main() {
   late List<String> permissionKinds;
   late List<int> deletedCalls;
   late List<int> deletedThreads;
+  late Set<String> blockedNumbers;
+  late List<Map<Object?, Object?>> savedBlockRules;
   late Map<int, int> unread;
   late int stateCalls;
   Completer<void>? stateGate;
@@ -104,6 +107,8 @@ void main() {
     permissionKinds = [];
     deletedCalls = [];
     deletedThreads = [];
+    blockedNumbers = {};
+    savedBlockRules = [];
     unread = {1: 1, 2: 0};
     stateCalls = 0;
     stateGate = null;
@@ -116,6 +121,20 @@ void main() {
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(ContactsService.channel, (call) async {
+          List<Map<String, Object?>> contacts() {
+            return [
+              for (final name in contactNames.values.toSet())
+                {
+                  'id': 9,
+                  'name': name,
+                  'phones': [
+                    for (final entry in contactNames.entries)
+                      if (entry.value == name) entry.key,
+                  ],
+                },
+            ];
+          }
+
           switch (call.method) {
             case 'getState':
               return {
@@ -130,6 +149,14 @@ void main() {
                 'readGranted': false,
                 'writeGranted': writeContactsGranted,
               };
+            case 'listContacts':
+              return contacts();
+            case 'getContact':
+              final id = (call.arguments as num).toInt();
+              for (final contact in contacts()) {
+                if (contact['id'] == id) return contact;
+              }
+              return null;
             case 'saveContact':
               final args = Map<Object?, Object?>.from(call.arguments as Map);
               savedContact = args;
@@ -137,7 +164,11 @@ void main() {
               for (final phone in phones) {
                 contactNames[phone] = args['name'] as String;
               }
-              return {'id': 9, 'name': args['name'], 'phones': phones};
+              return {
+                'id': args['id'] ?? 9,
+                'name': args['name'],
+                'phones': phones,
+              };
             case 'takePendingOpen':
               return pendingContact;
             default:
@@ -238,6 +269,37 @@ void main() {
               return null;
           }
         });
+
+    Map<String, Object?> blockerState() => {
+      'supported': true,
+      'roleHeld': true,
+      'smsDefault': false,
+      'enabled': true,
+      'prefixes': <String>[],
+      'exactNumbers': blockedNumbers.toList(),
+      'whitelist': <String>[],
+      'citiesMobile': <String>[],
+      'citiesLandline': <String>[],
+      'keywords': <String>[],
+      'blockLog': <Object?>[],
+    };
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(CallBlockerService.channel, (call) async {
+          switch (call.method) {
+            case 'getState':
+              return blockerState();
+            case 'saveRules':
+              final args = Map<Object?, Object?>.from(call.arguments as Map);
+              savedBlockRules.add(args);
+              blockedNumbers = (args['exactNumbers'] as List)
+                  .cast<String>()
+                  .toSet();
+              return blockerState();
+            default:
+              return null;
+          }
+        });
   }
 
   void resetHandler() {
@@ -245,6 +307,8 @@ void main() {
         .setMockMethodCallHandler(PhoneSmsService.channel, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(ContactsService.channel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(CallBlockerService.channel, null);
     PhoneSmsService.channel.setMethodCallHandler(null);
     PhoneSmsService.incomingOpen.value = null;
     ContactsService.incomingOpen.value = null;
@@ -296,7 +360,7 @@ void main() {
     gate.complete();
     await tester.pumpAndSettle();
     expect(find.text('中国移动'), findsOneWidget);
-    expect(find.text('10086'), findsNothing);
+    expect(find.text('10086'), findsOneWidget);
   });
 
   testWidgets('loads more call log entries lazily while showing the total', (
@@ -446,6 +510,43 @@ void main() {
     expect(sent.last['body'], '你好');
   });
 
+  testWidgets('picks a recipient from contacts in the new message dialog', (
+    tester,
+  ) async {
+    installHandler();
+    contactNames = {'17012345678': '张三'};
+    addTearDown(resetHandler);
+    sizeView(tester);
+
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('phone-sms-mode-sms')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('phone-sms-new-message-entry')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.contacts_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('张三'), findsOneWidget);
+    expect(find.text('17012345678'), findsOneWidget);
+
+    await tester.tap(find.text('17012345678'));
+    await tester.pumpAndSettle();
+
+    final field = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(field).controller?.text, '17012345678');
+
+    await tester.tap(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('确认')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('thread-input')), findsOneWidget);
+  });
+
   testWidgets('copies codes and opens links from message bubbles', (
     tester,
   ) async {
@@ -502,7 +603,7 @@ void main() {
     );
   });
 
-  testWidgets('offers save or call back on long press for unsaved numbers', (
+  testWidgets('expands call actions for calling back, adding or deleting', (
     tester,
   ) async {
     installHandler();
@@ -515,35 +616,31 @@ void main() {
     await tester.tap(find.text('95555'));
     await tester.pumpAndSettle();
     expect(dialed, isEmpty);
+    expect(find.byKey(const ValueKey('call-action-add-12')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('call-callback-11')));
+    // 回拨按钮在行上，无需展开。
+    await tester.tap(find.byKey(const ValueKey('call-callback-12')));
     await tester.pumpAndSettle();
-    expect(dialed, ['10086']);
+    expect(dialed, ['95555']);
 
-    await tester.longPress(find.text('95555'));
+    // 再次点按行收起操作区。
+    await tester.tap(find.text('95555'));
     await tester.pumpAndSettle();
-    expect(find.text('未保存的号码'), findsOneWidget);
-    expect(find.text('是否回拨该号码？'), findsNothing);
-    expect(find.byKey(const ValueKey('call-unsaved-save')), findsOneWidget);
-    expect(find.byKey(const ValueKey('call-unsaved-callback')), findsOneWidget);
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
-    expect(find.text('未保存的号码'), findsNothing);
-    expect(dialed, ['10086']);
+    expect(find.byKey(const ValueKey('call-action-add-12')), findsNothing);
 
-    await tester.longPress(find.text('95555'));
+    await tester.tap(find.text('95555'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('call-unsaved-callback')));
-    await tester.pumpAndSettle();
-    expect(dialed, ['10086', '95555']);
-
-    await tester.longPress(find.text('95555'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('call-unsaved-save')));
+    await tester.tap(find.byKey(const ValueKey('call-action-add-12')));
     await tester.pumpAndSettle();
     expect(find.byType(ContactEditPage), findsOneWidget);
     expect(find.text('新建联系人'), findsOneWidget);
-    expect(find.text('95555'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ContactEditPage),
+        matching: find.text('95555'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('招商银行'), findsNothing);
 
     await tester.enterText(
@@ -558,16 +655,65 @@ void main() {
     expect(find.text('招商银行'), findsOneWidget);
     expect(find.textContaining('95555'), findsOneWidget);
 
-    // Long press on a saved entry still confirms before calling back.
-    await tester.longPress(find.text('招商银行'));
+    // 已保存的号码不再显示「添加」，仍可回拨或删除。
+    await tester.tap(find.text('招商银行'));
     await tester.pumpAndSettle();
-    expect(find.text('是否回拨该号码？'), findsOneWidget);
-    await tester.tap(find.text('回拨'));
+    expect(find.byKey(const ValueKey('call-action-add-12')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('call-callback-12')));
     await tester.pumpAndSettle();
-    expect(dialed, ['10086', '95555', '95555']);
+    expect(dialed, ['95555', '95555']);
+
+    await tester.tap(find.byKey(const ValueKey('call-action-delete-12')));
+    await tester.pumpAndSettle();
+    expect(deletedCalls, [12]);
+    expect(find.text('招商银行'), findsNothing);
   });
 
-  testWidgets('swipes records open and deletes them', (tester) async {
+  testWidgets('edits the saved contact from call actions', (tester) async {
+    installHandler();
+    contactNames = {'95555': '招商银行'};
+    addTearDown(resetHandler);
+    sizeView(tester);
+
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('招商银行'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('call-action-add-12')), findsNothing);
+    expect(find.byKey(const ValueKey('call-action-edit-12')), findsOneWidget);
+    expect(find.byTooltip('编辑'), findsOneWidget);
+    expect(
+      tester.getCenter(find.byKey(const ValueKey('call-action-edit-12'))).dy,
+      tester.getCenter(find.byKey(const ValueKey('call-action-block-12'))).dy,
+    );
+    expect(
+      tester.getCenter(find.byKey(const ValueKey('call-action-edit-12'))).dy,
+      tester.getCenter(find.byKey(const ValueKey('call-action-delete-12'))).dy,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('call-action-edit-12')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ContactEditPage), findsOneWidget);
+    expect(find.text('编辑联系人'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('contact-name-input')),
+      '招商银行信用卡',
+    );
+    await tester.tap(find.byKey(const ValueKey('contact-save')));
+    await tester.pumpAndSettle();
+
+    expect(savedContact?['id'], 9);
+    expect(savedContact?['name'], '招商银行信用卡');
+    expect(savedContact?['phones'], ['95555']);
+    expect(find.byType(ContactEditPage), findsNothing);
+    expect(find.text('招商银行信用卡'), findsOneWidget);
+  });
+
+  testWidgets('blocks a call record number and can unblock it again', (
+    tester,
+  ) async {
     installHandler();
     addTearDown(resetHandler);
     sizeView(tester);
@@ -575,9 +721,38 @@ void main() {
     await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
     await tester.pumpAndSettle();
 
-    await tester.drag(find.text('10086'), const Offset(-80, 0));
+    await tester.tap(find.text('95555'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('call-delete-11')));
+    await tester.tap(find.byKey(const ValueKey('call-action-block-12')));
+    await tester.pumpAndSettle();
+
+    expect(savedBlockRules, hasLength(1));
+    expect(savedBlockRules.single['exactNumbers'], ['95555']);
+    expect(blockedNumbers, contains('95555'));
+    expect(find.text('已将 95555 加入骚扰拦截'), findsOneWidget);
+    expect(find.byTooltip('移除拦截'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('call-action-block-12')));
+    await tester.pumpAndSettle();
+
+    expect(savedBlockRules, hasLength(2));
+    expect(savedBlockRules.last['exactNumbers'], isEmpty);
+    expect(blockedNumbers, isEmpty);
+    expect(find.text('已将 95555 移出骚扰拦截'), findsOneWidget);
+    expect(find.byTooltip('骚扰拦截'), findsOneWidget);
+  });
+
+  testWidgets('expands records open and deletes them', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('10086'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('call-action-delete-11')));
     await tester.pumpAndSettle();
     expect(deletedCalls, [11]);
     expect(find.text('10086'), findsNothing);
@@ -585,7 +760,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('phone-sms-mode-sms')));
     await tester.pumpAndSettle();
-    await tester.drag(find.text('您的套餐余额为 10 元'), const Offset(-80, 0));
+    await tester.tap(find.byKey(const ValueKey('conversation-expand-1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('conversation-delete-1')));
     await tester.pumpAndSettle();
@@ -697,7 +872,10 @@ void main() {
     await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('phone-sms-batch-delete')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('phone-sms-batch-delete')),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const ValueKey('phone-sms-floating-delete')),
       findsNothing,
@@ -739,7 +917,7 @@ void main() {
     expect(find.byKey(const ValueKey('phone-sms-back-to-top')), findsNothing);
 
     final list = find.byType(ListView).first;
-    await tester.drag(list, const Offset(0, -900));
+    await tester.drag(list, const Offset(0, -4000));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('phone-sms-back-to-top')), findsOneWidget);
@@ -805,7 +983,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('中国移动'), findsOneWidget);
-    expect(find.text('10086'), findsNothing);
+    expect(find.text('10086'), findsOneWidget);
     expect(find.textContaining('10086'), findsOneWidget);
     expect(find.text('95555'), findsOneWidget);
     expect(find.text('13500135000'), findsOneWidget);
@@ -852,7 +1030,7 @@ void main() {
     expect(permissionKinds, contains('contacts'));
     expect(find.text('需要通讯录权限'), findsNothing);
     expect(find.text('中国移动'), findsOneWidget);
-    expect(find.text('10086'), findsNothing);
+    expect(find.text('10086'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('phone-sms-mode-sms')));
     await tester.pumpAndSettle();

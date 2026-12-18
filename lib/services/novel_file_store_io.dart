@@ -33,7 +33,8 @@ class NovelFileStore {
         // 忽略读取失败的单个文件。
       }
     }
-    items.sort((a, b) => b.modified.compareTo(a.modified));
+    // 旧导入的在前，新添加的排在后面。
+    items.sort((a, b) => a.modified.compareTo(b.modified));
     return items.map((item) => item.file.path).toList(growable: false);
   }
 

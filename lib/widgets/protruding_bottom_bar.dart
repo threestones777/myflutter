@@ -131,9 +131,9 @@ class ProtrudingBottomNav extends StatelessWidget {
   final AppPalette palette;
   final ValueChanged<int> onTap;
 
-  static const double barHeight = 64;
-  static const double buttonSize = 58;
-  static const double centerOffsetY = 14;
+  static const double barHeight = 56;
+  static const double buttonSize = 52;
+  static const double centerOffsetY = 10;
   static const double notchMargin = 6;
 
   @override

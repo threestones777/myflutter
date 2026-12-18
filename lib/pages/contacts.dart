@@ -266,12 +266,18 @@ class _ContactsPageState extends State<ContactsPage>
   }
 
   Future<void> _edit(ContactEntry contact) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ContactEditPage(contactId: contact.id),
-      ),
-    );
+    await _showEditor(ContactEditPage(contactId: contact.id));
     if (mounted) unawaited(_refresh());
+  }
+
+  Future<void> _showEditor(Widget editor) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.42),
+      builder: (_) => editor,
+    );
   }
 
   Future<void> _delete(ContactEntry contact) async {
@@ -337,8 +343,7 @@ class _ContactsPageState extends State<ContactsPage>
   }
 
   Future<void> _openCreate() async {
-    await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const ContactEditPage()));
+    await _showEditor(const ContactEditPage());
     if (mounted) unawaited(_refresh());
   }
 
@@ -378,6 +383,10 @@ class _ContactsPageState extends State<ContactsPage>
               tooltip: l10n.contactsAdd,
               backgroundColor: palette.main,
               foregroundColor: palette.onMain,
+              elevation: 6,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
               onPressed: _openCreate,
               child: const Icon(Icons.person_add_alt_1),
             )
@@ -433,6 +442,7 @@ class _ContactsPageState extends State<ContactsPage>
     bool showSearch,
   ) {
     final canPop = Navigator.of(context).canPop();
+    final showCount = _supported && !_loading && !_loadError;
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -465,12 +475,25 @@ class _ContactsPageState extends State<ContactsPage>
                 child: Text(
                   l10n.contacts,
                   style: TextStyle(
-                    fontSize: 19,
+                    fontSize: 20,
                     fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
                     color: palette.onMain,
                   ),
                 ),
               ),
+              if (showCount && _state.readGranted)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Text(
+                    l10n.contactsCountShort(_visibleContacts.length),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: palette.onMain.withValues(alpha: 0.58),
+                    ),
+                  ),
+                ),
             ],
           ),
           if (showSearch) ...[
@@ -479,8 +502,11 @@ class _ContactsPageState extends State<ContactsPage>
               height: 42,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
-                color: palette.onMain.withValues(alpha: 0.14),
+                color: palette.onMain.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: palette.onMain.withValues(alpha: 0.28),
+                ),
               ),
               child: Row(
                 children: [
@@ -593,7 +619,7 @@ class _ContactsPageState extends State<ContactsPage>
     } else {
       list = ListView.separated(
         controller: _scroll,
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
         itemCount: visible.length,
         separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
@@ -803,273 +829,299 @@ class _ContactEditPageState extends State<ContactEditPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
-    final showSave =
-        !_loading && !_missing && ContactsService.isSupportedPlatform;
-    return Scaffold(
-      backgroundColor: palette.bg,
-      resizeToAvoidBottomInset: true,
-      bottomNavigationBar: showSave ? _buildSaveBar(l10n, palette) : null,
-      body: _buildBody(context, l10n, palette),
-    );
-  }
-
-  Widget _buildSaveBar(AppLocalizations l10n, AppPalette palette) {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: SizedBox(
-              width: double.infinity,
-              height: 46,
-              child: FilledButton(
-                key: const ValueKey('contact-save'),
-                onPressed: _saving ? null : _save,
-                style: FilledButton.styleFrom(
-                  backgroundColor: palette.main,
-                  foregroundColor: palette.onMain,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: _saving
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: palette.onMain,
-                        ),
-                      )
-                    : Text(
-                        l10n.contactSave,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-              ),
-            ),
-          ),
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Container(
+        decoration: BoxDecoration(
+          color: palette.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          border: Border.all(color: palette.outline.withValues(alpha: 0.5)),
         ),
-      ),
-    );
-  }
-
-  Widget _buildBody(
-    BuildContext context,
-    AppLocalizations l10n,
-    AppPalette palette,
-  ) {
-    final view = View.of(context);
-    final statusBar = view.padding.top / view.devicePixelRatio;
-    final onHero = palette.main.computeLuminance() > 0.45
-        ? Brightness.dark
-        : Brightness.light;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      sized: false,
-      value: SystemUiOverlayStyle(
-        statusBarIconBrightness: onHero,
-        statusBarBrightness: onHero == Brightness.dark
-            ? Brightness.light
-            : Brightness.dark,
-      ),
-      child: ColoredBox(
-        color: palette.bg,
         child: SafeArea(
           top: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Column(
-                children: [
-                  _buildHero(context, l10n, palette, statusBar),
-                  Expanded(child: _buildContent(l10n, palette)),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHero(
-    BuildContext context,
-    AppLocalizations l10n,
-    AppPalette palette,
-    double statusBar,
-  ) {
-    final canPop = Navigator.of(context).canPop();
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [palette.main, palette.heroEnd],
-        ),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-      ),
-      padding: EdgeInsets.fromLTRB(12, statusBar + 8, 12, 14),
-      child: Row(
-        children: [
-          if (canPop)
-            IconButton(
-              key: const ValueKey('contact-edit-back'),
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              onPressed: () => Navigator.of(context).maybePop(),
-              icon: Icon(Icons.arrow_back, color: palette.onMain),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              visualDensity: VisualDensity.compact,
-            ),
-          if (canPop) const SizedBox(width: 2),
-          Expanded(
-            child: Text(
-              _editing ? l10n.contactEditTitle : l10n.contactsAdd,
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                color: palette.onMain,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildContent(AppLocalizations l10n, AppPalette palette) {
-    if (_loading) {
-      return Center(child: CircularProgressIndicator(color: palette.accent));
-    }
-    if (_missing) {
-      return _EmptyState(
-        icon: Icons.person_off_outlined,
-        message: l10n.contactsMissing,
-      );
-    }
-    if (!ContactsService.isSupportedPlatform) {
-      return _EmptyState(
-        icon: Icons.contacts_outlined,
-        message: l10n.contactsAndroidOnly,
-      );
-    }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-      children: [
-        _CardSurface(
-          padding: const EdgeInsets.all(14),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
-                key: const ValueKey('contact-name-input'),
-                controller: _name,
-                onChanged: (_) {
-                  if (_nameError != null) setState(() => _nameError = null);
-                },
-                textInputAction: TextInputAction.next,
-                style: TextStyle(fontSize: 15, color: palette.text),
-                decoration: _decoration(
-                  palette,
-                  label: l10n.contactNameLabel,
-                  hint: l10n.contactNameHint,
-                  error: _nameError,
+              const SizedBox(height: 10),
+              Container(
+                width: 40,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: palette.outline.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(3),
                 ),
               ),
-              const SizedBox(height: 14),
-              for (var i = 0; i < _phones.length; i++) ...[
-                if (i > 0) const SizedBox(height: 10),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        key: ValueKey('contact-phone-input-$i'),
-                        controller: _phones[i],
-                        keyboardType: TextInputType.phone,
-                        textInputAction: i == _phones.length - 1
-                            ? TextInputAction.done
-                            : TextInputAction.next,
-                        style: TextStyle(fontSize: 15, color: palette.text),
-                        decoration: _decoration(
-                          palette,
-                          label: l10n.contactPhoneLabel,
-                          hint: l10n.contactPhoneHint,
-                        ),
-                      ),
-                    ),
-                    if (_phones.length > 1) ...[
-                      const SizedBox(width: 4),
-                      IconButton(
-                        key: ValueKey('contact-phone-remove-$i'),
-                        tooltip: l10n.contactRemovePhone,
-                        onPressed: () => _removePhone(i),
-                        icon: Icon(
-                          Icons.remove_circle_outline,
-                          size: 21,
-                          color: palette.mutedText,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-              const SizedBox(height: 4),
-              TextButton.icon(
-                key: const ValueKey('contact-add-phone'),
-                onPressed: _addPhone,
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(l10n.contactAddPhone),
-                style: TextButton.styleFrom(
-                  foregroundColor: palette.accent,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              Flexible(
+                child: Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: _buildContent(l10n, palette),
+                  ),
                 ),
               ),
             ],
           ),
         ),
-      ],
+      ),
+    );
+  }
+
+  Widget _buildContent(AppLocalizations l10n, AppPalette palette) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _editing ? l10n.contactEditTitle : l10n.contactsAdd,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+              color: palette.text,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.contactEditSubtitle,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.4,
+              color: palette.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (_loading)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: CircularProgressIndicator(color: palette.accent),
+              ),
+            )
+          else if (_missing)
+            _SheetNotice(
+              icon: Icons.person_off_outlined,
+              message: l10n.contactsMissing,
+            )
+          else if (!ContactsService.isSupportedPlatform)
+            _SheetNotice(
+              icon: Icons.contacts_outlined,
+              message: l10n.contactsAndroidOnly,
+            )
+          else ...[
+            _FormLabel(text: l10n.contactNameLabel),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('contact-name-input'),
+              controller: _name,
+              onChanged: (_) {
+                if (_nameError != null) setState(() => _nameError = null);
+              },
+              textInputAction: TextInputAction.next,
+              style: TextStyle(fontSize: 15, color: palette.text),
+              decoration: _decoration(
+                palette,
+                hint: l10n.contactNameHint,
+                error: _nameError,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _FormLabel(text: l10n.contactPhoneLabel),
+            const SizedBox(height: 8),
+            for (var i = 0; i < _phones.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: ValueKey('contact-phone-input-$i'),
+                      controller: _phones[i],
+                      keyboardType: TextInputType.phone,
+                      textInputAction: i == _phones.length - 1
+                          ? TextInputAction.done
+                          : TextInputAction.next,
+                      style: TextStyle(fontSize: 15, color: palette.text),
+                      decoration: _decoration(
+                        palette,
+                        hint: l10n.contactPhoneHint,
+                      ),
+                    ),
+                  ),
+                  if (_phones.length > 1) ...[
+                    const SizedBox(width: 4),
+                    IconButton(
+                      key: ValueKey('contact-phone-remove-$i'),
+                      tooltip: l10n.contactRemovePhone,
+                      onPressed: () => _removePhone(i),
+                      icon: Icon(
+                        Icons.remove_circle_outline,
+                        size: 21,
+                        color: palette.mutedText,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('contact-add-phone'),
+                onPressed: _addPhone,
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(l10n.contactAddPhone),
+                style: TextButton.styleFrom(
+                  foregroundColor: palette.link,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(child: _buildCancelButton(l10n, palette)),
+                const SizedBox(width: 10),
+                Expanded(child: _buildSaveButton(l10n, palette)),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCancelButton(AppLocalizations l10n, AppPalette palette) {
+    return SizedBox(
+      height: 46,
+      child: OutlinedButton(
+        key: const ValueKey('contact-cancel'),
+        onPressed: _saving ? null : () => Navigator.of(context).maybePop(),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: palette.textSecondary,
+          backgroundColor: palette.field,
+          side: BorderSide(color: palette.outline.withValues(alpha: 0.7)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        child: Text(
+          l10n.cancel,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSaveButton(AppLocalizations l10n, AppPalette palette) {
+    return SizedBox(
+      height: 46,
+      child: FilledButton(
+        key: const ValueKey('contact-save'),
+        onPressed: _saving ? null : _save,
+        style: FilledButton.styleFrom(
+          backgroundColor: palette.main,
+          foregroundColor: palette.onMain,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        child: _saving
+            ? SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: palette.onMain,
+                ),
+              )
+            : Text(
+                l10n.contactSave,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+      ),
     );
   }
 
   InputDecoration _decoration(
     AppPalette palette, {
-    required String label,
     required String hint,
     String? error,
   }) {
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide.none,
     );
     return InputDecoration(
-      labelText: label,
       hintText: hint,
       errorText: error,
       filled: true,
       fillColor: palette.field,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      labelStyle: TextStyle(fontSize: 13.5, color: palette.textSecondary),
-      floatingLabelStyle: TextStyle(color: palette.accent),
       hintStyle: TextStyle(fontSize: 14, color: palette.mutedText),
       border: border,
-      enabledBorder: border,
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: palette.outline.withValues(alpha: 0.5)),
+      ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: palette.accent, width: 1.3),
       ),
       errorBorder: border,
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: palette.solidDanger, width: 1.3),
+      ),
+    );
+  }
+}
+
+class _FormLabel extends StatelessWidget {
+  const _FormLabel({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.3,
+        color: palette.textSecondary,
+      ),
+    );
+  }
+}
+
+class _SheetNotice extends StatelessWidget {
+  const _SheetNotice({required this.icon, required this.message});
+
+  final IconData icon;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 18),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: palette.mutedText),
+          const SizedBox(width: 12),
+          Expanded(child: Text(message, style: palette.hintStyle)),
+        ],
       ),
     );
   }
@@ -1107,188 +1159,227 @@ class _ContactRow extends StatelessWidget {
               : l10n.contactsNoNumber)
         : (contact.phones.length > 1 ? contact.phones[1] : '');
     final initial = title.isEmpty ? '?' : title.substring(0, 1);
-    return Material(
-      color: palette.surface,
-      shape: RoundedRectangleBorder(
+    final tone = _contactTone(palette, title);
+    final avatarBackground = Color.lerp(
+      palette.surface,
+      tone,
+      palette.isDark ? 0.32 : 0.22,
+    )!;
+    final avatarForeground = palette.isDark
+        ? Color.lerp(tone, Colors.white, 0.55)!
+        : Color.lerp(tone, Colors.black, 0.36)!;
+    return Container(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: palette.outline.withValues(alpha: 0.7)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: palette.isDark ? 0.22 : 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            key: ValueKey('contact-row-${contact.id}'),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: palette.tint,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      initial,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: palette.accent,
+      child: Material(
+        color: palette.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: palette.outline.withValues(alpha: 0.7)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              key: ValueKey('contact-row-${contact.id}'),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: avatarBackground,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: tone.withValues(alpha: 0.34)),
+                      ),
+                      child: Text(
+                        initial,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: avatarForeground,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: palette.text,
-                          ),
-                        ),
-                        if (!expanded && subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 3),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            subtitle,
+                            title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12.5,
-                              color:
-                                  contact.name.isNotEmpty &&
-                                      contact.phones.isEmpty
-                                  ? palette.mutedText
-                                  : palette.textSecondary,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.2,
+                              color: palette.text,
                             ),
                           ),
+                          if (!expanded && subtitle.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color:
+                                    contact.name.isNotEmpty &&
+                                        contact.phones.isEmpty
+                                    ? palette.mutedText
+                                    : palette.textSecondary,
+                              ),
+                            ),
+                          ],
                         ],
+                      ),
+                    ),
+                    Icon(
+                      expanded ? Icons.expand_less : Icons.expand_more,
+                      size: 22,
+                      color: palette.mutedText,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (expanded) ...[
+              Divider(
+                height: 1,
+                thickness: 1,
+                indent: 14,
+                endIndent: 14,
+                color: palette.hairline,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (contact.phones.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.field,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.phone_outlined,
+                              size: 19,
+                              color: palette.mutedText,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                l10n.contactsNoNumber,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  color: palette.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      for (var i = 0; i < contact.phones.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 8),
+                        _ContactPhoneRow(
+                          phone: contact.phones[i],
+                          index: i,
+                          onCall: () => onCall(contact.phones[i]),
+                          onMessage: () => onMessage(contact.phones[i]),
+                        ),
+                      ],
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: const ValueKey('contact-edit'),
+                            onPressed: onEdit,
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: Text(l10n.contactEdit),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: palette.link,
+                              backgroundColor: palette.tint,
+                              side: BorderSide(
+                                color: palette.outline.withValues(alpha: 0.9),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: const ValueKey('contact-delete'),
+                            onPressed: onDelete,
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            label: Text(l10n.phoneSmsDelete),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: palette.danger,
+                              backgroundColor: palette.dangerTint,
+                              side: BorderSide(
+                                color: palette.danger.withValues(alpha: 0.35),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                  ),
-                  Icon(
-                    expanded ? Icons.expand_less : Icons.expand_more,
-                    size: 22,
-                    color: palette.mutedText,
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ),
-          if (expanded) ...[
-            Divider(
-              height: 1,
-              thickness: 1,
-              indent: 14,
-              endIndent: 14,
-              color: palette.hairline,
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (contact.phones.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: palette.field,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.phone_outlined,
-                            size: 19,
-                            color: palette.mutedText,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              l10n.contactsNoNumber,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                color: palette.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    for (var i = 0; i < contact.phones.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 8),
-                      _ContactPhoneRow(
-                        phone: contact.phones[i],
-                        index: i,
-                        onCall: () => onCall(contact.phones[i]),
-                        onMessage: () => onMessage(contact.phones[i]),
-                      ),
-                    ],
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('contact-edit'),
-                          onPressed: onEdit,
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: Text(l10n.contactEdit),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: palette.accent,
-                            side: BorderSide(
-                              color: palette.outline.withValues(alpha: 0.9),
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('contact-delete'),
-                          onPressed: onDelete,
-                          icon: const Icon(Icons.delete_outline, size: 18),
-                          label: Text(l10n.phoneSmsDelete),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: palette.solidDanger,
-                            side: BorderSide(
-                              color: palette.solidDanger.withValues(
-                                alpha: 0.45,
-                              ),
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
+}
+
+/// 头像底色取自主题色，按名称稳定挑选，保证同一联系人颜色不变。
+Color _contactTone(AppPalette palette, String label) {
+  final tones = <Color>[
+    palette.main,
+    palette.accent,
+    palette.link,
+    Color.lerp(palette.main, palette.accent, 0.5)!,
+    Color.lerp(palette.accent, palette.link, 0.5)!,
+    Color.lerp(palette.main, palette.link, 0.5)!,
+  ];
+  return tones[label.hashCode.abs() % tones.length];
 }
 
 class _ContactPhoneRow extends StatelessWidget {
@@ -1309,14 +1400,16 @@ class _ContactPhoneRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+      height: 48,
+      padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
       decoration: BoxDecoration(
         color: palette.field,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.outline.withValues(alpha: 0.35)),
       ),
       child: Row(
         children: [
-          Icon(Icons.phone_outlined, size: 19, color: palette.accent),
+          Icon(Icons.phone_outlined, size: 18, color: palette.accent),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -1327,25 +1420,58 @@ class _ContactPhoneRow extends StatelessWidget {
                 fontSize: 14.5,
                 fontWeight: FontWeight.w600,
                 color: palette.text,
-                letterSpacing: 0.2,
+                letterSpacing: 0.3,
               ),
             ),
           ),
-          IconButton(
+          _ContactRoundButton(
             key: ValueKey('contact-call-$index'),
             tooltip: l10n.contactCall,
+            icon: Icons.call_outlined,
             onPressed: onCall,
-            visualDensity: VisualDensity.compact,
-            icon: Icon(Icons.call, size: 21, color: palette.accent),
           ),
-          IconButton(
+          const SizedBox(width: 8),
+          _ContactRoundButton(
             key: ValueKey('contact-sms-$index'),
             tooltip: l10n.contactMessage,
+            icon: Icons.chat_bubble_outline,
             onPressed: onMessage,
-            visualDensity: VisualDensity.compact,
-            icon: Icon(Icons.sms_outlined, size: 21, color: palette.accent),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ContactRoundButton extends StatelessWidget {
+  const _ContactRoundButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: palette.tint,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 32,
+            height: 32,
+            child: Icon(icon, size: 17, color: palette.accent),
+          ),
+        ),
       ),
     );
   }

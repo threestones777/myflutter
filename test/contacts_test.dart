@@ -196,7 +196,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('contact-sms-0')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('thread-input')), findsOneWidget);
-    expect(find.text('17012345678'), findsOneWidget);
+    expect(find.text('张三'), findsWidgets);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.byType(ContactsPage), findsOneWidget);
@@ -287,7 +287,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('contact-edit')));
     await tester.pumpAndSettle();
     expect(find.text('编辑联系人'), findsOneWidget);
-    expect(find.text('王五'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ContactEditPage),
+        matching: find.text('王五'),
+      ),
+      findsOneWidget,
+    );
     await tester.enterText(
       find.byKey(const ValueKey('contact-name-input')),
       '王六',

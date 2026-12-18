@@ -5,7 +5,43 @@ import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/novel_service.dart';
+import '../widgets/page_curl_reader.dart';
 import '../widgets/reader_settings.dart';
+
+/// 目录底部的快速跳转按钮：按当前滚动位置在「去当前 / 去底部 / 去顶部」间切换。
+enum NovelCatalogJumpAction { current, bottom, top }
+
+/// 根据目录滚动位置决定当前应显示的快速跳转动作。
+NovelCatalogJumpAction catalogJumpActionForScroll({
+  required double pixels,
+  required double maxScrollExtent,
+  required double currentChapterOffset,
+  required double viewportDimension,
+}) {
+  if (maxScrollExtent > 1 && pixels >= maxScrollExtent - 1) {
+    return NovelCatalogJumpAction.top;
+  }
+  if ((pixels - currentChapterOffset).abs() <= viewportDimension / 2) {
+    return NovelCatalogJumpAction.bottom;
+  }
+  return NovelCatalogJumpAction.current;
+}
+
+/// 快速跳转动作对应的滚动目标。
+double catalogJumpTargetFor({
+  required NovelCatalogJumpAction action,
+  required double currentChapterOffset,
+  required double maxScrollExtent,
+}) {
+  switch (action) {
+    case NovelCatalogJumpAction.current:
+      return currentChapterOffset.clamp(0.0, maxScrollExtent).toDouble();
+    case NovelCatalogJumpAction.bottom:
+      return maxScrollExtent;
+    case NovelCatalogJumpAction.top:
+      return 0;
+  }
+}
 
 /// 基于 flutter_read 的沉浸式 txt 阅读器。
 ///
@@ -14,9 +50,12 @@ import '../widgets/reader_settings.dart';
 /// - 用 flutter_read 的 `startReadChapter` 按章加载，不一次性解析整本书；
 /// - 仅当前章节生成逐字排版对象，避免整本 200 万+ 字带来的内存压力。
 class NovelReaderPage extends StatefulWidget {
-  const NovelReaderPage({super.key, required this.book});
+  const NovelReaderPage({super.key, required this.book, this.onExit});
 
   final NovelBook book;
+
+  /// 自定义退出回调：由书架播放“合书”过渡并在合适时机弹出本页。
+  final Future<void> Function()? onExit;
 
   @override
   State<NovelReaderPage> createState() => _NovelReaderPageState();
@@ -25,6 +64,7 @@ class NovelReaderPage extends StatefulWidget {
 class _NovelReaderPageState extends State<NovelReaderPage> {
   late final ReaderLifecycle _lifecycle;
   static final RegExp _chapterNumberPattern = RegExp(r'第\s*([0-9]+)\s*[章节回卷]');
+  static const String _indentPrefix = '\u3000\u3000';
 
   ReadController? _controller;
   StreamSubscription<BookProgress>? _progressSub;
@@ -45,11 +85,19 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
   List<String> _verticalParagraphs = const <String>[];
   bool _chapterSwitchLock = false;
 
+  /// 仿真翻页模式由独立阅读组件持有分页状态，这里只记录进入时的位置和控制器。
+  final NovelCurlReaderController _curlController =
+      NovelCurlReaderController();
+  int _curlChapter = 0;
+  int _curlSentence = 0;
+  int _curlWord = 0;
+
   ReaderSettings _settings = const ReaderSettings();
   int _sliderChapter = 0;
   bool _toolbarVisible = false;
   bool _loading = true;
   bool _empty = false;
+  bool _exiting = false;
   String? _error;
   Timer? _saveTimer;
 
@@ -86,6 +134,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
       if (!mounted) {
         return;
       }
+      await NovelService.saveLastReadBookId(widget.book.id);
       final chapterCount = novel.chapters.length;
       var chapter = progress?.chapter ?? 0;
       var sentence = progress?.sentenceIndex ?? 0;
@@ -131,6 +180,16 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
       }
       if (_settings.pageTurnMode == 1) {
         _loadVerticalChapter(chapter, sentenceIndex: sentence);
+        return;
+      }
+      if (_settings.pageTurnMode == 2) {
+        _curlChapter = chapter;
+        _curlSentence = sentence;
+        _curlWord = word;
+        setState(() {
+          _loading = false;
+          _empty = false;
+        });
         return;
       }
       _createController();
@@ -214,15 +273,21 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     return controller;
   }
 
+  /// 去掉原文每行自带的空白，首行缩进由阅读设置统一控制。
+  String _cleanParagraphLine(String rawLine) {
+    final line = rawLine.endsWith('\r')
+        ? rawLine.substring(0, rawLine.length - 1)
+        : rawLine;
+    return line.trim();
+  }
+
   /// 把章节正文拆成段落，下标与 flutter_read 的句子下标保持一致，进度可跨模式复用。
   List<String> _chapterParagraphs(ParsedNovel novel, int index) {
     final text = NovelService.chapterText(novel, index);
     final paragraphs = <String>[];
     for (final rawLine in text.split('\n')) {
-      final line = rawLine.endsWith('\r')
-          ? rawLine.substring(0, rawLine.length - 1)
-          : rawLine;
-      if (line.trim().isNotEmpty) {
+      final line = _cleanParagraphLine(rawLine);
+      if (line.isNotEmpty) {
         paragraphs.add(line);
       }
     }
@@ -251,7 +316,10 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     _savedSentence = sentence;
     _savedWord = 0;
     _savedPercent =
-        (((index + (paragraphs.isEmpty ? 0 : (sentence + 1) / paragraphs.length)) /
+        (((index +
+                        (paragraphs.isEmpty
+                            ? 0
+                            : (sentence + 1) / paragraphs.length)) /
                     chapters) *
                 100)
             .clamp(0.0, 100.0)
@@ -368,17 +436,33 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                 ),
               );
             }
+            final paragraph = paragraphs[index - 1];
+            final style = TextStyle(
+              color: theme.text,
+              fontSize: _settings.fontSize,
+              height: _settings.lineHeight,
+            );
             return Padding(
               padding: EdgeInsets.only(bottom: _settings.lineSpacing + 6),
-              child: Text(
-                paragraphs[index - 1],
-                textAlign: TextAlign.justify,
-                style: TextStyle(
-                  color: theme.text,
-                  fontSize: _settings.fontSize,
-                  height: _settings.lineHeight,
-                ),
-              ),
+              child: _settings.firstLineIndent
+                  ? Text.rich(
+                      TextSpan(
+                        children: [
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: SizedBox(width: _settings.fontSize * 2),
+                          ),
+                          TextSpan(text: paragraph),
+                        ],
+                      ),
+                      textAlign: TextAlign.justify,
+                      style: style,
+                    )
+                  : Text(
+                      paragraph,
+                      textAlign: TextAlign.justify,
+                      style: style,
+                    ),
             );
           },
         ),
@@ -387,19 +471,24 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
   }
 
   /// 把章节正文转换成 flutter_read 需要的句子/字结构。
+  /// 首行缩进通过在段首加入两个全角空格参与排版，并在进度中还原为正文下标。
   List<BookSentence> _buildSentences(ParsedNovel novel, int index) {
     final text = NovelService.chapterText(novel, index);
     final sentences = <BookSentence>[];
     var sentenceIndex = 0;
     var originalIndex = 0;
     for (final rawLine in text.split('\n')) {
-      final line = rawLine.endsWith('\r')
-          ? rawLine.substring(0, rawLine.length - 1)
-          : rawLine;
+      final line = _cleanParagraphLine(rawLine);
       if (line.isNotEmpty) {
         final words = <BookWord>[];
+        var wordIndex = 0;
+        if (_settings.firstLineIndent) {
+          for (var i = 0; i < _indentPrefix.length; i++) {
+            words.add(BookWord(_indentPrefix[i], wordIndex++));
+          }
+        }
         for (var i = 0; i < line.length; i++) {
-          words.add(BookWord(line[i], i));
+          words.add(BookWord(line[i], wordIndex++));
         }
         sentences.add(BookSentence(words, sentenceIndex, originalIndex));
         sentenceIndex++;
@@ -428,9 +517,16 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     final words = sentences.isEmpty
         ? const <BookWord>[]
         : sentences[safeSentence].words;
-    final safeWord = words.isEmpty
+    final prefixCount = words.isNotEmpty && _settings.firstLineIndent
+        ? _indentPrefix.length
+        : 0;
+    final contentWordCount = words.length - prefixCount;
+    final safeWord = contentWordCount <= 0
         ? 0
-        : word.clamp(0, words.length - 1).toInt();
+        : word.clamp(0, contentWordCount - 1).toInt();
+    final chapterWord = words.isEmpty
+        ? 0
+        : (safeWord + prefixCount).clamp(0, words.length - 1).toInt();
 
     final requestId = ++_requestId;
     _chapterIndex = index;
@@ -449,7 +545,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
         ChapterData(
           chapterIndex: index,
           sentenceIndex: safeSentence,
-          wordIndex: safeWord,
+          wordIndex: chapterWord,
         ),
       );
       if (!mounted || requestId != _requestId) {
@@ -520,7 +616,10 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     _ensureNextChapterRegistered(index);
     _savedChapter = index;
     _savedSentence = progress.sentenceIndex;
-    _savedWord = progress.wordIndex;
+    final prefixCount = _settings.firstLineIndent ? _indentPrefix.length : 0;
+    _savedWord = progress.wordIndex >= prefixCount
+        ? progress.wordIndex - prefixCount
+        : 0;
     final total = novel.chapters.length;
     final sentenceCount = _sentenceCounts[index] ?? 0;
     final chapterFraction = sentenceCount > 0
@@ -568,7 +667,37 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
       _loadVerticalChapter(target, atEnd: atEnd);
       return;
     }
+    if (_settings.pageTurnMode == 2) {
+      _curlController.openChapter(target, atEnd: atEnd);
+      return;
+    }
     _startReading(chapter: target);
+  }
+
+  /// 仿真翻页组件翻到新页面后同步进度，保持章节栏与存档一致。
+  void _onCurlPosition(NovelCurlPosition position) {
+    if (!mounted) {
+      return;
+    }
+    final novel = _novel;
+    if (novel == null || novel.chapters.isEmpty) {
+      return;
+    }
+    final chapter = position.chapter.clamp(0, novel.chapters.length - 1).toInt();
+    _savedChapter = chapter;
+    _savedSentence = position.sentence;
+    _savedWord = position.word;
+    _savedPercent =
+        (((chapter + position.chapterFraction) / novel.chapters.length) * 100)
+            .clamp(0.0, 100.0)
+            .toDouble();
+    if (_chapterIndex != chapter || _sliderChapter != chapter) {
+      setState(() {
+        _chapterIndex = chapter;
+        _sliderChapter = chapter;
+      });
+    }
+    _scheduleSave();
   }
 
   void _onEdge(bool isLeft) {
@@ -591,6 +720,24 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     });
   }
 
+  Future<void> _handleExit() async {
+    if (_exiting) {
+      return;
+    }
+    if (widget.onExit == null) {
+      Navigator.of(context).maybePop();
+      return;
+    }
+    _exiting = true;
+    _saveTimer?.cancel();
+    _saveProgress();
+    try {
+      await widget.onExit!();
+    } finally {
+      _exiting = false;
+    }
+  }
+
   Future<void> _showReaderSettings(ReaderSettingsSection section) {
     return showReaderSettings(
       context,
@@ -609,6 +756,11 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
       _switchPageTurnMode(next.pageTurnMode);
       return;
     }
+    if (next.firstLineIndent != previous.firstLineIndent &&
+        next.pageTurnMode == 0) {
+      _reloadHorizontalReader();
+      return;
+    }
     if (next.fontSize != previous.fontSize ||
         next.themeIndex != previous.themeIndex ||
         next.lineSpacingIndex != previous.lineSpacingIndex) {
@@ -616,23 +768,52 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     }
   }
 
-  /// 在左右翻页与上下滑动之间切换，保留当前章节和章内位置。
+  /// 首行缩进影响横向滑动的分页结构，切换后需要按当前段落位置重新排版。
+  void _reloadHorizontalReader() {
+    final chapter = _chapterIndex;
+    final sentence = _savedSentence;
+    final word = _savedWord;
+    _progressSub?.cancel();
+    _progressSub = null;
+    _controller = null;
+    _registeredChapters.clear();
+    _sentenceCounts.clear();
+    setState(() {});
+    _createController();
+    unawaited(_startReading(chapter: chapter, sentence: sentence, word: word));
+  }
+
+  /// 在左右翻页、上下滑动与仿真翻页之间切换，保留当前章节和章内位置。
   void _switchPageTurnMode(int mode) {
     _saveTimer?.cancel();
     _saveProgress();
     final chapter = _chapterIndex;
     final sentence = _savedSentence;
-    if (mode == 1) {
+    final word = _savedWord;
+    if (mode == 2) {
       _progressSub?.cancel();
       _progressSub = null;
       _controller = null;
+      _verticalParagraphs = const <String>[];
+      _curlChapter = chapter;
+      _curlSentence = sentence;
+      _curlWord = word;
+      setState(() {});
+      return;
+    }
+    _curlSentence = 0;
+    _curlWord = 0;
+    _progressSub?.cancel();
+    _progressSub = null;
+    _controller = null;
+    if (mode == 1) {
       setState(() {});
       _loadVerticalChapter(chapter, sentenceIndex: sentence);
       return;
     }
     _verticalParagraphs = const <String>[];
     _createController();
-    unawaited(_startReading(chapter: chapter, sentence: sentence));
+    unawaited(_startReading(chapter: chapter, sentence: sentence, word: word));
   }
 
   Future<void> _showCatalog() async {
@@ -644,6 +825,29 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     final theme = _theme;
     const itemExtent = 48.0;
     final scrollController = ScrollController();
+    final jumpAction =
+        ValueNotifier<NovelCatalogJumpAction>(NovelCatalogJumpAction.current);
+
+    void updateJumpAction() {
+      if (!scrollController.hasClients) {
+        return;
+      }
+      final position = scrollController.position;
+      final currentOffset = (_chapterIndex * itemExtent)
+          .clamp(0.0, position.maxScrollExtent)
+          .toDouble();
+      final next = catalogJumpActionForScroll(
+        pixels: position.pixels,
+        maxScrollExtent: position.maxScrollExtent,
+        currentChapterOffset: currentOffset,
+        viewportDimension: position.viewportDimension,
+      );
+      if (jumpAction.value != next) {
+        jumpAction.value = next;
+      }
+    }
+
+    scrollController.addListener(updateJumpAction);
 
     await showModalBottomSheet<void>(
       context: context,
@@ -654,91 +858,199 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
           if (!scrollController.hasClients) {
             return;
           }
-          final target = (_chapterIndex * itemExtent).clamp(
-            0.0,
-            scrollController.position.maxScrollExtent,
-          );
-          scrollController.jumpTo(target.toDouble());
+          final target = (_chapterIndex * itemExtent)
+              .clamp(0.0, scrollController.position.maxScrollExtent)
+              .toDouble();
+          scrollController.jumpTo(target);
+          updateJumpAction();
         });
         return SizedBox(
           height: MediaQuery.sizeOf(sheetContext).height * 0.72,
-          child: Column(
+          child: Stack(
             children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: theme.text.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                child: Row(
+              Positioned.fill(
+                child: Column(
                   children: [
-                    Text(
-                      l10n.novelCatalog,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: theme.text,
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: theme.text.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      l10n.novelChapterProgress(
-                        _chapterIndex + 1,
-                        novel.chapters.length,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                      child: Row(
+                        children: [
+                          Text(
+                            l10n.novelCatalog,
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                              color: theme.text,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            l10n.novelChapterProgress(
+                              _chapterIndex + 1,
+                              novel.chapters.length,
+                            ),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.text.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ],
                       ),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.text.withValues(alpha: 0.6),
+                    ),
+                    Divider(
+                      height: 1,
+                      color: theme.text.withValues(alpha: 0.08),
+                    ),
+                    Expanded(
+                      child: RawScrollbar(
+                        key: const ValueKey<String>('catalog-scrollbar'),
+                        controller: scrollController,
+                        thumbVisibility: true,
+                        trackVisibility: true,
+                        interactive: true,
+                        thickness: 4,
+                        radius: const Radius.circular(2),
+                        thumbColor: theme.accent.withValues(alpha: 0.9),
+                        trackColor: theme.accent.withValues(alpha: 0.12),
+                        mainAxisMargin: 6,
+                        crossAxisMargin: 2,
+                        child: ListView.builder(
+                          controller: scrollController,
+                          itemExtent: itemExtent,
+                          padding: const EdgeInsets.only(bottom: 52),
+                          itemCount: novel.chapters.length,
+                          itemBuilder: (context, index) {
+                            final selected = index == _chapterIndex;
+                            return InkWell(
+                              onTap: () {
+                                Navigator.of(sheetContext).pop();
+                                _openChapter(index);
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        novel.chapters[index].title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: selected
+                                              ? FontWeight.w600
+                                              : FontWeight.normal,
+                                          color: selected
+                                              ? theme.accent
+                                              : theme.text.withValues(
+                                                  alpha: 0.85,
+                                                ),
+                                        ),
+                                      ),
+                                    ),
+                                    if (selected)
+                                      Icon(
+                                        Icons.bookmark,
+                                        size: 16,
+                                        color: theme.accent,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              Divider(height: 1, color: theme.text.withValues(alpha: 0.08)),
-              Expanded(
-                child: ListView.builder(
-                  controller: scrollController,
-                  itemExtent: itemExtent,
-                  itemCount: novel.chapters.length,
-                  itemBuilder: (context, index) {
-                    final selected = index == _chapterIndex;
-                    return InkWell(
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        _openChapter(index);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                novel.chapters[index].title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 10,
+                child: ValueListenableBuilder<NovelCatalogJumpAction>(
+                  valueListenable: jumpAction,
+                  builder: (context, action, _) {
+                    late final String label;
+                    late final IconData icon;
+                    switch (action) {
+                      case NovelCatalogJumpAction.current:
+                        label = l10n.novelCatalogGoCurrent;
+                        icon = Icons.menu_book;
+                      case NovelCatalogJumpAction.bottom:
+                        label = l10n.novelCatalogGoBottom;
+                        icon = Icons.keyboard_arrow_down;
+                      case NovelCatalogJumpAction.top:
+                        label = l10n.novelCatalogGoTop;
+                        icon = Icons.keyboard_arrow_up;
+                    }
+                    return Center(
+                      child: InkWell(
+                        key: ValueKey<String>('catalog-jump-${action.name}'),
+                        onTap: () {
+                          if (!scrollController.hasClients) {
+                            return;
+                          }
+                          final position = scrollController.position;
+                          final currentOffset = (_chapterIndex * itemExtent)
+                              .clamp(0.0, position.maxScrollExtent)
+                              .toDouble();
+                          final target = catalogJumpTargetFor(
+                            action: action,
+                            currentChapterOffset: currentOffset,
+                            maxScrollExtent: position.maxScrollExtent,
+                          );
+                          unawaited(
+                            scrollController.animateTo(
+                              target,
+                              duration: const Duration(milliseconds: 320),
+                              curve: Curves.easeOutCubic,
+                            ),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(18),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.background.withValues(alpha: 0.94),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: theme.text.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                icon,
+                                size: 14,
+                                color: theme.text.withValues(alpha: 0.75),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                label,
                                 style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: selected
-                                      ? FontWeight.w600
-                                      : FontWeight.normal,
-                                  color: selected
-                                      ? theme.accent
-                                      : theme.text.withValues(alpha: 0.85),
+                                  fontSize: 12,
+                                  color: theme.text.withValues(alpha: 0.75),
                                 ),
                               ),
-                            ),
-                            if (selected)
-                              Icon(
-                                Icons.bookmark,
-                                size: 16,
-                                color: theme.accent,
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     );
@@ -750,7 +1062,9 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
         );
       },
     );
+    scrollController.removeListener(updateJumpAction);
     scrollController.dispose();
+    jumpAction.dispose();
   }
 
   @override
@@ -760,109 +1074,134 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     final novel = _novel;
     final l10n = AppLocalizations.of(context);
 
-    return Scaffold(
-      backgroundColor: theme.background,
-      body: Stack(
-        children: [
-          if (novel != null && _error == null && _settings.pageTurnMode == 1)
-            Positioned.fill(
-              child: SafeArea(
-                top: false,
-                child: _buildVerticalReader(theme),
-              ),
-            )
-          else if (controller != null && novel != null && _error == null)
-            Positioned.fill(
-              child: SafeArea(
-                top: false,
-                child: ReadView(
-                  key: ValueKey<ReadController>(controller),
-                  readController: controller,
-                  onMenu: _toggleToolbar,
+    return PopScope(
+      canPop: widget.onExit == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleExit();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: theme.background,
+        body: Stack(
+          children: [
+            if (novel != null && _error == null && _settings.pageTurnMode == 1)
+              Positioned.fill(
+                child: SafeArea(top: false, child: _buildVerticalReader(theme)),
+              )
+            else if (novel != null &&
+                _error == null &&
+                !_loading &&
+                _settings.pageTurnMode == 2)
+              Positioned.fill(
+                child: SafeArea(
+                  top: false,
+                  child: NovelCurlReader(
+                    key: ValueKey<String>('curl-${widget.book.id}'),
+                    controller: _curlController,
+                    novel: novel,
+                    settings: _settings,
+                    initialChapter: _curlChapter,
+                    initialSentence: _curlSentence,
+                    initialWord: _curlWord,
+                    onPosition: _onCurlPosition,
+                    onToggleMenu: _toggleToolbar,
+                    emptyLabel: l10n.novelNoContent,
+                  ),
+                ),
+              )
+            else if (controller != null && novel != null && _error == null)
+              Positioned.fill(
+                child: SafeArea(
+                  top: false,
+                  child: ReadView(
+                    key: ValueKey<ReadController>(controller),
+                    readController: controller,
+                    onMenu: _toggleToolbar,
+                  ),
                 ),
               ),
-            ),
-          if (_loading)
-            Positioned.fill(
-              child: AbsorbPointer(
+            if (_loading)
+              Positioned.fill(
+                child: AbsorbPointer(
+                  child: ColoredBox(
+                    color: theme.background,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularProgressIndicator(color: theme.accent),
+                          const SizedBox(height: 16),
+                          Text(
+                            l10n.novelLoading,
+                            style: TextStyle(
+                              color: theme.text.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (_error != null)
+              Positioned.fill(
                 child: ColoredBox(
                   color: theme.background,
                   child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircularProgressIndicator(color: theme.accent),
-                        const SizedBox(height: 16),
-                        Text(
-                          l10n.novelLoading,
-                          style: TextStyle(
-                            color: theme.text.withValues(alpha: 0.6),
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 42,
+                            color: theme.text.withValues(alpha: 0.4),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 12),
+                          Text(
+                            l10n.novelLoadFailed(_error!),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: theme.text.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            onPressed: _prepare,
+                            child: Text(l10n.novelRetry),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          if (_error != null)
-            Positioned.fill(
-              child: ColoredBox(
-                color: theme.background,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(28),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.error_outline,
-                          size: 42,
-                          color: theme.text.withValues(alpha: 0.4),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          l10n.novelLoadFailed(_error!),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: theme.text.withValues(alpha: 0.7),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: _prepare,
-                          child: Text(l10n.novelRetry),
-                        ),
-                      ],
+            if (_empty && !_loading && _settings.pageTurnMode != 2)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Center(
+                    child: Text(
+                      l10n.novelNoContent,
+                      style: TextStyle(
+                        color: theme.text.withValues(alpha: 0.6),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          if (_empty && !_loading)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Center(
-                  child: Text(
-                    l10n.novelNoContent,
-                    style: TextStyle(color: theme.text.withValues(alpha: 0.6)),
-                  ),
-                ),
-              ),
-            ),
-          if (_toolbarVisible && !_loading && _error == null)
-            _buildTopBar(theme),
-          if (_toolbarVisible && !_loading && _error == null)
-            _buildBottomBar(theme),
-        ],
+            if (_toolbarVisible && !_loading && _error == null)
+              _buildTopBar(theme),
+            if (_toolbarVisible && !_loading && _error == null)
+              _buildBottomBar(theme),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildTopBar(ReaderTheme theme) {
-    final l10n = AppLocalizations.of(context);
-    final novel = _novel;
-    final chapterCount = novel?.chapters.length ?? 0;
     return Positioned(
       top: 0,
       left: 0,
@@ -878,7 +1217,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
               children: [
                 IconButton(
                   icon: Icon(Icons.arrow_back, color: theme.text),
-                  onPressed: () => Navigator.of(context).maybePop(),
+                  onPressed: _handleExit,
                 ),
                 Expanded(
                   child: Column(
@@ -895,17 +1234,6 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                           color: theme.text,
                         ),
                       ),
-                      if (chapterCount > 0)
-                        Text(
-                          l10n.novelChapterProgress(
-                            _chapterIndex + 1,
-                            chapterCount,
-                          ),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.text.withValues(alpha: 0.55),
-                          ),
-                        ),
                     ],
                   ),
                 ),

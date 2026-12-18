@@ -262,13 +262,29 @@ internal object PhoneSmsBridge {
                 digits.length == 13 && digits.startsWith("86") -> digits.substring(2)
                 else -> digits
             }
-            if (local.length != 11 || !local.startsWith("1")) continue
-            val info = PhoneNumberDb.mobileAttribution(context, local.substring(0, 7)) ?: continue
-            result[raw] = mapOf(
-                "province" to info.province,
-                "city" to info.city,
-                "carrier" to info.carrier,
-            )
+            if (local.length == 11 && local.startsWith("1")) {
+                val info = PhoneNumberDb.mobileAttribution(
+                    context,
+                    local.substring(0, 7),
+                ) ?: continue
+                result[raw] = mapOf(
+                    "province" to info.province,
+                    "city" to info.city,
+                    "carrier" to info.carrier,
+                )
+            } else if (local.startsWith("0")) {
+                // Landline: resolve province/city from the area code. The
+                // carrier is unknown for landlines, so it stays empty.
+                val city = PhoneNumberDb.landlineCities(context, local)
+                    .firstOrNull() ?: continue
+                val parts = city.split('|', limit = 2)
+                if (parts.size < 2) continue
+                result[raw] = mapOf(
+                    "province" to parts[0],
+                    "city" to parts[1],
+                    "carrier" to "",
+                )
+            }
         }
         return result
     }

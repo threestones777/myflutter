@@ -1005,6 +1005,12 @@ abstract class AppLocalizations {
   /// **'Swipe up/down'**
   String get novelPageTurnVertical;
 
+  /// No description provided for @novelPageTurnSimulation.
+  ///
+  /// In en, this message translates to:
+  /// **'Page curl'**
+  String get novelPageTurnSimulation;
+
   /// No description provided for @novelLineSpacing.
   ///
   /// In en, this message translates to:
@@ -1029,6 +1035,24 @@ abstract class AppLocalizations {
   /// **'Loose'**
   String get novelLineSpacingLoose;
 
+  /// No description provided for @novelFirstLineIndent.
+  ///
+  /// In en, this message translates to:
+  /// **'First-line indent'**
+  String get novelFirstLineIndent;
+
+  /// No description provided for @novelFirstLineFlush.
+  ///
+  /// In en, this message translates to:
+  /// **'Flush left'**
+  String get novelFirstLineFlush;
+
+  /// No description provided for @novelFirstLineIndentOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Indented'**
+  String get novelFirstLineIndentOn;
+
   /// No description provided for @novelResetDefaults.
   ///
   /// In en, this message translates to:
@@ -1046,6 +1070,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drag to switch chapters'**
   String get novelChapterSlider;
+
+  /// No description provided for @novelCatalogGoCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to current'**
+  String get novelCatalogGoCurrent;
+
+  /// No description provided for @novelCatalogGoBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to bottom'**
+  String get novelCatalogGoBottom;
+
+  /// No description provided for @novelCatalogGoTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to top'**
+  String get novelCatalogGoTop;
 
   /// No description provided for @novelDelete.
   ///
@@ -1070,6 +1112,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete failed: {error}'**
   String novelDeleteFailed(Object error);
+
+  /// No description provided for @novelSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search title or author'**
+  String get novelSearchHint;
+
+  /// No description provided for @novelAddBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Add book'**
+  String get novelAddBook;
+
+  /// No description provided for @novelReadPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Read {percent}%'**
+  String novelReadPercent(Object percent);
+
+  /// No description provided for @novelNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not started'**
+  String get novelNotStarted;
+
+  /// No description provided for @novelContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue reading'**
+  String get novelContinue;
+
+  /// No description provided for @novelUnknownAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown author'**
+  String get novelUnknownAuthor;
+
+  /// No description provided for @novelSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching book'**
+  String get novelSearchEmpty;
+
+  /// No description provided for @novelSearchEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another title or author keyword'**
+  String get novelSearchEmptyHint;
+
+  /// No description provided for @novelMoreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get novelMoreActions;
+
+  /// No description provided for @novelRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh shelf'**
+  String get novelRefresh;
 
   /// No description provided for @phoneSms.
   ///
@@ -1100,6 +1202,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Call back'**
   String get phoneSmsCallBack;
+
+  /// No description provided for @phoneSmsAddContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get phoneSmsAddContact;
 
   /// No description provided for @phoneSmsCallBackConfirm.
   ///
@@ -1142,6 +1250,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Missed'**
   String get phoneSmsMissed;
+
+  /// No description provided for @phoneSmsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get phoneSmsToday;
+
+  /// No description provided for @phoneSmsYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get phoneSmsYesterday;
 
   /// No description provided for @phoneSmsDialPad.
   ///
@@ -1317,6 +1437,48 @@ abstract class AppLocalizations {
   /// **'Could not delete the record.'**
   String get phoneSmsDeleteFailed;
 
+  /// No description provided for @phoneSmsBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get phoneSmsBlock;
+
+  /// No description provided for @phoneSmsUnblock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock'**
+  String get phoneSmsUnblock;
+
+  /// No description provided for @phoneSmsBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked {number}'**
+  String phoneSmsBlocked(Object number);
+
+  /// No description provided for @phoneSmsUnblocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblocked {number}'**
+  String phoneSmsUnblocked(Object number);
+
+  /// No description provided for @phoneSmsBlockFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add this number to the block list.'**
+  String get phoneSmsBlockFailed;
+
+  /// No description provided for @phoneSmsUnblockFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove this number from the block list.'**
+  String get phoneSmsUnblockFailed;
+
+  /// No description provided for @phoneSmsBlockUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocking is not supported on this device.'**
+  String get phoneSmsBlockUnsupported;
+
   /// No description provided for @phoneSmsBatchDelete.
   ///
   /// In en, this message translates to:
@@ -1376,6 +1538,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Verification code copied'**
   String get phoneSmsCodeCopied;
+
+  /// No description provided for @phoneSmsCopyNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy number'**
+  String get phoneSmsCopyNumber;
+
+  /// No description provided for @phoneSmsNumberCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Number copied'**
+  String get phoneSmsNumberCopied;
 
   /// No description provided for @phoneSmsLinkFailed.
   ///
@@ -1556,6 +1730,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit'**
   String get contactEdit;
+
+  /// No description provided for @contactsCountShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} contacts'**
+  String contactsCountShort(Object count);
+
+  /// No description provided for @contactEditSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name and number; it will be added to your contacts.'**
+  String get contactEditSubtitle;
 }
 
 class _AppLocalizationsDelegate

@@ -19,8 +19,8 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _navigateToHome() async {
-    // 模拟初始化过程，延迟2秒
-    await Future.delayed(const Duration(seconds: 2));
+    // 模拟初始化过程，延迟1秒
+    await Future.delayed(const Duration(seconds: 1));
 
     if (!mounted) return;
 

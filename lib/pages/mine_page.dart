@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -20,87 +21,136 @@ class MinePage extends StatelessWidget {
     final palette = AppPalette.of(context);
     final themeProvider = context.watch<ThemeProvider>();
 
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [palette.main, palette.heroEnd],
+    final view = View.of(context);
+    final statusBar = view.padding.top / view.devicePixelRatio;
+    final onHero = palette.main.computeLuminance() > 0.45
+        ? Brightness.dark
+        : Brightness.light;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      sized: false,
+      value: SystemUiOverlayStyle(
+        statusBarIconBrightness: onHero,
+        statusBarBrightness: onHero == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
+      ),
+      child: ColoredBox(
+        color: palette.bg,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              top: -statusBar,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [palette.main, palette.heroEnd],
+                      ),
+                    ),
+                    padding: EdgeInsets.fromLTRB(16, statusBar + 16, 16, 16),
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 16),
+                        ClipPath(
+                          clipper: const _PentagonClipper(),
+                          child: Image.asset(
+                            'assets/app_icon.png',
+                            width: 100.0,
+                            height: 100.0,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.userWelcome('王振磊'),
+                          style: TextStyle(
+                            color: palette.onMain,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    child: _Card(
+                      palette: palette,
+                      children: [
+                        ListTile(
+                          leading: Icon(Icons.language, color: palette.accent),
+                          title: Text(
+                            l10n.language,
+                            style: TextStyle(color: palette.text),
+                          ),
+                          subtitle: Text(
+                            locale.languageCode == 'zh'
+                                ? l10n.chinese
+                                : l10n.english,
+                            style: TextStyle(color: palette.textSecondary),
+                          ),
+                          trailing: Icon(
+                            Icons.chevron_right,
+                            color: palette.mutedText,
+                          ),
+                          onTap: () => _showLanguageDialog(context, locale),
+                        ),
+                        _divider(palette),
+                        ListTile(
+                          key: const ValueKey('settings-theme-entry'),
+                          leading: Icon(
+                            Icons.palette_outlined,
+                            color: palette.accent,
+                          ),
+                          title: Text(
+                            l10n.theme,
+                            style: TextStyle(color: palette.text),
+                          ),
+                          subtitle: Text(
+                            _themeSummary(
+                              themeProvider,
+                              l10n,
+                              locale.languageCode,
+                            ),
+                            style: TextStyle(color: palette.textSecondary),
+                          ),
+                          trailing: Icon(
+                            Icons.chevron_right,
+                            color: palette.mutedText,
+                          ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ThemeSettingsPage(),
+                            ),
+                          ),
+                        ),
+                        _divider(palette),
+                        _menuTile(
+                          context,
+                          palette,
+                          icon: Icons.exit_to_app,
+                          title: l10n.exitApp,
+                          onTap: () => _showExitConfirmationDialog(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              const SizedBox(height: 16),
-              ClipPath(
-                clipper: const _PentagonClipper(),
-                child: Image.asset(
-                  'assets/app_icon.png',
-                  width: 100.0,
-                  height: 100.0,
-                  fit: BoxFit.cover,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                l10n.userWelcome('王振磊'),
-                style: TextStyle(
-                  color: palette.onMain,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
+          ],
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          child: _Card(
-            palette: palette,
-            children: [
-              ListTile(
-                leading: Icon(Icons.language, color: palette.accent),
-                title: Text(
-                  l10n.language,
-                  style: TextStyle(color: palette.text),
-                ),
-                subtitle: Text(
-                  locale.languageCode == 'zh' ? l10n.chinese : l10n.english,
-                  style: TextStyle(color: palette.textSecondary),
-                ),
-                trailing: Icon(Icons.chevron_right, color: palette.mutedText),
-                onTap: () => _showLanguageDialog(context, locale),
-              ),
-              _divider(palette),
-              ListTile(
-                key: const ValueKey('settings-theme-entry'),
-                leading: Icon(Icons.palette_outlined, color: palette.accent),
-                title: Text(l10n.theme, style: TextStyle(color: palette.text)),
-                subtitle: Text(
-                  _themeSummary(themeProvider, l10n, locale.languageCode),
-                  style: TextStyle(color: palette.textSecondary),
-                ),
-                trailing: Icon(Icons.chevron_right, color: palette.mutedText),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ThemeSettingsPage()),
-                ),
-              ),
-              _divider(palette),
-              _menuTile(
-                context,
-                palette,
-                icon: Icons.exit_to_app,
-                title: l10n.exitApp,
-                onTap: () => _showExitConfirmationDialog(context),
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 

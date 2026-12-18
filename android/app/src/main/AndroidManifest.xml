@@ -105,6 +105,8 @@
             android:excludeFromRecents="true"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
+            android:supportsPictureInPicture="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden|uiMode"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
         <service
             android:name=".NetworkControlVpnService"

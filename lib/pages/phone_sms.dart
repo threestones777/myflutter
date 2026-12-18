@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
-import 'package:intaroado/services/call_blocker_service.dart'
-    show normalizePhoneNumber;
+import 'package:intaroado/services/call_blocker_service.dart';
 import 'package:intaroado/services/contacts_service.dart';
 import 'package:intaroado/services/phone_attribution.dart';
 import 'package:intaroado/services/phone_sms_service.dart';
@@ -30,6 +29,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
   static const int _callPageSize = 50;
   static const _service = PhoneSmsService();
   static const _contactsService = ContactsService();
+  static const _callBlockerService = CallBlockerService();
 
   bool _loading = true;
   bool _loadError = false;
@@ -39,19 +39,24 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
   bool _loadingMoreCalls = false;
   bool _selecting = false;
   bool _deletingSelected = false;
+  int? _expandedCallId;
+  int? _expandedThreadId;
   int _callTotal = 0;
   PhoneSmsState _state = const PhoneSmsState.initial();
   _Mode _mode = _Mode.call;
   final ValueNotifier<bool> _showFloatingDelete = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _showBackToTop = ValueNotifier<bool>(false);
-  final GlobalKey _cardDeleteKey = GlobalKey();
+  final GlobalKey _callCardDeleteKey = GlobalKey();
+  final GlobalKey _smsCardDeleteKey = GlobalKey();
   final GlobalKey _listViewportKey = GlobalKey();
   final ScrollController _callScroll = ScrollController();
   final ScrollController _smsScroll = ScrollController();
+  final PageController _pageController = PageController();
   List<CallLogEntry> _calls = [];
   List<SmsConversation> _conversations = [];
   final Set<int> _selectedCallIds = <int>{};
   final Set<int> _selectedThreadIds = <int>{};
+  Set<String> _blockedNumbers = <String>{};
   Map<String, PhoneAttribution> _attributions = const {};
   Map<String, String> _contactNames = const {};
 
@@ -94,6 +99,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     _callScroll.removeListener(_onCallScroll);
     _callScroll.dispose();
     _smsScroll.dispose();
+    _pageController.dispose();
     if (PhoneSmsService.isSupportedPlatform) {
       WidgetsBinding.instance.removeObserver(this);
       PhoneSmsService.incomingDial.removeListener(_onIncomingDial);
@@ -149,22 +155,38 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
       Navigator.of(context).popUntil((item) => item.isFirst);
     }
     if (!mounted) return;
+    if (target.kind == ContactOpenTarget.kindEdit) {
+      final id = target.id;
+      if (id != null && id > 0) {
+        await _showContactEditor(ContactEditPage(contactId: id));
+        if (mounted) unawaited(_refresh());
+        return;
+      }
+    } else if (target.kind == ContactOpenTarget.kindInsert) {
+      await _showContactEditor(
+        ContactEditPage(initialName: target.name, initialPhone: target.phone),
+      );
+      if (mounted) unawaited(_refresh());
+      return;
+    }
     Widget page = const ContactsPage();
     if (target.kind == ContactOpenTarget.kindContact) {
       final id = target.id;
       if (id != null && id > 0) page = ContactsPage(initialExpandedId: id);
-    } else if (target.kind == ContactOpenTarget.kindEdit) {
-      final id = target.id;
-      if (id != null && id > 0) page = ContactEditPage(contactId: id);
-    } else if (target.kind == ContactOpenTarget.kindInsert) {
-      page = ContactEditPage(
-        initialName: target.name,
-        initialPhone: target.phone,
-      );
     }
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => page));
     if (mounted) unawaited(_refresh());
+  }
+
+  Future<bool?> _showContactEditor(Widget editor) {
+    return showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.42),
+      builder: (_) => editor,
+    );
   }
 
   Future<void> _openTarget(PhoneSmsOpenTarget target) async {
@@ -241,6 +263,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
         if (!state.contactsGranted) _contactNames = const {};
         _loading = false;
       });
+      unawaited(_loadBlockedNumbers());
       if (state.contactsGranted) {
         final contactNames = await _fetchContactNames(calls, conversations);
         if (!mounted) return;
@@ -323,6 +346,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
         _attributions = attributions;
         if (!state.contactsGranted) _contactNames = const {};
       });
+      unawaited(_loadBlockedNumbers());
       if (state.contactsGranted) {
         final contactNames = await _fetchContactNames(calls, conversations);
         if (!mounted) return;
@@ -432,11 +456,14 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
 
   bool _onListScroll(ScrollNotification notification) {
     if (_selecting) return false;
+    if (notification.metrics.axis != Axis.vertical) return false;
     final showTop = notification.metrics.pixels > 240;
     if (showTop != _showBackToTop.value) {
       _showBackToTop.value = showTop;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _updateFloatingDelete());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _updateFloatingDelete(),
+    );
     return false;
   }
 
@@ -479,7 +506,10 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
 
   void _updateFloatingDelete() {
     if (!mounted) return;
-    final cardContext = _cardDeleteKey.currentContext;
+    final cardContext =
+        (_mode == _Mode.call ? _callCardDeleteKey : _smsCardDeleteKey)
+            .currentContext;
+
     // The card header button is lazily disposed once scrolled out of view.
     if (cardContext == null) {
       final shouldShow = !_loading && _hasSelectableItems;
@@ -535,6 +565,27 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
       _selecting = false;
       _selectedCallIds.clear();
       _selectedThreadIds.clear();
+      _expandedCallId = null;
+      _expandedThreadId = null;
+    });
+    _showFloatingDelete.value = false;
+    _showBackToTop.value = false;
+    if (_pageController.hasClients) {
+      _pageController.animateToPage(
+        mode == _Mode.call ? 0 : 1,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  void _onPageChanged(int index) {
+    final mode = index == 0 ? _Mode.call : _Mode.sms;
+    if (_mode == mode) return;
+    setState(() {
+      _mode = mode;
+      _expandedCallId = null;
+      _expandedThreadId = null;
     });
     _showFloatingDelete.value = false;
     _showBackToTop.value = false;
@@ -544,6 +595,8 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     setState(() {
       _selectedCallIds.clear();
       _selectedThreadIds.clear();
+      _expandedCallId = null;
+      _expandedThreadId = null;
       _selecting = true;
     });
   }
@@ -734,116 +787,56 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     }
   }
 
-  Future<void> _confirmCallBack(String number) async {
+  Future<void> _copyNumber(String number) async {
     final l10n = AppLocalizations.of(context);
-    final palette = AppPalette.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: palette.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(
-          l10n.phoneSmsCallBackConfirm,
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: palette.text,
-          ),
-        ),
-        content: Text(
-          number,
-          style: TextStyle(
-            fontSize: 15,
-            color: palette.text,
-            letterSpacing: 0.3,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: palette.main,
-              foregroundColor: palette.onMain,
-            ),
-            child: Text(l10n.phoneSmsCallBack),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && mounted) await _callNumber(number);
+    await Clipboard.setData(ClipboardData(text: number));
+    _showSnack(l10n.phoneSmsNumberCopied);
   }
 
-  Future<void> _onCallLongPress(CallLogEntry entry) async {
-    if (_contactNames[entry.number] != null) {
-      await _confirmCallBack(entry.number);
-      return;
-    }
-    await _chooseUnsavedAction(entry.number);
+  void _toggleCallExpanded(int id) {
+    setState(() => _expandedCallId = _expandedCallId == id ? null : id);
   }
 
-  Future<void> _chooseUnsavedAction(String number) async {
-    final l10n = AppLocalizations.of(context);
-    final palette = AppPalette.of(context);
-    final action = await showDialog<_UnsavedCallAction>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: palette.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(
-          l10n.phoneSmsUnsavedNumber,
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: palette.text,
-          ),
-        ),
-        content: Text(
-          number,
-          style: TextStyle(
-            fontSize: 15,
-            color: palette.text,
-            letterSpacing: 0.3,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            key: const ValueKey('call-unsaved-callback'),
-            onPressed: () =>
-                Navigator.pop(dialogContext, _UnsavedCallAction.callBack),
-            child: Text(l10n.phoneSmsCallBack),
-          ),
-          FilledButton(
-            key: const ValueKey('call-unsaved-save'),
-            onPressed: () =>
-                Navigator.pop(dialogContext, _UnsavedCallAction.save),
-            style: FilledButton.styleFrom(
-              backgroundColor: palette.main,
-              foregroundColor: palette.onMain,
-            ),
-            child: Text(l10n.phoneSmsSaveContact),
-          ),
-        ],
-      ),
+  void _toggleThreadExpanded(int id) {
+    setState(() => _expandedThreadId = _expandedThreadId == id ? null : id);
+  }
+
+  Future<void> _saveCallContact(String number) async {
+    final saved = await _showContactEditor(
+      ContactEditPage(initialPhone: number),
     );
-    if (action == null || !mounted) return;
-    if (action == _UnsavedCallAction.callBack) {
-      await _callNumber(number);
-      return;
+    if (saved == true && mounted) {
+      setState(() => _expandedCallId = null);
+      unawaited(_refresh());
     }
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => ContactEditPage(initialPhone: number),
-      ),
-    );
-    if (saved == true && mounted) unawaited(_refresh());
+  }
+
+  Future<void> _editCallContact(String rawNumber) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final contacts = await _contactsService.listContacts();
+      final number = normalizePhoneNumber(rawNumber) ?? rawNumber.trim();
+      ContactEntry? contact;
+      for (final item in contacts) {
+        if (item.phones.any((phone) => normalizePhoneNumber(phone) == number)) {
+          contact = item;
+          break;
+        }
+      }
+      if (contact == null) {
+        if (mounted) _showSnack(l10n.contactsMissing);
+        return;
+      }
+      if (!mounted) return;
+      final saved = await _showContactEditor(
+        ContactEditPage(contactId: contact.id),
+      );
+      if (saved == true && mounted) unawaited(_refresh());
+    } on PlatformException {
+      if (mounted) _showSnack(l10n.contactsMissing);
+    } on MissingPluginException {
+      if (mounted) _showSnack(l10n.contactsMissing);
+    }
   }
 
   Future<void> _deleteCall(CallLogEntry entry) async {
@@ -862,12 +855,75 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
         setState(() {
           _calls.removeWhere((item) => item.id == entry.id);
           if (_callTotal > 0) _callTotal--;
+          if (_expandedCallId == entry.id) _expandedCallId = null;
         });
       }
     } on PlatformException {
       if (mounted) _showSnack(l10n.phoneSmsDeleteFailed);
     } on MissingPluginException {
       if (mounted) _showSnack(l10n.phoneSmsDeleteFailed);
+    }
+  }
+
+  Future<void> _loadBlockedNumbers() async {
+    if (!CallBlockerService.isSupportedPlatform) return;
+    try {
+      final state = await _callBlockerService.getState();
+      if (!mounted) return;
+      setState(() => _blockedNumbers = state.exactNumbers);
+    } on MissingPluginException {
+      // 没有骚扰拦截能力时保持空名单。
+    } on PlatformException {
+      // 读取拦截规则失败不影响通话记录展示。
+    }
+  }
+
+  Future<void> _toggleBlock(String rawNumber) async {
+    final l10n = AppLocalizations.of(context);
+    if (!CallBlockerService.isSupportedPlatform) {
+      _showSnack(l10n.phoneSmsBlockUnsupported);
+      return;
+    }
+    final number = normalizePhoneNumber(rawNumber);
+    if (number == null) {
+      _showSnack(l10n.phoneSmsBlockFailed);
+      return;
+    }
+    try {
+      final state = await _callBlockerService.getState();
+      final blocked = state.exactNumbers.contains(number);
+      final exactNumbers = state.exactNumbers.toList();
+      if (blocked) {
+        exactNumbers.remove(number);
+      } else {
+        exactNumbers.add(number);
+      }
+      exactNumbers.sort();
+      await _callBlockerService.saveRules(
+        prefixes: state.prefixes,
+        exactNumbers: exactNumbers,
+        whitelist: blocked
+            ? state.whitelist.toList()
+            : state.whitelist.where((item) => item != number).toList(),
+        citiesMobile: state.citiesMobile,
+        citiesLandline: state.citiesLandline,
+        keywords: state.keywords,
+      );
+      if (!mounted) return;
+      setState(() => _blockedNumbers = exactNumbers.toSet());
+      _showSnack(
+        blocked ? l10n.phoneSmsUnblocked(number) : l10n.phoneSmsBlocked(number),
+      );
+    } on MissingPluginException {
+      if (mounted) _showSnack(l10n.phoneSmsBlockFailed);
+    } on PlatformException {
+      if (mounted) {
+        _showSnack(
+          _blockedNumbers.contains(number)
+              ? l10n.phoneSmsUnblockFailed
+              : l10n.phoneSmsBlockFailed,
+        );
+      }
     }
   }
 
@@ -1024,9 +1080,18 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
                             Positioned.fill(
                               child: NotificationListener<ScrollNotification>(
                                 onNotification: _onListScroll,
-                                child: _mode == _Mode.call
-                                    ? _buildCallTab(l10n)
-                                    : _buildSmsTab(l10n),
+                                child: PageView(
+                                  key: const ValueKey('phone-sms-pager'),
+                                  controller: _pageController,
+                                  onPageChanged: _onPageChanged,
+                                  physics: _selecting
+                                      ? const NeverScrollableScrollPhysics()
+                                      : const PageScrollPhysics(),
+                                  children: [
+                                    _buildCallTab(l10n),
+                                    _buildSmsTab(l10n),
+                                  ],
+                                ),
                               ),
                             ),
                             Positioned(
@@ -1083,10 +1148,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            AppPalette.of(context).main,
-            AppPalette.of(context).heroEnd,
-          ],
+          colors: [AppPalette.of(context).main, AppPalette.of(context).heroEnd],
         ),
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
@@ -1190,7 +1252,9 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
         ),
         IconButton(
           key: const ValueKey('phone-sms-select-all'),
-          tooltip: allSelected ? l10n.phoneSmsDeselectAll : l10n.phoneSmsSelectAll,
+          tooltip: allSelected
+              ? l10n.phoneSmsDeselectAll
+              : l10n.phoneSmsSelectAll,
           icon: Icon(
             allSelected ? Icons.check_circle : Icons.radio_button_unchecked,
           ),
@@ -1253,11 +1317,11 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     );
   }
 
-  Widget? _buildCardDeleteButton(AppLocalizations l10n) {
+  Widget? _buildCardDeleteButton(AppLocalizations l10n, GlobalKey anchorKey) {
     if (_loading || _selecting || !_hasSelectableItems) return null;
     final palette = AppPalette.of(context);
     return KeyedSubtree(
-      key: _cardDeleteKey,
+      key: anchorKey,
       child: InkWell(
         key: const ValueKey('phone-sms-batch-delete'),
         onTap: _enterSelection,
@@ -1346,49 +1410,147 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
             ),
             const SizedBox(height: 12),
           ],
-          _SectionCard(
-            icon: Icons.history,
-            title: l10n.phoneSmsCallLog,
-            badge: _calls.isEmpty
-                ? null
-                : (_callTotal > 0 ? _callTotal : _calls.length),
-            trailing: _buildCardDeleteButton(l10n),
-            child: _calls.isEmpty
-                ? Text(l10n.phoneSmsNoCalls, style: palette.hintStyle)
-                : Column(
-                    children: [
-                      for (final entry in _calls)
-                        if (_selecting)
-                          _CallLogRow(
-                            key: ValueKey('call-select-row-${entry.id}'),
-                            entry: entry,
-                            contactName: _contactNames[entry.number],
-                            attribution: _attributions[entry.number],
-                            onTap: () => _toggleSelected(entry.id),
-                            onLongPress: () {},
-                            selecting: true,
-                            selected: _selectedCallIds.contains(entry.id),
-                            onRowTap: () => _toggleSelected(entry.id),
-                          )
-                        else
-                          _SwipeToDelete(
-                            key: ValueKey('call-swipe-${entry.id}'),
-                            deleteKey: ValueKey('call-delete-${entry.id}'),
-                            onDelete: () => _deleteCall(entry),
-                            child: _CallLogRow(
-                              entry: entry,
-                              contactName: _contactNames[entry.number],
-                              attribution: _attributions[entry.number],
-                              onTap: () => _callNumber(entry.number),
-                              onLongPress: () => _onCallLongPress(entry),
-                            ),
-                          ),
-                    ],
-                  ),
-          ),
+          if (_calls.isEmpty)
+            _SectionCard(
+              icon: Icons.history,
+              title: l10n.phoneSmsCallLog,
+              trailing: _buildCardDeleteButton(l10n, _callCardDeleteKey),
+              child: Text(l10n.phoneSmsNoCalls, style: palette.hintStyle),
+            )
+          else ...[
+            _buildCallListHeader(l10n),
+            for (final group in _callDayGroups) ...[
+              _DaySection(
+                title: _callDayLabel(group.day, l10n),
+                children: [
+                  for (final (index, entry) in group.entries.indexed) ...[
+                    if (index > 0) const _CallRowDivider(),
+                    if (_selecting)
+                      _CallLogRow(
+                        key: ValueKey('call-select-row-${entry.id}'),
+                        entry: entry,
+                        contactName: _contactNames[entry.number],
+                        attribution: _attributions[entry.number],
+                        onToggle: () {},
+                        onCallBack: () {},
+                        onCopy: () {},
+                        onAddContact: () {},
+                        onEditContact: () {},
+                        onBlock: () {},
+                        onDelete: () {},
+                        blocked: false,
+                        selecting: true,
+                        selected: _selectedCallIds.contains(entry.id),
+                        onRowTap: () => _toggleSelected(entry.id),
+                      )
+                    else
+                      _CallLogRow(
+                        entry: entry,
+                        contactName: _contactNames[entry.number],
+                        attribution: _attributions[entry.number],
+                        expanded: _expandedCallId == entry.id,
+                        onToggle: () => _toggleCallExpanded(entry.id),
+                        onCallBack: () => _callNumber(entry.number),
+                        onCopy: () => _copyNumber(entry.number),
+                        onAddContact: () => _saveCallContact(entry.number),
+                        onEditContact: () => _editCallContact(entry.number),
+                        onBlock: () => _toggleBlock(entry.number),
+                        blocked: _blockedNumbers.contains(entry.number),
+                        onDelete: () => _deleteCall(entry),
+                      ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 18),
+            ],
+          ],
         ],
       ],
     );
+  }
+
+  Widget _buildCallListHeader(AppLocalizations l10n) {
+    final total = _callTotal > 0 ? _callTotal : _calls.length;
+    return _buildListHeader(
+      l10n,
+      title: l10n.phoneSmsCallLog,
+      total: total,
+      deleteKey: _callCardDeleteKey,
+    );
+  }
+
+  Widget _buildListHeader(
+    AppLocalizations l10n, {
+    required String title,
+    required int total,
+    required GlobalKey deleteKey,
+  }) {
+    final palette = AppPalette.of(context);
+    final deleteButton = _buildCardDeleteButton(l10n, deleteKey);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 0, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.1,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                ),
+                if (total > 0) ...[
+                  const SizedBox(width: 8),
+                  _CountBadge(count: total),
+                ],
+              ],
+            ),
+          ),
+          ?deleteButton,
+        ],
+      ),
+    );
+  }
+
+  List<_CallDay> get _callDayGroups {
+    final grouped = <DateTime, List<CallLogEntry>>{};
+    for (final entry in _calls) {
+      final time = DateTime.fromMillisecondsSinceEpoch(entry.date);
+      final day = DateTime(time.year, time.month, time.day);
+      (grouped[day] ??= <CallLogEntry>[]).add(entry);
+    }
+    return [
+      for (final group in grouped.entries) _CallDay(group.key, group.value),
+    ];
+  }
+
+  List<_SmsDay> get _smsDayGroups {
+    final grouped = <DateTime, List<SmsConversation>>{};
+    for (final conversation in _conversations) {
+      final time = DateTime.fromMillisecondsSinceEpoch(conversation.date);
+      final day = DateTime(time.year, time.month, time.day);
+      (grouped[day] ??= <SmsConversation>[]).add(conversation);
+    }
+    return [
+      for (final group in grouped.entries) _SmsDay(group.key, group.value),
+    ];
+  }
+
+  String _callDayLabel(DateTime day, AppLocalizations l10n) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final diff = today.difference(day).inDays;
+    if (diff == 0) return l10n.phoneSmsToday;
+    if (diff == 1) return l10n.phoneSmsYesterday;
+    return formatPhoneSmsTime(day.millisecondsSinceEpoch);
   }
 
   Widget _buildSmsTab(AppLocalizations l10n) {
@@ -1428,50 +1590,57 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
             ),
             const SizedBox(height: 12),
           ],
-          _SectionCard(
-            icon: Icons.forum_outlined,
+          _buildListHeader(
+            l10n,
             title: l10n.phoneSmsConversations,
-            badge: _conversations.isEmpty ? null : _conversations.length,
-            trailing: _buildCardDeleteButton(l10n),
-            child: _conversations.isEmpty
-                ? Text(l10n.phoneSmsNoConversations, style: palette.hintStyle)
-                : Column(
-                    children: [
-                      for (final conversation in _conversations)
-                        if (_selecting)
-                          _ConversationRow(
-                            key: ValueKey(
-                              'conversation-select-row-${conversation.threadId}',
-                            ),
-                            conversation: conversation,
-                            contactName: _contactNames[conversation.address],
-                            onTap: () =>
-                                _toggleSelected(conversation.threadId),
-                            selecting: true,
-                            selected: _selectedThreadIds.contains(
-                              conversation.threadId,
-                            ),
-                            onRowTap: () =>
-                                _toggleSelected(conversation.threadId),
-                          )
-                        else
-                          _SwipeToDelete(
-                            key: ValueKey(
-                              'conversation-swipe-${conversation.threadId}',
-                            ),
-                            deleteKey: ValueKey(
-                              'conversation-delete-${conversation.threadId}',
-                            ),
-                            onDelete: () => _deleteConversation(conversation),
-                            child: _ConversationRow(
-                              conversation: conversation,
-                              contactName: _contactNames[conversation.address],
-                              onTap: () => _openThread(conversation),
-                            ),
-                          ),
-                    ],
-                  ),
+            total: _conversations.length,
+            deleteKey: _smsCardDeleteKey,
           ),
+          if (_conversations.isEmpty)
+            _Surface(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+              child: Text(
+                l10n.phoneSmsNoConversations,
+                style: palette.hintStyle,
+              ),
+            )
+          else
+            for (final group in _smsDayGroups) ...[
+              _DaySection(
+                title: _callDayLabel(group.day, l10n),
+                children: [
+                  for (final (index, conversation)
+                      in group.conversations.indexed) ...[
+                    if (index > 0) const _CallRowDivider(indent: 66),
+                    if (_selecting)
+                      _ConversationRow(
+                        key: ValueKey(
+                          'conversation-select-row-${conversation.threadId}',
+                        ),
+                        conversation: conversation,
+                        contactName: _contactNames[conversation.address],
+                        onTap: () => _toggleSelected(conversation.threadId),
+                        selecting: true,
+                        selected: _selectedThreadIds.contains(
+                          conversation.threadId,
+                        ),
+                        onRowTap: () => _toggleSelected(conversation.threadId),
+                      )
+                    else
+                      _ConversationRow(
+                        conversation: conversation,
+                        contactName: _contactNames[conversation.address],
+                        expanded: _expandedThreadId == conversation.threadId,
+                        onToggle: () =>
+                            _toggleThreadExpanded(conversation.threadId),
+                        onDelete: () => _deleteConversation(conversation),
+                        onTap: () => _openThread(conversation),
+                      ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 14),
+            ],
         ],
       ],
     );
@@ -1682,14 +1851,12 @@ class _SectionCard extends StatelessWidget {
   const _SectionCard({
     required this.icon,
     required this.title,
-    this.badge,
     this.trailing,
     required this.child,
   });
 
   final IconData icon;
   final String title;
-  final int? badge;
   final Widget? trailing;
   final Widget child;
 
@@ -1726,119 +1893,14 @@ class _SectionCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (badge != null && badge! > 0) ...[
-                      const SizedBox(width: 8),
-                      _CountBadge(count: badge!),
-                    ],
                   ],
                 ),
               ),
-              if (trailing != null) ...[
-                const SizedBox(width: 8),
-                trailing!,
-              ],
+              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
             ],
           ),
           const SizedBox(height: 14),
           child,
-        ],
-      ),
-    );
-  }
-}
-
-class _SwipeToDelete extends StatefulWidget {
-  const _SwipeToDelete({
-    super.key,
-    required this.child,
-    required this.onDelete,
-    required this.deleteKey,
-  });
-
-  final Widget child;
-  final VoidCallback onDelete;
-  final Key deleteKey;
-
-  @override
-  State<_SwipeToDelete> createState() => _SwipeToDeleteState();
-}
-
-class _SwipeToDeleteState extends State<_SwipeToDelete> {
-  static const double _actionWidth = 60;
-
-  double _offset = 0;
-  bool _dragging = false;
-
-  void _handleDragStart(DragStartDetails details) {
-    setState(() => _dragging = true);
-  }
-
-  void _handleDragUpdate(DragUpdateDetails details) {
-    setState(() {
-      _offset = (_offset + details.delta.dx).clamp(-_actionWidth, 0.0);
-    });
-  }
-
-  void _handleDragEnd(DragEndDetails details) {
-    final velocity = details.primaryVelocity ?? 0;
-    final open =
-        velocity < -150 || (velocity <= 150 && _offset < -_actionWidth / 2);
-    setState(() {
-      _dragging = false;
-      _offset = open ? -_actionWidth : 0;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final palette = AppPalette.of(context);
-    final open = _offset < 0;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: Stack(
-        children: [
-          Positioned(
-            top: 0,
-            bottom: 0,
-            right: 0,
-            width: _actionWidth,
-            child: Material(
-              color: palette.solidDanger,
-              child: InkWell(
-                key: widget.deleteKey,
-                onTap: widget.onDelete,
-                child: Tooltip(
-                  message: l10n.phoneSmsDelete,
-                  child: const Center(
-                    child: Icon(
-                      Icons.delete_outline,
-                      size: 22,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          AnimatedContainer(
-            duration: _dragging
-                ? Duration.zero
-                : const Duration(milliseconds: 160),
-            curve: Curves.easeOut,
-            transform: Matrix4.translationValues(_offset, 0, 0),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragStart: _handleDragStart,
-              onHorizontalDragUpdate: _handleDragUpdate,
-              onHorizontalDragEnd: _handleDragEnd,
-              onTap: open ? () => setState(() => _offset = 0) : null,
-              child: IgnorePointer(
-                ignoring: open || _dragging,
-                child: ColoredBox(color: palette.surface, child: widget.child),
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -1870,8 +1932,15 @@ class _CallLogRow extends StatelessWidget {
     required this.entry,
     required this.contactName,
     required this.attribution,
-    required this.onTap,
-    required this.onLongPress,
+    required this.onToggle,
+    required this.onCallBack,
+    required this.onCopy,
+    required this.onAddContact,
+    required this.onEditContact,
+    required this.onBlock,
+    required this.onDelete,
+    this.blocked = false,
+    this.expanded = false,
     this.selecting = false,
     this.selected = false,
     this.onRowTap,
@@ -1880,8 +1949,15 @@ class _CallLogRow extends StatelessWidget {
   final CallLogEntry entry;
   final String? contactName;
   final PhoneAttribution? attribution;
-  final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final VoidCallback onToggle;
+  final VoidCallback onCallBack;
+  final VoidCallback onCopy;
+  final VoidCallback onAddContact;
+  final VoidCallback onEditContact;
+  final VoidCallback onBlock;
+  final VoidCallback onDelete;
+  final bool blocked;
+  final bool expanded;
   final bool selecting;
   final bool selected;
   final VoidCallback? onRowTap;
@@ -1890,98 +1966,216 @@ class _CallLogRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
-    final (icon, color, label) = switch (entry.type) {
-      CallLogEntry.typeOutgoing => (
-        Icons.call_made,
-        palette.link,
-        l10n.phoneSmsOutgoing,
-      ),
-      CallLogEntry.typeMissed => (
-        Icons.call_missed,
-        palette.danger,
-        l10n.phoneSmsMissed,
-      ),
-      CallLogEntry.typeRejected => (
-        Icons.call_end,
-        palette.danger,
-        l10n.phoneSmsMissed,
-      ),
-      CallLogEntry.typeBlocked => (
-        Icons.block,
-        palette.danger,
-        l10n.phoneSmsMissed,
-      ),
-      _ => (Icons.call_received, palette.link, l10n.phoneSmsIncoming),
+    final (icon, label) = switch (entry.type) {
+      CallLogEntry.typeOutgoing => (Icons.call_made, l10n.phoneSmsOutgoing),
+      CallLogEntry.typeMissed => (Icons.call_missed, l10n.phoneSmsMissed),
+      CallLogEntry.typeRejected => (Icons.call_end, l10n.phoneSmsMissed),
+      CallLogEntry.typeBlocked => (Icons.block, l10n.phoneSmsMissed),
+      _ => (Icons.call_received, l10n.phoneSmsIncoming),
     };
-    final parts = <String>[label];
-    if (contactName != null) parts.add(entry.number);
-    if (attribution != null) parts.add(attribution!.label);
-    parts.add(formatPhoneSmsTime(entry.date));
-    if (entry.duration > 0) parts.add(_formatDuration(entry.duration));
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: selecting ? onRowTap : null,
-      onLongPress: selecting ? null : onLongPress,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: palette.field,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 16, color: color),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    contactName ?? entry.number,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: palette.text,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    parts.join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: palette.mutedText),
-                  ),
-                ],
-              ),
-            ),
-            if (selecting)
-              _SelectCircle(
-                key: ValueKey('call-select-${entry.id}'),
-                selected: selected,
-              )
-            else
-              InkResponse(
-                key: ValueKey('call-callback-${entry.id}'),
-                radius: 20,
-                customBorder: const CircleBorder(),
-                onTap: onTap,
-                onLongPress: onLongPress,
-                child: Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: Icon(Icons.call, size: 17, color: palette.link),
+    final missed =
+        entry.type == CallLogEntry.typeMissed ||
+        entry.type == CallLogEntry.typeRejected ||
+        entry.type == CallLogEntry.typeBlocked;
+    final name = contactName ?? entry.number;
+    final parts = <String>[label, _formatClock(entry.date)];
+    if (attribution != null && attribution!.label.isNotEmpty) {
+      parts.add(attribution!.label);
+    }
+    final metaColor = missed
+        ? Color.lerp(palette.danger, palette.mutedText, 0.45)!
+        : palette.mutedText;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.zero,
+          onTap: selecting ? onRowTap : onToggle,
+          onLongPress: selecting ? null : onToggle,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
+            child: Row(
+              children: [
+                _CallAvatar(
+                  label: name,
+                  hasContact: contactName != null,
+                  icon: icon,
+                  missed: missed,
                 ),
-              ),
-          ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: -0.1,
+                                      color: missed
+                                          ? palette.danger
+                                          : palette.text,
+                                    ),
+                                  ),
+                                ),
+                                if (contactName != null) ...[
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    entry.number,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      height: 1.2,
+                                      color: palette.mutedText,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (!selecting) ...[
+                            const SizedBox(width: 6),
+                            if (entry.duration > 0) ...[
+                              Text(
+                                _formatDuration(entry.duration),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.2,
+                                  color: palette.mutedText,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                            ],
+                            InkResponse(
+                              key: ValueKey('call-callback-${entry.id}'),
+                              radius: 22,
+                              customBorder: const CircleBorder(),
+                              onTap: onCallBack,
+                              child: Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: Icon(
+                                  Icons.call,
+                                  size: 18,
+                                  color: palette.link,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Icon(icon, size: 13, color: metaColor),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              parts.join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.2,
+                                color: metaColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                if (selecting)
+                  _SelectCircle(
+                    key: ValueKey('call-select-${entry.id}'),
+                    selected: selected,
+                  )
+                else
+                  Icon(
+                    expanded ? Icons.expand_less : Icons.expand_more,
+                    size: 20,
+                    color: palette.mutedText,
+                  ),
+              ],
+            ),
+          ),
         ),
-      ),
+        if (expanded && !selecting) ...[
+          Divider(
+            height: 1,
+            thickness: 1,
+            indent: 14,
+            endIndent: 14,
+            color: palette.hairline,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _CallActionIcon(
+                  key: ValueKey('call-action-copy-${entry.id}'),
+                  icon: Icons.copy_outlined,
+                  tooltip: l10n.phoneSmsCopyNumber,
+                  color: palette.accent,
+                  onPressed: onCopy,
+                ),
+                const SizedBox(width: 8),
+                contactName == null
+                    ? _CallActionIcon(
+                        key: ValueKey('call-action-add-${entry.id}'),
+                        icon: Icons.person_add_alt_1_outlined,
+                        tooltip: l10n.phoneSmsAddContact,
+                        color: palette.accent,
+                        onPressed: onAddContact,
+                      )
+                    : _CallActionIcon(
+                        key: ValueKey('call-action-edit-${entry.id}'),
+                        icon: Icons.edit_outlined,
+                        tooltip: l10n.contactEdit,
+                        color: palette.accent,
+                        onPressed: onEditContact,
+                      ),
+                const SizedBox(width: 8),
+                _CallActionIcon(
+                  key: ValueKey('call-action-block-${entry.id}'),
+                  icon: blocked ? Icons.remove_circle_outline : Icons.block,
+                  tooltip: blocked ? l10n.phoneSmsUnblock : l10n.phoneSmsBlock,
+                  color: blocked ? palette.mutedText : palette.accent,
+                  onPressed: onBlock,
+                ),
+                const SizedBox(width: 8),
+                _CallActionIcon(
+                  key: ValueKey('call-action-delete-${entry.id}'),
+                  icon: Icons.delete_outline,
+                  tooltip: l10n.phoneSmsDelete,
+                  color: palette.danger,
+                  background: palette.dangerTint,
+                  onPressed: onDelete,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
+  }
+
+  String _formatClock(int milliseconds) {
+    final time = DateTime.fromMillisecondsSinceEpoch(milliseconds);
+    final hour = time.hour.toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
   }
 
   String _formatDuration(int seconds) {
@@ -1995,12 +2189,213 @@ class _CallLogRow extends StatelessWidget {
   }
 }
 
+class _CallActionIcon extends StatelessWidget {
+  const _CallActionIcon({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.color,
+    required this.onPressed,
+    this.background,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final Color color;
+  final Color? background;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: background ?? palette.field,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(11),
+          side: BorderSide(
+            color: background != null
+                ? color.withValues(alpha: 0.3)
+                : palette.outline.withValues(alpha: 0.35),
+          ),
+        ),
+        child: InkWell(
+          customBorder: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(11),
+          ),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 42,
+            height: 32,
+            child: Icon(icon, size: 18, color: color),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CallDay {
+  const _CallDay(this.day, this.entries);
+
+  final DateTime day;
+  final List<CallLogEntry> entries;
+}
+
+class _SmsDay {
+  const _SmsDay(this.day, this.conversations);
+
+  final DateTime day;
+  final List<SmsConversation> conversations;
+}
+
+class _DaySection extends StatelessWidget {
+  const _DaySection({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.1,
+              color: palette.textSecondary,
+            ),
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: palette.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: palette.outline.withValues(alpha: 0.7)),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(19),
+            child: Material(
+              color: palette.surface,
+              child: Column(mainAxisSize: MainAxisSize.min, children: children),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CallRowDivider extends StatelessWidget {
+  const _CallRowDivider({this.indent = 72});
+
+  final double indent;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Container(
+      height: 1,
+      margin: EdgeInsets.only(left: indent),
+      color: palette.outline.withValues(alpha: 0.45),
+    );
+  }
+}
+
+class _CallAvatar extends StatelessWidget {
+  const _CallAvatar({
+    required this.label,
+    required this.hasContact,
+    required this.icon,
+    required this.missed,
+  });
+
+  final String label;
+  final bool hasContact;
+  final IconData icon;
+  final bool missed;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    if (!hasContact) {
+      return Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: missed ? palette.dangerTint : palette.tint,
+          shape: BoxShape.circle,
+          border: Border.all(color: palette.outline.withValues(alpha: 0.5)),
+        ),
+        child: Icon(
+          icon,
+          size: 16,
+          color: missed ? palette.danger : palette.textSecondary,
+        ),
+      );
+    }
+    final base = _avatarTone(palette, label);
+    final foreground = base.computeLuminance() > 0.45
+        ? const Color(0xFF1B1B1B)
+        : const Color(0xFFFFFFFF);
+    return Container(
+      width: 38,
+      height: 38,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(base, Colors.white, 0.22)!, base],
+        ),
+      ),
+      child: Text(
+        _avatarInitial(label),
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: foreground,
+        ),
+      ),
+    );
+  }
+}
+
+/// 头像底色取自主题色，按名称稳定挑选，保证同一联系人颜色不变。
+Color _avatarTone(AppPalette palette, String label) {
+  final tones = <Color>[
+    palette.main,
+    palette.accent,
+    palette.link,
+    Color.lerp(palette.main, palette.accent, 0.5)!,
+    Color.lerp(palette.accent, palette.link, 0.5)!,
+  ];
+  return tones[label.hashCode.abs() % tones.length];
+}
+
+String _avatarInitial(String label) {
+  final trimmed = label.trim();
+  if (trimmed.isEmpty) return '#';
+  return trimmed.substring(0, 1).toUpperCase();
+}
+
 class _ConversationRow extends StatelessWidget {
   const _ConversationRow({
     super.key,
     required this.conversation,
     required this.contactName,
     required this.onTap,
+    this.expanded = false,
+    this.onToggle,
+    this.onDelete,
     this.selecting = false,
     this.selected = false,
     this.onRowTap,
@@ -2009,118 +2404,224 @@ class _ConversationRow extends StatelessWidget {
   final SmsConversation conversation;
   final String? contactName;
   final VoidCallback onTap;
+  final bool expanded;
+  final VoidCallback? onToggle;
+  final VoidCallback? onDelete;
   final bool selecting;
   final bool selected;
   final VoidCallback? onRowTap;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
     final unread = conversation.unread > 0;
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: selecting ? onRowTap : onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: palette.field,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(Icons.sms_outlined, size: 16, color: palette.accent),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          contactName ??
-                              (conversation.address.isEmpty
-                                  ? '—'
-                                  : conversation.address),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: palette.text,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        formatPhoneSmsTime(conversation.date),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: palette.mutedText,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
+    final name =
+        contactName ??
+        (conversation.address.isEmpty ? '—' : conversation.address);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: selecting ? onRowTap : onTap,
+          onLongPress: selecting ? null : onToggle,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 11, 4, 11),
+            child: Row(
+              children: [
+                _ConversationAvatar(
+                  label: name,
+                  hasContact: contactName != null,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          conversation.snippet,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.35,
-                            color: unread
-                                ? palette.text
-                                : palette.textSecondary,
-                          ),
-                        ),
-                      ),
-                      if (unread) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          constraints: const BoxConstraints(minWidth: 18),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: palette.solidDanger,
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          child: Text(
-                            '${conversation.unread}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.1,
+                                color: palette.text,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Text(
+                            formatPhoneSmsTime(conversation.date),
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.2,
+                              color: palette.mutedText,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              conversation.snippet,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.35,
+                                color: unread
+                                    ? palette.text
+                                    : palette.textSecondary,
+                              ),
+                            ),
+                          ),
+                          if (unread) ...[
+                            const SizedBox(width: 8),
+                            _UnreadBadge(count: conversation.unread),
+                          ],
+                        ],
+                      ),
                     ],
                   ),
-                ],
-              ),
-            ),
-            if (selecting)
-              _SelectCircle(
-                key: ValueKey(
-                  'conversation-select-${conversation.threadId}',
                 ),
-                selected: selected,
-              ),
-          ],
+                if (selecting)
+                  _SelectCircle(
+                    key: ValueKey(
+                      'conversation-select-${conversation.threadId}',
+                    ),
+                    selected: selected,
+                  )
+                else
+                  InkResponse(
+                    key: ValueKey(
+                      'conversation-expand-${conversation.threadId}',
+                    ),
+                    radius: 22,
+                    customBorder: const CircleBorder(),
+                    onTap: onToggle,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(
+                        expanded ? Icons.expand_less : Icons.expand_more,
+                        size: 20,
+                        color: palette.mutedText,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (expanded && !selecting) ...[
+          Divider(
+            height: 1,
+            thickness: 1,
+            indent: 14,
+            endIndent: 14,
+            color: palette.hairline,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _CallActionIcon(
+                  key: ValueKey('conversation-delete-${conversation.threadId}'),
+                  icon: Icons.delete_outline,
+                  tooltip: l10n.phoneSmsDelete,
+                  color: palette.danger,
+                  background: palette.dangerTint,
+                  onPressed: onDelete!,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ConversationAvatar extends StatelessWidget {
+  const _ConversationAvatar({required this.label, required this.hasContact});
+
+  final String label;
+  final bool hasContact;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    if (!hasContact) {
+      return Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: palette.tint,
+          shape: BoxShape.circle,
+          border: Border.all(color: palette.outline.withValues(alpha: 0.5)),
+        ),
+        child: Icon(Icons.sms_outlined, size: 19, color: palette.textSecondary),
+      );
+    }
+    final base = _avatarTone(palette, label);
+    final foreground = base.computeLuminance() > 0.45
+        ? const Color(0xFF1B1B1B)
+        : const Color(0xFFFFFFFF);
+    return Container(
+      width: 42,
+      height: 42,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(base, Colors.white, 0.22)!, base],
+        ),
+      ),
+      child: Text(
+        _avatarInitial(label),
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: foreground,
+        ),
+      ),
+    );
+  }
+}
+
+class _UnreadBadge extends StatelessWidget {
+  const _UnreadBadge({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Container(
+      constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: palette.accent,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Text(
+        '$count',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 11,
+          height: 1.1,
+          fontWeight: FontWeight.w700,
+          color: palette.onAccent,
         ),
       ),
     );
@@ -2154,6 +2655,106 @@ class _RecipientDialogState extends State<_RecipientDialog> {
     Navigator.pop(context, normalized);
   }
 
+  Future<void> _pickFromContacts() async {
+    final l10n = AppLocalizations.of(context);
+    final palette = AppPalette.of(context);
+    List<ContactEntry> contacts = const [];
+    var failed = false;
+    try {
+      contacts = await const ContactsService().listContacts();
+    } on Exception {
+      failed = true;
+    }
+    if (!mounted) return;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: palette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) {
+        final entries = [
+          for (final contact in contacts)
+            for (final phone in contact.phones)
+              (contact: contact, phone: phone),
+        ];
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.6,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 8, 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.contacts,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: palette.text,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(Icons.close, color: palette.mutedText),
+                        onPressed: () => Navigator.pop(sheetContext),
+                      ),
+                    ],
+                  ),
+                ),
+                if (entries.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                    child: Text(
+                      failed ? l10n.contactsLoadFailed : l10n.contactsEmpty,
+                      style: TextStyle(color: palette.mutedText),
+                    ),
+                  )
+                else
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: entries.length,
+                      itemBuilder: (context, index) {
+                        final entry = entries[index];
+                        final contact = entry.contact;
+                        return ListTile(
+                          leading: _ContactPickerAvatar(
+                            label: contact.displayName,
+                          ),
+                          title: Text(
+                            contact.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: palette.text),
+                          ),
+                          subtitle: Text(
+                            entry.phone,
+                            style: TextStyle(color: palette.textSecondary),
+                          ),
+                          onTap: () => Navigator.pop(sheetContext, entry.phone),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked != null && mounted) {
+      _controller.text = picked;
+      setState(() => _error = null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -2184,6 +2785,11 @@ class _RecipientDialogState extends State<_RecipientDialog> {
           hintText: l10n.phoneSmsRecipient,
           hintStyle: TextStyle(fontSize: 13.5, color: palette.mutedText),
           errorText: _error,
+          suffixIcon: IconButton(
+            icon: Icon(Icons.contacts_outlined, color: palette.mutedText),
+            tooltip: l10n.contacts,
+            onPressed: _pickFromContacts,
+          ),
           filled: true,
           fillColor: palette.field,
           contentPadding: const EdgeInsets.symmetric(
@@ -2226,6 +2832,35 @@ class _RecipientDialogState extends State<_RecipientDialog> {
           child: Text(l10n.confirm),
         ),
       ],
+    );
+  }
+}
+
+class _ContactPickerAvatar extends StatelessWidget {
+  const _ContactPickerAvatar({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final trimmed = label.trim();
+    final initial = trimmed.isEmpty
+        ? '#'
+        : trimmed.substring(0, 1).toUpperCase();
+    return Container(
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: palette.tint, shape: BoxShape.circle),
+      child: Text(
+        initial,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: palette.accent,
+        ),
+      ),
     );
   }
 }
@@ -2335,5 +2970,3 @@ class _CenteredMessage extends StatelessWidget {
     );
   }
 }
-
-enum _UnsavedCallAction { callBack, save }

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import 'app_theme.dart';
 import 'phone_attribution.dart';
 
 class PhoneSmsService {
@@ -146,6 +147,27 @@ class PhoneSmsService {
     channel.setMethodCallHandler(
       handler == null ? null : (call) async => handler(call),
     );
+  }
+
+  /// Pushes the active palette to the native in-call screen so it can follow
+  /// the app theme. Fire-and-forget; failures (e.g. engine detached, tests)
+  /// are ignored.
+  static Future<void> syncInCallTheme(AppPalette palette) async {
+    if (!isSupportedPlatform) return;
+    String hex(Color color) =>
+        '#${color.toARGB32().toRadixString(16).padLeft(8, '0')}';
+    try {
+      await channel.invokeMethod<void>('setThemeColors', {
+        'main': hex(palette.main),
+        'heroEnd': hex(palette.heroEnd),
+        'onMain': hex(palette.onMain),
+        'accent': hex(palette.accent),
+        'onAccent': hex(palette.onAccent),
+        'danger': hex(palette.danger),
+      });
+    } on Exception catch (error) {
+      debugPrint('Could not sync the in-call theme: $error');
+    }
   }
 }
 

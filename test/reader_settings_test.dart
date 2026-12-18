@@ -78,6 +78,23 @@ void main() {
       expect(saved.lineSpacingIndex, index);
       expect(saved.fontSize, NovelService.minFontSize);
     }
+
+    final flush = find.byKey(const ValueKey('reader-indent-flush'));
+    final indent = find.byKey(const ValueKey('reader-indent-on'));
+    expect(flush, findsOneWidget);
+    expect(indent, findsOneWidget);
+    expect(await NovelService.loadFirstLineIndent(), isTrue);
+    expect(tester.getSemantics(indent), isSemantics(isSelected: true));
+    expect(tester.getSemantics(flush), isSemantics(isSelected: false));
+
+    await tap(tester, flush);
+    expect((await ReaderSettings.load()).firstLineIndent, isFalse);
+    expect(await NovelService.loadFirstLineIndent(), isFalse);
+    expect(tester.getSemantics(flush), isSemantics(isSelected: true));
+
+    await tap(tester, indent);
+    expect((await ReaderSettings.load()).firstLineIndent, isTrue);
+    expect(tester.getSemantics(indent), isSemantics(isSelected: true));
   });
 
   testWidgets('外观面板单独设置翻页方式和四种背景', (tester) async {
@@ -87,11 +104,18 @@ void main() {
     expect(find.text('行距'), findsNothing);
 
     await tap(tester, find.text('上下滑动'));
+    expect((await ReaderSettings.load()).pageTurnMode, 1);
+    await tap(tester, find.text('仿真翻页'));
+    expect((await ReaderSettings.load()).pageTurnMode, 2);
+    expect(
+      tester.getSemantics(find.text('仿真翻页')),
+      isSemantics(isSelected: true),
+    );
     for (final index in [1, 2, 3, 0]) {
       await tap(tester, find.byKey(ValueKey('reader-theme-$index')));
       final saved = await ReaderSettings.load();
       expect(saved.themeIndex, index);
-      expect(saved.pageTurnMode, 1);
+      expect(saved.pageTurnMode, 2);
       expect(
         tester.widget<Text>(find.text('外观')).style?.color,
         saved.theme.text,
@@ -101,11 +125,33 @@ void main() {
     expect((await ReaderSettings.load()).pageTurnMode, 0);
   });
 
+  test('仿真翻页档位被限制在有效范围内', () {
+    expect(const ReaderSettings().copyWith(pageTurnMode: 9).pageTurnMode, 2);
+    expect(const ReaderSettings().copyWith(pageTurnMode: -1).pageTurnMode, 0);
+    expect(const ReaderSettings().copyWith(pageTurnMode: 2).pageTurnMode, 2);
+  });
+
+  test('首行缩进默认开启并可单独保存', () async {
+    expect(const ReaderSettings().firstLineIndent, isTrue);
+    expect(await NovelService.loadFirstLineIndent(), isTrue);
+    await NovelService.saveFirstLineIndent(false);
+    expect((await ReaderSettings.load()).firstLineIndent, isFalse);
+    await const ReaderSettings(
+      firstLineIndent: false,
+    ).saveChanges(const ReaderSettings());
+    expect((await ReaderSettings.load()).firstLineIndent, isFalse);
+    await const ReaderSettings().saveChanges(
+      const ReaderSettings(firstLineIndent: false),
+    );
+    expect((await ReaderSettings.load()).firstLineIndent, isTrue);
+  });
+
   testWidgets('阅读设置恢复所有默认值并保存', (tester) async {
     await const ReaderSettings(
       fontSize: 23,
       lineSpacingIndex: 2,
       pageTurnMode: 1,
+      firstLineIndent: false,
       themeIndex: 3,
     ).saveChanges(const ReaderSettings());
     await openSettings(tester, ReaderSettingsSection.all);
@@ -116,6 +162,7 @@ void main() {
     expect(saved.fontSize, NovelService.defaultFontSize);
     expect(saved.lineSpacingIndex, 1);
     expect(saved.pageTurnMode, 0);
+    expect(saved.firstLineIndent, isTrue);
     expect(saved.themeIndex, 0);
     expect(tester.widget<Slider>(find.byType(Slider)).value, saved.fontSize);
     expect(

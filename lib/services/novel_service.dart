@@ -78,6 +78,7 @@ class NovelService {
   static const String _fontSizeKey = 'novel_reader_font_size';
   static const String _themeKey = 'novel_reader_theme';
   static const String _lineSpacingKey = 'novel_reader_line_spacing';
+  static const String _firstLineIndentKey = 'novel_reader_first_line_indent';
   static const String _pageTurnKey = 'novel_reader_page_turn';
 
   /// 章节标题：第X章/节/回/卷，以及常见的非编号章节。
@@ -87,7 +88,7 @@ class NovelService {
     multiLine: true,
   );
 
-  /// 列出用户导入的 txt（按导入时间从新到旧）。
+  /// 列出用户导入的 txt（按导入时间从旧到新，新添加的排在后面）。
   static Future<List<NovelBook>> listBooks() async {
     try {
       final paths = await NovelFileStore.listFiles();
@@ -108,9 +109,22 @@ class NovelService {
   static NovelBook _bookFromFile(String path) {
     final fileName = path.split(RegExp(r'[/\\]')).last;
     final baseName = _stripExtension(fileName);
-    final parts = baseName.split('_');
-    final title = parts.first.trim();
-    final author = parts.length > 1 ? parts.sublist(1).join('_').trim() : '';
+    final quoted = RegExp(r'《([^《》]*)》').firstMatch(baseName);
+    String title;
+    String author;
+    if (quoted != null && quoted.group(1)!.trim().isNotEmpty) {
+      // 书名号内的书名可能包含 '_'，优先整体提取，剩余部分作为作者。
+      title = quoted.group(0)!.trim();
+      author = baseName
+          .replaceRange(quoted.start, quoted.end, '')
+          .replaceFirst(RegExp(r'作者\s*[:：]?'), '')
+          .replaceFirst(RegExp(r'^[_\-—\s]+|[_\-—\s]+$'), '')
+          .trim();
+    } else {
+      final parts = baseName.split('_');
+      title = parts.first.trim();
+      author = parts.length > 1 ? parts.sublist(1).join('_').trim() : '';
+    }
     return NovelBook(
       id: 'file:$path',
       path: path,
@@ -134,6 +148,16 @@ class NovelService {
       await NovelFileStore.deleteFile(book.path);
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_progressKey(book.id));
+      if (prefs.getString(_lastReadKey) == book.id) {
+        await prefs.remove(_lastReadKey);
+      }
+      final replaced = prefs.getStringList(_replacedReadKey);
+      if (replaced != null && replaced.contains(book.id)) {
+        await prefs.setStringList(
+          _replacedReadKey,
+          replaced.where((id) => id != book.id).toList(),
+        );
+      }
       return null;
     } on Object catch (error) {
       return '$error';
@@ -159,6 +183,39 @@ class NovelService {
   }
 
   static String _progressKey(String bookId) => 'novel_progress_$bookId';
+
+  static const String _lastReadKey = 'novel_last_read_book_id';
+  static const String _replacedReadKey = 'novel_replaced_read_ids';
+
+  /// 记录最近一次打开的书籍，供书架顶部主卡展示。
+  /// 被替换下来的上一本当前阅读书记录在替换列表最前，回到书架时排在书架最前面。
+  static Future<void> saveLastReadBookId(String bookId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final previous = prefs.getString(_lastReadKey);
+    final replaced = prefs.getStringList(_replacedReadKey) ?? const <String>[];
+    final next = <String>[];
+    if (previous != null && previous != bookId) {
+      next.add(previous);
+    }
+    for (final id in replaced) {
+      if (id != bookId && !next.contains(id)) {
+        next.add(id);
+      }
+    }
+    await prefs.setStringList(_replacedReadKey, next);
+    await prefs.setString(_lastReadKey, bookId);
+  }
+
+  static Future<String?> loadLastReadBookId() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_lastReadKey);
+  }
+
+  /// 被替换下来的阅读书 id，按最近替换的在前排列。
+  static Future<List<String>> loadReplacedReadBookIds() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_replacedReadKey) ?? const <String>[];
+  }
 
   static Future<NovelProgress?> loadProgress(String bookId) async {
     final prefs = await SharedPreferences.getInstance();
@@ -244,7 +301,18 @@ class NovelService {
     await prefs.setInt(_lineSpacingKey, index);
   }
 
-  /// 翻页方式：0 左右滑动、1 上下滑动。
+  /// 段落首行是否缩进两字；未保存过时默认缩进。
+  static Future<bool> loadFirstLineIndent() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_firstLineIndentKey) ?? true;
+  }
+
+  static Future<void> saveFirstLineIndent(bool indent) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_firstLineIndentKey, indent);
+  }
+
+  /// 翻页方式：0 左右滑动、1 上下滑动、2 仿真翻页。
   static Future<int> loadPageTurnMode() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getInt(_pageTurnKey) ?? 0;

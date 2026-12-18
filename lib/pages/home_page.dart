@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:intaroado/services/contacts_service.dart';
@@ -22,8 +21,6 @@ class _HomePageState extends State<HomePage>
   final Set<int> _visitedTabs = {0};
   late final AnimationController _tabController;
   double _tabFrom = 0;
-  final GlobalKey<NovelShelfPageState> _novelShelfKey =
-      GlobalKey<NovelShelfPageState>();
 
   @override
   void initState() {
@@ -79,10 +76,6 @@ class _HomePageState extends State<HomePage>
     _tabController.forward(from: 0);
   }
 
-  void _importNovel() {
-    _novelShelfKey.currentState?.importBooks();
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -97,9 +90,8 @@ class _HomePageState extends State<HomePage>
     final List<Widget> pages = [
       const PhoneSmsPage(),
       const MinePage(),
-      NovelShelfPage(key: _novelShelfKey),
+      const NovelShelfPage(),
     ];
-    final showImport = _currentIndex == 2 && !kIsWeb;
     final navItems = [
       ProtrudingNavItem(
         key: const ValueKey('nav-phone-sms'),
@@ -127,50 +119,28 @@ class _HomePageState extends State<HomePage>
         systemNavigationBarIconBrightness: onMain,
       ),
       child: Scaffold(
-        body: Stack(
-          children: [
-            Positioned.fill(
-              child: SafeArea(
-                bottom: false,
-                child: ColoredBox(
-                  color: palette.bg,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      for (var i = 0; i < pages.length; i++)
-                        if (_visitedTabs.contains(i))
-                          Positioned.fill(
-                            key: ValueKey('tab-page-$i'),
-                            child: Offstage(
-                              offstage: i != _currentIndex,
-                              child: TickerMode(
-                                enabled: i == _currentIndex,
-                                child: pages[i],
-                              ),
-                            ),
-                          ),
-                    ],
-                  ),
-                ),
-              ),
+        body: SafeArea(
+          bottom: false,
+          child: ColoredBox(
+            color: palette.bg,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                for (var i = 0; i < pages.length; i++)
+                  if (_visitedTabs.contains(i))
+                    Positioned.fill(
+                      key: ValueKey('tab-page-$i'),
+                      child: Offstage(
+                        offstage: i != _currentIndex,
+                        child: TickerMode(
+                          enabled: i == _currentIndex,
+                          child: pages[i],
+                        ),
+                      ),
+                    ),
+              ],
             ),
-            if (showImport)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 30,
-                child: Center(
-                  child: FloatingActionButton(
-                    heroTag: 'novel-import',
-                    tooltip: l10n.novelImport,
-                    backgroundColor: palette.main,
-                    foregroundColor: palette.onMain,
-                    onPressed: _importNovel,
-                    child: const Icon(Icons.add),
-                  ),
-                ),
-              ),
-          ],
+          ),
         ),
         bottomNavigationBar: AnimatedBuilder(
           animation: _tabController,

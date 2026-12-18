@@ -259,6 +259,21 @@ class MainActivity : FlutterActivity() {
                         result.success(pendingDialNumber)
                         pendingDialNumber = null
                     }
+                    "setThemeColors" -> {
+                        val args = call.arguments as? Map<*, *>
+                        InCallTheme.save(
+                            this,
+                            mapOf(
+                                "main" to args?.get("main") as? String,
+                                "heroEnd" to args?.get("heroEnd") as? String,
+                                "onMain" to args?.get("onMain") as? String,
+                                "accent" to args?.get("accent") as? String,
+                                "onAccent" to args?.get("onAccent") as? String,
+                                "danger" to args?.get("danger") as? String,
+                            ),
+                        )
+                        result.success(null)
+                    }
                     "takePendingOpen" -> {
                         result.success(pendingOpenRoute)
                         pendingOpenRoute = null

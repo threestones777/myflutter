@@ -19,6 +19,9 @@ class PhoneAttribution {
 
   String get label {
     if (province.isEmpty) return carrier;
+    if (carrier.isEmpty) {
+      return city.isEmpty || city == province ? province : '$province $city';
+    }
     if (city.isEmpty || city == province) return '$province $carrier';
     return '$province $city $carrier';
   }

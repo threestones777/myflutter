@@ -71,6 +71,7 @@ class ReaderSettings {
     this.fontSize = NovelService.defaultFontSize,
     this.lineSpacingIndex = 1,
     this.pageTurnMode = 0,
+    this.firstLineIndent = true,
     this.themeIndex = 0,
   });
 
@@ -80,6 +81,9 @@ class ReaderSettings {
   final double fontSize;
   final int lineSpacingIndex;
   final int pageTurnMode;
+
+  /// 段落首行是否缩进两字。
+  final bool firstLineIndent;
   final int themeIndex;
 
   ReaderTheme get theme => readerThemes[themeIndex];
@@ -90,6 +94,7 @@ class ReaderSettings {
     double? fontSize,
     int? lineSpacingIndex,
     int? pageTurnMode,
+    bool? firstLineIndent,
     int? themeIndex,
   }) {
     return ReaderSettings(
@@ -100,7 +105,8 @@ class ReaderSettings {
         0,
         _lineHeights.length - 1,
       ),
-      pageTurnMode: (pageTurnMode ?? this.pageTurnMode).clamp(0, 1),
+      pageTurnMode: (pageTurnMode ?? this.pageTurnMode).clamp(0, 2),
+      firstLineIndent: firstLineIndent ?? this.firstLineIndent,
       themeIndex: (themeIndex ?? this.themeIndex).clamp(
         0,
         readerThemes.length - 1,
@@ -114,6 +120,7 @@ class ReaderSettings {
       fontSize: await NovelService.loadFontSize(),
       lineSpacingIndex: await NovelService.loadLineSpacingIndex(),
       pageTurnMode: await NovelService.loadPageTurnMode(),
+      firstLineIndent: await NovelService.loadFirstLineIndent(),
       themeIndex: await NovelService.loadThemeIndex(),
     );
   }
@@ -125,6 +132,8 @@ class ReaderSettings {
         NovelService.saveLineSpacingIndex(lineSpacingIndex),
       if (pageTurnMode != previous.pageTurnMode)
         NovelService.savePageTurnMode(pageTurnMode),
+      if (firstLineIndent != previous.firstLineIndent)
+        NovelService.saveFirstLineIndent(firstLineIndent),
       if (themeIndex != previous.themeIndex)
         NovelService.saveThemeIndex(themeIndex),
     ]);
@@ -175,6 +184,7 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
     if (next.fontSize == _settings.fontSize &&
         next.lineSpacingIndex == _settings.lineSpacingIndex &&
         next.pageTurnMode == _settings.pageTurnMode &&
+        next.firstLineIndent == _settings.firstLineIndent &&
         next.themeIndex == _settings.themeIndex) {
       return;
     }
@@ -236,6 +246,10 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
                   _settings.lineSpacingIndex,
                   (i) => _update(_settings.copyWith(lineSpacingIndex: i)),
                 ),
+                const SizedBox(height: 20),
+                _label(l10n.novelFirstLineIndent),
+                const SizedBox(height: 10),
+                _indentChoices(l10n),
               ],
               if (section == ReaderSettingsSection.all)
                 const SizedBox(height: 24),
@@ -243,7 +257,11 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
                 _label(l10n.novelPageTurn),
                 const SizedBox(height: 10),
                 _choices(
-                  [l10n.novelPageTurnHorizontal, l10n.novelPageTurnVertical],
+                  [
+                    l10n.novelPageTurnHorizontal,
+                    l10n.novelPageTurnVertical,
+                    l10n.novelPageTurnSimulation,
+                  ],
                   _settings.pageTurnMode,
                   (i) => _update(_settings.copyWith(pageTurnMode: i)),
                 ),
@@ -319,6 +337,109 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
           ),
         ),
         step(Icons.add, 2),
+      ],
+    );
+  }
+
+  Widget _indentChoices(AppLocalizations l10n) {
+    Widget option({
+      required Key key,
+      required bool indented,
+      required bool selected,
+      required String label,
+      required VoidCallback onTap,
+    }) {
+      final color = selected ? _theme.accent : _theme.text;
+      Widget bar(double width, {double indent = 0}) {
+        return Container(
+          margin: EdgeInsets.only(left: indent, bottom: 3),
+          width: width,
+          height: 2,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: selected ? 0.9 : 0.65),
+            borderRadius: BorderRadius.circular(1),
+          ),
+        );
+      }
+
+      return Expanded(
+        child: Semantics(
+          selected: selected,
+          button: true,
+          child: InkWell(
+            key: key,
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+              decoration: BoxDecoration(
+                color: selected
+                    ? _theme.accent.withValues(alpha: 0.12)
+                    : _theme.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: selected
+                      ? _theme.accent
+                      : _theme.text.withValues(alpha: 0.14),
+                  width: selected ? 1.5 : 1,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 28,
+                    height: 18,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        bar(
+                          indented ? 13 : 22,
+                          indent: indented ? 8 : 0,
+                        ),
+                        bar(22),
+                        bar(22),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      spacing: 10,
+      children: [
+        option(
+          key: const ValueKey<String>('reader-indent-flush'),
+          indented: false,
+          selected: !_settings.firstLineIndent,
+          label: l10n.novelFirstLineFlush,
+          onTap: () => _update(_settings.copyWith(firstLineIndent: false)),
+        ),
+        option(
+          key: const ValueKey<String>('reader-indent-on'),
+          indented: true,
+          selected: _settings.firstLineIndent,
+          label: l10n.novelFirstLineIndentOn,
+          onTap: () => _update(_settings.copyWith(firstLineIndent: true)),
+        ),
       ],
     );
   }

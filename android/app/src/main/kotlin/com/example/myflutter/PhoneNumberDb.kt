@@ -42,11 +42,14 @@ internal data class PhoneCityCatalog(
 
 internal object PhoneNumberDb {
     private const val PHONE_DAT = "phone_location/phone.dat"
+    private const val PATCH_DAT = "phone_location/patch.dat"
     private const val CITIES_JSON = "phone_location/cities.json"
     private val areaCodePattern = Regex("^0\\d{2,3}$")
 
     private var phoneData: PhoneData? = null
+    private var patchData: PhoneData? = null
     private var phoneDataFailed = false
+    private var patchDataFailed = false
     private var catalogCache: PhoneCityCatalog? = null
 
     @Synchronized
@@ -67,23 +70,38 @@ internal object PhoneNumberDb {
     fun warmUp(context: Context) {
         catalog(context)
         phoneData(context)
+        patchData(context)
     }
 
     fun mobileCity(context: Context, prefix7: String): String? {
         if (prefix7.length != 7 || prefix7[0] != '1') return null
-        val database = phoneData(context) ?: return null
-        return try {
-            database.lookupCityId(prefix7)
-        } catch (_: Exception) {
-            null
-        }
+        return lookup(context, prefix7) { it.lookupCityId(prefix7) }
     }
 
     fun mobileAttribution(context: Context, prefix7: String): PhoneAttributionInfo? {
         if (prefix7.length != 7 || prefix7[0] != '1') return null
-        val database = phoneData(context) ?: return null
+        return lookup(context, prefix7) { it.lookupAttribution(prefix7) }
+    }
+
+    /// Queries the bundled database first, then the patch database with
+    /// segments that are missing upstream (see tool/generate_phone_patch.py).
+    private fun <T> lookup(
+        context: Context,
+        prefix7: String,
+        query: (PhoneData) -> T?,
+    ): T? {
+        val database = phoneData(context)
+        val found = database?.let {
+            try {
+                query(it)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (found != null) return found
+        val patch = patchData(context) ?: return null
         return try {
-            database.lookupAttribution(prefix7)
+            query(patch)
         } catch (_: Exception) {
             null
         }
@@ -113,6 +131,23 @@ internal object PhoneNumberDb {
             loaded
         } catch (_: Exception) {
             phoneDataFailed = true
+            null
+        }
+    }
+
+    @Synchronized
+    private fun patchData(context: Context): PhoneData? {
+        patchData?.let { return it }
+        if (patchDataFailed) return null
+        return try {
+            val loaded = PhoneData(
+                context.assets.open(PATCH_DAT).use { it.readBytes() },
+            )
+            patchData = loaded
+            loaded
+        } catch (_: Exception) {
+            // The patch is optional; older builds may not ship it.
+            patchDataFailed = true
             null
         }
     }

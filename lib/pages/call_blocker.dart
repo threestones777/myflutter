@@ -931,7 +931,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: palette.surface,
+        color: palette.surface.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(16),
       ),
       child: TabBar(
@@ -939,11 +939,24 @@ class _CallBlockerPageState extends State<CallBlockerPage>
         dividerColor: Colors.transparent,
         indicatorSize: TabBarIndicatorSize.tab,
         indicator: BoxDecoration(
-          color: palette.main,
+          color: palette.isDark
+              ? palette.onMain.withValues(alpha: 0.22)
+              : palette.surface,
           borderRadius: BorderRadius.circular(13),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(
+                alpha: palette.isDark ? 0.26 : 0.06,
+              ),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
-        labelColor: palette.onMain,
-        unselectedLabelColor: palette.textSecondary,
+        labelColor: palette.isDark ? palette.onMain : palette.text,
+        unselectedLabelColor: palette.isDark
+            ? palette.onMain.withValues(alpha: 0.62)
+            : palette.textSecondary,
         labelStyle: const TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
@@ -981,7 +994,6 @@ class _CallBlockerPageState extends State<CallBlockerPage>
   }
 
   Widget _buildNumbersTab(AppLocalizations l10n) {
-    final palette = AppPalette.of(context);
     final sms = _mode == _BlockerMode.sms;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -1004,7 +1016,10 @@ class _CallBlockerPageState extends State<CallBlockerPage>
             onPressed: _addPrefix,
           ),
           child: _prefixes.isEmpty
-              ? Text(l10n.callBlockerNoPrefixes, style: palette.hintStyle)
+              ? _EmptyHint(
+                  icon: Icons.segment,
+                  text: l10n.callBlockerNoPrefixes,
+                )
               : Column(
                   children: [
                     for (final prefix in _prefixes)
@@ -1027,7 +1042,10 @@ class _CallBlockerPageState extends State<CallBlockerPage>
             onPressed: _addExactNumber,
           ),
           child: _exact.isEmpty
-              ? Text(l10n.callBlockerNoNumbers, style: palette.hintStyle)
+              ? _EmptyHint(
+                  icon: Icons.phone_outlined,
+                  text: l10n.callBlockerNoNumbers,
+                )
               : Column(
                   children: [
                     for (final number in _exact)
@@ -1065,7 +1083,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
                   height: 36,
                   decoration: BoxDecoration(
                     color: palette.tint,
-                    borderRadius: BorderRadius.circular(11),
+                    shape: BoxShape.circle,
                   ),
                   child: Icon(
                     Icons.sms_failed_outlined,
@@ -1114,7 +1132,6 @@ class _CallBlockerPageState extends State<CallBlockerPage>
   }
 
   Widget _buildKeywordsTab(AppLocalizations l10n) {
-    final palette = AppPalette.of(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
@@ -1129,7 +1146,10 @@ class _CallBlockerPageState extends State<CallBlockerPage>
             onPressed: _addKeyword,
           ),
           child: _keywords.isEmpty
-              ? Text(l10n.callBlockerNoKeywords, style: palette.hintStyle)
+              ? _EmptyHint(
+                  icon: Icons.shield_outlined,
+                  text: l10n.callBlockerNoKeywords,
+                )
               : Column(
                   children: [
                     for (final keyword in _keywords)
@@ -1396,8 +1416,8 @@ class _CallBlockerPageState extends State<CallBlockerPage>
       deleteIcon: Icon(Icons.close, size: 14, color: palette.textSecondary),
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      backgroundColor: palette.tint,
-      side: BorderSide.none,
+      backgroundColor: palette.field,
+      side: BorderSide(color: palette.outline.withValues(alpha: 0.35)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       padding: const EdgeInsets.symmetric(horizontal: 4),
     );
@@ -1750,7 +1770,7 @@ class _SectionCard extends StatelessWidget {
                 height: 36,
                 decoration: BoxDecoration(
                   color: palette.tint,
-                  borderRadius: BorderRadius.circular(11),
+                  shape: BoxShape.circle,
                 ),
                 child: Icon(icon, size: 19, color: palette.accent),
               ),
@@ -1976,11 +1996,11 @@ class _EmptyHint extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 18),
+        padding: const EdgeInsets.symmetric(vertical: 22),
         child: Column(
           children: [
-            Icon(icon, size: 26, color: palette.mutedText),
-            const SizedBox(height: 8),
+            Icon(icon, size: 30, color: palette.mutedText),
+            const SizedBox(height: 10),
             Text(text, textAlign: TextAlign.center, style: palette.hintStyle),
           ],
         ),
@@ -2004,19 +2024,17 @@ class _NumberRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(12, 5, 4, 5),
+      decoration: BoxDecoration(
+        color: palette.field,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.outline.withValues(alpha: 0.3)),
+      ),
       child: Row(
         children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: palette.field,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(icon, size: 15, color: palette.textSecondary),
-          ),
+          Icon(icon, size: 16, color: palette.textSecondary),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -2035,7 +2053,7 @@ class _NumberRow extends StatelessWidget {
             tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
             style: IconButton.styleFrom(
               foregroundColor: palette.mutedText,
-              minimumSize: const Size(32, 32),
+              minimumSize: const Size(34, 34),
               padding: EdgeInsets.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),

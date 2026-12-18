@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,6 +10,7 @@ import './pages/theme_provider.dart';
 import './pages/home_page.dart';
 import 'pages/splash_screen.dart';
 import 'services/app_theme.dart';
+import 'services/phone_sms_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,6 +51,8 @@ class MyApp extends StatelessWidget {
           theme: buildAppTheme(themeProvider.dayPalette),
           darkTheme: buildAppTheme(themeProvider.nightPalette),
           themeMode: themeProvider.mode,
+          builder: (context, child) =>
+              _InCallThemeSync(child: child ?? const SizedBox.shrink()),
           initialRoute: '/splash', // 设置初始路由为启动页
           routes: {
             '/splash': (context) => SplashScreen(), // 添加启动页路由
@@ -56,5 +61,30 @@ class MyApp extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// Sends the effective palette to the native in-call screen whenever it
+/// changes (theme switch, day/night switch), so native UI follows the theme.
+class _InCallThemeSync extends StatefulWidget {
+  const _InCallThemeSync({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_InCallThemeSync> createState() => _InCallThemeSyncState();
+}
+
+class _InCallThemeSyncState extends State<_InCallThemeSync> {
+  AppPalette? _synced;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    if (!identical(palette, _synced)) {
+      _synced = palette;
+      unawaited(PhoneSmsService.syncInCallTheme(palette));
+    }
+    return widget.child;
   }
 }

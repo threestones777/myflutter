@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
+import 'package:intaroado/services/phone_attribution.dart';
 import 'package:intaroado/services/phone_sms_service.dart';
 import 'package:intaroado/services/sms_body_parser.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,6 +34,7 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
   final ScrollController _scroll = ScrollController();
   List<SmsMessage> _messages = [];
   String? _contactName;
+  PhoneAttribution? _attribution;
   bool _loading = false;
   bool _sending = false;
 
@@ -41,6 +43,7 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
     super.initState();
     _contactName = widget.contactName;
     unawaited(_loadContactName());
+    unawaited(_loadAttribution());
     final threadId = widget.threadId;
     if (threadId != null) {
       _loading = true;
@@ -59,6 +62,20 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
       // Keep showing the number.
     } on MissingPluginException {
       // Keep showing the number.
+    }
+  }
+
+  Future<void> _loadAttribution() async {
+    if (widget.address.isEmpty) return;
+    try {
+      final attributions = await _service.getAttributions([widget.address]);
+      final attribution = attributions[widget.address];
+      if (!mounted || attribution == null) return;
+      setState(() => _attribution = attribution);
+    } on PlatformException {
+      // Attribution is optional; keep the header as is.
+    } on MissingPluginException {
+      // Attribution is optional; keep the header as is.
     }
   }
 
@@ -141,40 +158,19 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
     return Scaffold(
       backgroundColor: palette.bg,
       appBar: AppBar(
-        backgroundColor: palette.main,
-        foregroundColor: palette.onMain,
-        title: _contactName == null
-            ? Text(
-                widget.address,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _contactName!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    widget.address,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: palette.onMain.withValues(alpha: 0.72),
-                    ),
-                  ),
-                ],
-              ),
+        backgroundColor: palette.bg,
+        foregroundColor: palette.text,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        titleSpacing: 8,
+        leading: BackButton(color: palette.link),
+        title: _buildHeaderTitle(l10n, palette),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: palette.hairline),
+        ),
       ),
       body: SafeArea(
         top: false,
@@ -190,6 +186,53 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildHeaderTitle(AppLocalizations l10n, AppPalette palette) {
+    final name = _contactName;
+    final address = widget.address;
+    final title = name ?? (address.isEmpty ? '—' : address);
+    final numberStyle = TextStyle(
+      fontSize: 11.5,
+      height: 1.2,
+      color: palette.textSecondary,
+    );
+    final attribution = _attribution;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Flexible(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 15,
+              height: 1.2,
+              fontWeight: FontWeight.w600,
+              color: palette.text,
+            ),
+          ),
+        ),
+        if (name != null && address.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Text(address, maxLines: 1, style: numberStyle),
+        ],
+        if (attribution != null && attribution.label.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              attribution.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: numberStyle,
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -212,24 +255,57 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
     }
     return ListView.builder(
       controller: _scroll,
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
       itemCount: _messages.length,
       itemBuilder: (context, index) {
         final message = _messages[index];
-        return _MessageBubble(message: message);
+        final showDay =
+            index == 0 || !_sameDay(_messages[index - 1].date, message.date);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (showDay)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 10),
+                child: Text(
+                  _dayLabel(l10n, message.date),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11.5, color: palette.mutedText),
+                ),
+              ),
+            _MessageBubble(message: message),
+          ],
+        );
       },
     );
+  }
+
+  bool _sameDay(int firstMs, int secondMs) {
+    final first = DateTime.fromMillisecondsSinceEpoch(firstMs);
+    final second = DateTime.fromMillisecondsSinceEpoch(secondMs);
+    return first.year == second.year &&
+        first.month == second.month &&
+        first.day == second.day;
+  }
+
+  String _dayLabel(AppLocalizations l10n, int milliseconds) {
+    final time = DateTime.fromMillisecondsSinceEpoch(milliseconds);
+    final now = DateTime.now();
+    final day = DateTime(time.year, time.month, time.day);
+    final today = DateTime(now.year, now.month, now.day);
+    final diff = today.difference(day).inDays;
+    if (diff == 0) return l10n.phoneSmsToday;
+    if (diff == 1) return l10n.phoneSmsYesterday;
+    return formatPhoneSmsTime(day.millisecondsSinceEpoch);
   }
 
   Widget _buildComposer(AppLocalizations l10n) {
     final palette = AppPalette.of(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
       decoration: BoxDecoration(
-        color: palette.surface,
-        border: Border(
-          top: BorderSide(color: palette.outline.withValues(alpha: 0.6)),
-        ),
+        color: palette.bg,
+        border: Border(top: BorderSide(color: palette.hairline)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -237,10 +313,13 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
           Expanded(
             child: Container(
               decoration: BoxDecoration(
-                color: palette.field,
-                borderRadius: BorderRadius.circular(20),
+                color: palette.surface,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: palette.outline.withValues(alpha: 0.55),
+                ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
                 key: const ValueKey('thread-input'),
                 controller: _input,
@@ -248,34 +327,51 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
                 maxLines: 4,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _send(),
-                style: TextStyle(fontSize: 14, color: palette.text),
+                style: TextStyle(fontSize: 14.5, color: palette.text),
                 decoration: InputDecoration(
                   hintText: l10n.phoneSmsMessageHint,
-                  hintStyle: TextStyle(
-                    fontSize: 13.5,
-                    color: palette.mutedText,
-                  ),
+                  hintStyle: TextStyle(fontSize: 14, color: palette.mutedText),
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          IconButton(
-            key: const ValueKey('thread-send'),
-            onPressed: _sending ? null : _send,
-            tooltip: l10n.phoneSmsSend,
-            icon: _sending
-                ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: palette.accent,
-                    ),
-                  )
-                : Icon(Icons.send, color: palette.accent),
+          const SizedBox(width: 10),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _input,
+            builder: (context, value, _) {
+              final ready = value.text.trim().isNotEmpty && !_sending;
+              return Material(
+                color: ready ? palette.accent : palette.tint,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  key: const ValueKey('thread-send'),
+                  customBorder: const CircleBorder(),
+                  onTap: _sending ? null : _send,
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: _sending
+                        ? Padding(
+                            padding: const EdgeInsets.all(11),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: palette.textSecondary,
+                            ),
+                          )
+                        : Icon(
+                            Icons.arrow_upward,
+                            size: 20,
+                            color: ready
+                                ? palette.onAccent
+                                : palette.textSecondary,
+                          ),
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -347,7 +443,7 @@ class _MessageBubbleState extends State<_MessageBubble> {
     final message = widget.message;
     final mine = message.type == SmsMessage.typeSent;
     final bodyStyle = TextStyle(
-      fontSize: 14,
+      fontSize: 14.5,
       height: 1.4,
       color: mine ? palette.onMain : palette.text,
     );
@@ -389,48 +485,50 @@ class _MessageBubbleState extends State<_MessageBubble> {
     }
     // 长短信要占满整行，短短信仍按内容收缩；可用宽度与列表内边距对齐。
     final availableWidth =
-        MediaQuery.sizeOf(context).width.clamp(0.0, 640.0) - 28;
+        MediaQuery.sizeOf(context).width.clamp(0.0, 640.0) - 32;
     final bubble = Container(
-      constraints: BoxConstraints(maxWidth: availableWidth),
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+      constraints: BoxConstraints(maxWidth: availableWidth * 0.78),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9.5),
       decoration: BoxDecoration(
-        color: mine ? palette.main : palette.surface,
-        border: mine
-            ? null
-            : Border.all(color: palette.outline.withValues(alpha: 0.55)),
+        color: mine ? palette.main : palette.field,
         borderRadius: BorderRadius.only(
-          topLeft: const Radius.circular(16),
-          topRight: const Radius.circular(16),
-          bottomLeft: Radius.circular(mine ? 16 : 4),
-          bottomRight: Radius.circular(mine ? 4 : 16),
+          topLeft: const Radius.circular(18),
+          topRight: const Radius.circular(18),
+          bottomLeft: Radius.circular(mine ? 18 : 6),
+          bottomRight: Radius.circular(mine ? 6 : 18),
         ),
       ),
+      child: Text.rich(TextSpan(children: spans, style: bodyStyle)),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: mine
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
         children: [
-          Text.rich(TextSpan(children: spans, style: bodyStyle)),
-          const SizedBox(height: 6),
-          Text(
-            formatPhoneSmsFullTime(message.date),
-            style: TextStyle(
-              fontSize: 10,
-              color: mine
-                  ? palette.onMain.withValues(alpha: 0.7)
-                  : palette.mutedText,
+          bubble,
+          const SizedBox(height: 3),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              _clock(message.date),
+              style: TextStyle(
+                fontSize: 10,
+                height: 1.2,
+                color: palette.mutedText,
+              ),
             ),
           ),
         ],
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Column(
-        crossAxisAlignment: mine
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
-        children: [bubble],
-      ),
-    );
+  }
+
+  String _clock(int milliseconds) {
+    final time = DateTime.fromMillisecondsSinceEpoch(milliseconds);
+    final hour = time.hour.toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
   }
 }

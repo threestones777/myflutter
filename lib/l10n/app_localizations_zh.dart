@@ -487,6 +487,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get novelPageTurnVertical => '上下滑动';
 
   @override
+  String get novelPageTurnSimulation => '仿真翻页';
+
+  @override
   String get novelLineSpacing => '行距';
 
   @override
@@ -499,6 +502,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get novelLineSpacingLoose => '宽松';
 
   @override
+  String get novelFirstLineIndent => '首行缩进';
+
+  @override
+  String get novelFirstLineFlush => '首行顶格';
+
+  @override
+  String get novelFirstLineIndentOn => '首行缩进';
+
+  @override
   String get novelResetDefaults => '恢复默认';
 
   @override
@@ -506,6 +518,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get novelChapterSlider => '拖动切换章节';
+
+  @override
+  String get novelCatalogGoCurrent => '去当前';
+
+  @override
+  String get novelCatalogGoBottom => '去底部';
+
+  @override
+  String get novelCatalogGoTop => '去顶部';
 
   @override
   String get novelDelete => '删除';
@@ -524,6 +545,38 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get novelSearchHint => '搜索书名或作者';
+
+  @override
+  String get novelAddBook => '添加书籍';
+
+  @override
+  String novelReadPercent(Object percent) {
+    return '读过 $percent%';
+  }
+
+  @override
+  String get novelNotStarted => '未开始';
+
+  @override
+  String get novelContinue => '继续阅读';
+
+  @override
+  String get novelUnknownAuthor => '未知作者';
+
+  @override
+  String get novelSearchEmpty => '没有找到这本书';
+
+  @override
+  String get novelSearchEmptyHint => '换个书名或作者关键词试试';
+
+  @override
+  String get novelMoreActions => '更多操作';
+
+  @override
+  String get novelRefresh => '刷新书架';
+
+  @override
   String get phoneSms => '通讯';
 
   @override
@@ -537,6 +590,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get phoneSmsCallBack => '回拨';
+
+  @override
+  String get phoneSmsAddContact => '添加';
 
   @override
   String get phoneSmsCallBackConfirm => '是否回拨该号码？';
@@ -558,6 +614,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get phoneSmsMissed => '未接';
+
+  @override
+  String get phoneSmsToday => '今天';
+
+  @override
+  String get phoneSmsYesterday => '昨天';
 
   @override
   String get phoneSmsDialPad => '拨号盘';
@@ -648,6 +710,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneSmsDeleteFailed => '删除失败。';
 
   @override
+  String get phoneSmsBlock => '骚扰拦截';
+
+  @override
+  String get phoneSmsUnblock => '移除拦截';
+
+  @override
+  String phoneSmsBlocked(Object number) {
+    return '已将 $number 加入骚扰拦截';
+  }
+
+  @override
+  String phoneSmsUnblocked(Object number) {
+    return '已将 $number 移出骚扰拦截';
+  }
+
+  @override
+  String get phoneSmsBlockFailed => '加入骚扰拦截失败。';
+
+  @override
+  String get phoneSmsUnblockFailed => '移出骚扰拦截失败。';
+
+  @override
+  String get phoneSmsBlockUnsupported => '当前设备不支持骚扰拦截。';
+
+  @override
   String get phoneSmsBatchDelete => '批量删除';
 
   @override
@@ -682,6 +769,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get phoneSmsCodeCopied => '验证码已复制';
+
+  @override
+  String get phoneSmsCopyNumber => '复制号码';
+
+  @override
+  String get phoneSmsNumberCopied => '号码已复制';
 
   @override
   String get phoneSmsLinkFailed => '无法打开链接';
@@ -774,4 +867,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get contactEdit => '编辑';
+
+  @override
+  String contactsCountShort(Object count) {
+    return '$count 位';
+  }
+
+  @override
+  String get contactEditSubtitle => '填写姓名与号码，保存后会加入通讯录。';
 }
