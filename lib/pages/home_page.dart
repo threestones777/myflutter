@@ -5,6 +5,7 @@ import 'package:intaroado/services/phone_sms_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_theme.dart';
+import '../widgets/glass.dart';
 import '../widgets/protruding_bottom_bar.dart';
 import './mine_page.dart';
 import './novel_shelf.dart';
@@ -56,8 +57,6 @@ class _HomePageState extends State<HomePage>
   @override
   void dispose() {
     _tabController.dispose();
-    // The splash transition replaces this page with a new one; keep the
-    // shared channel handler so dial intents still reach the new instance.
     super.dispose();
   }
 
@@ -83,9 +82,7 @@ class _HomePageState extends State<HomePage>
     final onMain = palette.onMain.computeLuminance() > 0.45
         ? Brightness.dark
         : Brightness.light;
-    final onBackground = palette.bg.computeLuminance() > 0.45
-        ? Brightness.dark
-        : Brightness.light;
+    final onBackground = palette.backdropIconBrightness;
 
     final List<Widget> pages = [
       const PhoneSmsPage(),
@@ -119,28 +116,35 @@ class _HomePageState extends State<HomePage>
         systemNavigationBarIconBrightness: onMain,
       ),
       child: Scaffold(
-        body: SafeArea(
-          bottom: false,
-          child: ColoredBox(
-            color: palette.bg,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                for (var i = 0; i < pages.length; i++)
-                  if (_visitedTabs.contains(i))
-                    Positioned.fill(
-                      key: ValueKey('tab-page-$i'),
-                      child: Offstage(
-                        offstage: i != _currentIndex,
-                        child: TickerMode(
-                          enabled: i == _currentIndex,
-                          child: pages[i],
+        backgroundColor: palette.bg,
+        extendBody: true,
+        endDrawer: const MineSettingsDrawer(),
+        endDrawerEnableOpenDragGesture: false,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            GlassBackdrop(palette: palette),
+            SafeArea(
+              bottom: false,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  for (var i = 0; i < pages.length; i++)
+                    if (_visitedTabs.contains(i))
+                      Positioned.fill(
+                        key: ValueKey('tab-page-$i'),
+                        child: Offstage(
+                          offstage: i != _currentIndex,
+                          child: TickerMode(
+                            enabled: i == _currentIndex,
+                            child: pages[i],
+                          ),
                         ),
                       ),
-                    ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ),
         bottomNavigationBar: AnimatedBuilder(
           animation: _tabController,

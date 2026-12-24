@@ -26,8 +26,10 @@ import kotlin.concurrent.thread
 class NetworkControlVpnService : VpnService() {
     companion object {
         private const val TAG = "NetworkControlVpn"
-        private const val CHANNEL_ID = "network_control"
+        private const val CHANNEL_ID = "network_control_v2"
+        private const val LEGACY_CHANNEL_ID = "network_control"
         private const val NOTIFICATION_ID = 37
+        private const val EXTRA_RESTORE = "restore"
         private var pendingUpdate: Update? = null
 
         internal var instance: NetworkControlVpnService? = null
@@ -59,6 +61,31 @@ class NetworkControlVpnService : VpnService() {
                 Log.w(TAG, "Could not start the VPN service", error)
                 pendingUpdate = null
                 complete("start_failed")
+            }
+        }
+
+        internal fun restore(context: Context) {
+            if (NetworkRules.rules(context).isEmpty) return
+            val consent = try {
+                VpnService.prepare(context)
+            } catch (error: RuntimeException) {
+                Log.w(TAG, "Could not check VPN permission", error)
+                return
+            }
+            if (consent != null) {
+                Log.w(TAG, "VPN permission is unavailable for restore")
+                return
+            }
+            try {
+                val intent = Intent(context, NetworkControlVpnService::class.java)
+                    .putExtra(EXTRA_RESTORE, true)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (error: RuntimeException) {
+                Log.w(TAG, "Could not restore the VPN service", error)
             }
         }
     }
@@ -146,6 +173,16 @@ class NetworkControlVpnService : VpnService() {
         val update = pendingUpdate
         pendingUpdate = null
         val rules = update?.rules ?: NetworkRules.rules(this)
+        val restore = intent?.getBooleanExtra(EXTRA_RESTORE, false) == true
+        if (restore) {
+            try {
+                showForegroundNotification()
+            } catch (error: RuntimeException) {
+                Log.w(TAG, "Could not start foreground for restore", error)
+                stopSelfResult(startId)
+                return START_NOT_STICKY
+            }
+        }
         var failure: String? = null
         try {
             applyRules(rules, save = update != null)
@@ -238,8 +275,14 @@ class NetworkControlVpnService : VpnService() {
     private fun showForegroundNotification() {
         val title = getString(R.string.network_control_session)
         val builder = if (Build.VERSION.SDK_INT >= 26) {
-            getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, title, NotificationManager.IMPORTANCE_LOW),
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    title,
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply { setShowBadge(false) },
             )
             Notification.Builder(this, CHANNEL_ID)
         } else {

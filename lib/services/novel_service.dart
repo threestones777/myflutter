@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'novel_file_store.dart';
+import 'system_fonts.dart';
 
 /// 章节索引：只记录标题和正文区间，避免为整本书创建逐字对象。
 class NovelChapter {
@@ -80,6 +81,7 @@ class NovelService {
   static const String _lineSpacingKey = 'novel_reader_line_spacing';
   static const String _firstLineIndentKey = 'novel_reader_first_line_indent';
   static const String _pageTurnKey = 'novel_reader_page_turn';
+  static const String _fontFamilyKey = 'novel_reader_font_family';
 
   /// 章节标题：第X章/节/回/卷，以及常见的非编号章节。
   static final RegExp _chapterPattern = RegExp(
@@ -321,6 +323,16 @@ class NovelService {
   static Future<void> savePageTurnMode(int mode) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_pageTurnKey, mode);
+  }
+
+  static Future<String> loadFontFamily() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_fontFamilyKey) ?? SystemFontsService.defaultFontId;
+  }
+
+  static Future<void> saveFontFamily(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_fontFamilyKey, id);
   }
 }
 

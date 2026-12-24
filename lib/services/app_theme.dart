@@ -87,6 +87,39 @@ class AppPalette extends ThemeExtension<AppPalette> {
   TextStyle get hintStyle =>
       TextStyle(fontSize: 12, color: textSecondary, height: 1.4);
 
+  Color get _glassBase =>
+      Color.lerp(surface, Colors.white, isDark ? 0.04 : 0.42)!;
+
+  /// 叠在 GlassBackdrop 上的前景色：夜晚用 onMain，白天用加深的 main。
+  Color get onBackdrop =>
+      isDark ? onMain : Color.lerp(main, const Color(0xFF1B1B1B), 0.45)!;
+
+  /// 状态栏图标在 GlassBackdrop 上的明暗。
+  Brightness get backdropIconBrightness =>
+      isDark ? Brightness.light : Brightness.dark;
+
+  /// 毛玻璃表面的半透明填充色。
+  Color get glassFill => _glassBase.withValues(alpha: isDark ? 0.68 : 0.80);
+
+  /// 毛玻璃左上角的高光起点。
+  Color get glassHighlight => Color.lerp(
+    _glassBase,
+    Colors.white,
+    isDark ? 0.14 : 0.28,
+  )!.withValues(alpha: isDark ? 0.78 : 0.88);
+
+  Color get glassBorder => Color.lerp(
+    Colors.white,
+    main,
+    0.18,
+  )!.withValues(alpha: isDark ? 0.20 : 0.58);
+
+  Color get glassShadow => Color.lerp(
+    heroEnd,
+    Colors.black,
+    isDark ? 0.4 : 0.5,
+  )!.withValues(alpha: isDark ? 0.36 : 0.24);
+
   @override
   AppPalette copyWith({
     String? id,

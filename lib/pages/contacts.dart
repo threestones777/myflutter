@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
@@ -9,6 +10,8 @@ import 'package:intaroado/services/phone_sms_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_theme.dart';
+import '../widgets/app_toast.dart';
+import '../widgets/glass.dart';
 import './sms_thread.dart';
 
 class ContactsPage extends StatefulWidget {
@@ -196,9 +199,7 @@ class _ContactsPageState extends State<ContactsPage>
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    AppToast.show(context, message);
   }
 
   Future<void> _grantRead() async {
@@ -374,7 +375,7 @@ class _ContactsPageState extends State<ContactsPage>
         !_loadError &&
         _state.readGranted;
     return Scaffold(
-      backgroundColor: palette.bg,
+      backgroundColor: Colors.transparent,
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: canAdd
           ? FloatingActionButton(
@@ -407,31 +408,34 @@ class _ContactsPageState extends State<ContactsPage>
         : Brightness.light;
     final showSearch =
         _supported && !_loading && !_loadError && _state.readGranted;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      sized: false,
-      value: SystemUiOverlayStyle(
-        statusBarIconBrightness: onHero,
-        statusBarBrightness: onHero == Brightness.dark
-            ? Brightness.light
-            : Brightness.dark,
-      ),
-      child: ColoredBox(
-        color: palette.bg,
-        child: SafeArea(
-          top: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Column(
-                children: [
-                  _buildHero(l10n, palette, statusBar, showSearch),
-                  Expanded(child: _buildContent(l10n, palette)),
-                ],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        GlassBackdrop(palette: palette),
+        AnnotatedRegion<SystemUiOverlayStyle>(
+          sized: false,
+          value: SystemUiOverlayStyle(
+            statusBarIconBrightness: onHero,
+            statusBarBrightness: onHero == Brightness.dark
+                ? Brightness.light
+                : Brightness.dark,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  children: [
+                    _buildHero(l10n, palette, statusBar, showSearch),
+                    Expanded(child: _buildContent(l10n, palette)),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -760,9 +764,7 @@ class _ContactEditPageState extends State<ContactEditPage> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    AppToast.show(context, message);
   }
 
   Future<void> _save() async {
@@ -829,38 +831,58 @@ class _ContactEditPageState extends State<ContactEditPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
+    final topFill = Color.lerp(
+      palette.surface,
+      Colors.white,
+      palette.isDark ? 0.08 : 0.35,
+    )!.withValues(alpha: palette.isDark ? 0.82 : 0.88);
+    final bodyFill = palette.surface.withValues(
+      alpha: palette.isDark ? 0.86 : 0.90,
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-          border: Border.all(color: palette.outline.withValues(alpha: 0.5)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 40,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: palette.outline.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(3),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [topFill, bodyFill],
+              ),
+              border: Border(top: BorderSide(color: palette.glassBorder)),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 40,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: palette.outline.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                    Flexible(
+                      child: Center(
+                        heightFactor: 1,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 640),
+                          child: _buildContent(l10n, palette),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Flexible(
-                child: Center(
-                  heightFactor: 1,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
-                    child: _buildContent(l10n, palette),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -881,15 +903,6 @@ class _ContactEditPageState extends State<ContactEditPage> {
               fontWeight: FontWeight.w700,
               letterSpacing: -0.3,
               color: palette.text,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            l10n.contactEditSubtitle,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.4,
-              color: palette.textSecondary,
             ),
           ),
           const SizedBox(height: 16),
@@ -1168,202 +1181,183 @@ class _ContactRow extends StatelessWidget {
     final avatarForeground = palette.isDark
         ? Color.lerp(tone, Colors.white, 0.55)!
         : Color.lerp(tone, Colors.black, 0.36)!;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: palette.isDark ? 0.22 : 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Material(
-        color: palette.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: palette.outline.withValues(alpha: 0.7)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            InkWell(
-              key: ValueKey('contact-row-${contact.id}'),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: avatarBackground,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: tone.withValues(alpha: 0.34)),
-                      ),
-                      child: Text(
-                        initial,
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: avatarForeground,
-                        ),
+    return GlassSurface(
+      borderRadius: 18,
+      blur: 0,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            key: ValueKey('contact-row-${contact.id}'),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: avatarBackground,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: tone.withValues(alpha: 0.34)),
+                    ),
+                    child: Text(
+                      initial,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: avatarForeground,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                            color: palette.text,
+                          ),
+                        ),
+                        if (!expanded && subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 3),
                           Text(
-                            title,
+                            subtitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: -0.2,
-                              color: palette.text,
+                              fontSize: 13,
+                              color:
+                                  contact.name.isNotEmpty &&
+                                      contact.phones.isEmpty
+                                  ? palette.mutedText
+                                  : palette.textSecondary,
                             ),
                           ),
-                          if (!expanded && subtitle.isNotEmpty) ...[
-                            const SizedBox(height: 3),
-                            Text(
-                              subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color:
-                                    contact.name.isNotEmpty &&
-                                        contact.phones.isEmpty
-                                    ? palette.mutedText
-                                    : palette.textSecondary,
-                              ),
-                            ),
-                          ],
                         ],
-                      ),
+                      ],
                     ),
-                    Icon(
-                      expanded ? Icons.expand_less : Icons.expand_more,
-                      size: 22,
-                      color: palette.mutedText,
-                    ),
-                  ],
-                ),
+                  ),
+                  Icon(
+                    expanded ? Icons.expand_less : Icons.expand_more,
+                    size: 22,
+                    color: palette.mutedText,
+                  ),
+                ],
               ),
             ),
-            if (expanded) ...[
-              Divider(
-                height: 1,
-                thickness: 1,
-                indent: 14,
-                endIndent: 14,
-                color: palette.hairline,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (contact.phones.isEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.field,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.phone_outlined,
-                              size: 19,
-                              color: palette.mutedText,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                l10n.contactsNoNumber,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  color: palette.textSecondary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      for (var i = 0; i < contact.phones.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 8),
-                        _ContactPhoneRow(
-                          phone: contact.phones[i],
-                          index: i,
-                          onCall: () => onCall(contact.phones[i]),
-                          onMessage: () => onMessage(contact.phones[i]),
-                        ),
-                      ],
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            key: const ValueKey('contact-edit'),
-                            onPressed: onEdit,
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            label: Text(l10n.contactEdit),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: palette.link,
-                              backgroundColor: palette.tint,
-                              side: BorderSide(
-                                color: palette.outline.withValues(alpha: 0.9),
-                              ),
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+          ),
+          if (expanded) ...[
+            Divider(
+              height: 1,
+              thickness: 1,
+              indent: 14,
+              endIndent: 14,
+              color: palette.hairline,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (contact.phones.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: palette.field,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.phone_outlined,
+                            size: 19,
+                            color: palette.mutedText,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              l10n.contactsNoNumber,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: palette.textSecondary,
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            key: const ValueKey('contact-delete'),
-                            onPressed: onDelete,
-                            icon: const Icon(Icons.delete_outline, size: 18),
-                            label: Text(l10n.phoneSmsDelete),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: palette.danger,
-                              backgroundColor: palette.dangerTint,
-                              side: BorderSide(
-                                color: palette.danger.withValues(alpha: 0.35),
-                              ),
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
+                        ],
+                      ),
+                    )
+                  else
+                    for (var i = 0; i < contact.phones.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      _ContactPhoneRow(
+                        phone: contact.phones[i],
+                        index: i,
+                        onCall: () => onCall(contact.phones[i]),
+                        onMessage: () => onMessage(contact.phones[i]),
+                      ),
+                    ],
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('contact-edit'),
+                          onPressed: onEdit,
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: Text(l10n.contactEdit),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: palette.link,
+                            backgroundColor: palette.tint,
+                            side: BorderSide(
+                              color: palette.outline.withValues(alpha: 0.9),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('contact-delete'),
+                          onPressed: onDelete,
+                          icon: const Icon(Icons.delete_outline, size: 18),
+                          label: Text(l10n.phoneSmsDelete),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: palette.danger,
+                            backgroundColor: palette.dangerTint,
+                            side: BorderSide(
+                              color: palette.danger.withValues(alpha: 0.35),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -1403,9 +1397,9 @@ class _ContactPhoneRow extends StatelessWidget {
       height: 48,
       padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
       decoration: BoxDecoration(
-        color: palette.field,
+        color: palette.field.withValues(alpha: 0.68),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: palette.outline.withValues(alpha: 0.35)),
+        border: Border.all(color: palette.glassBorder),
       ),
       child: Row(
         children: [
@@ -1561,16 +1555,7 @@ class _CardSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: palette.outline.withValues(alpha: 0.7)),
-      ),
-      padding: padding,
-      child: child,
-    );
+    return GlassSurface(borderRadius: 18, padding: padding, child: child);
   }
 }
 
@@ -1587,26 +1572,34 @@ class _EmptyState extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: palette.tint,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Icon(icon, size: 30, color: palette.accent),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: GlassSurface(
+            borderRadius: 22,
+            blur: 16,
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: palette.tint,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Icon(icon, size: 30, color: palette.accent),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: palette.hintStyle,
+                ),
+                if (action != null) ...[const SizedBox(height: 16), action!],
+              ],
             ),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: palette.hintStyle,
-            ),
-            if (action != null) ...[const SizedBox(height: 16), action!],
-          ],
+          ),
         ),
       ),
     );

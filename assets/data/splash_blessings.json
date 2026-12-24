@@ -1,0 +1,405 @@
+{
+  "version": 1,
+  "blessings": [
+    {
+      "wish_zh": "愿今日所遇，皆如所愿。",
+      "wish_en": "May everything you meet today be just as you wish.",
+      "quote_zh": "慢一点，也是一种抵达。",
+      "quote_en": "Slowing down is also a way of arriving.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿你今天做的每件小事，都带着自己的心意。",
+      "wish_en": "May every small thing you do today carry a little of your own heart.",
+      "quote_zh": "把日子过成自己喜欢的样子，就是最好的运气。",
+      "quote_en": "Living life the way you like is the best luck of all.",
+      "from_zh": "给认真生活的人",
+      "from_en": "For those who live earnestly"
+    },
+    {
+      "wish_zh": "愿你今天被温柔以待，也记得温柔待己。",
+      "wish_en": "May today treat you gently — and may you remember to do the same.",
+      "quote_zh": "不必事事圆满，先把自己照顾好。",
+      "quote_en": "Nothing has to be perfect — take care of yourself first.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿今天的你，被人惦念，也被人回应。",
+      "wish_en": "May someone be thinking of you today — and may they answer when you reach out.",
+      "quote_zh": "被人惦记是福气，记得也去惦记一个人。",
+      "quote_en": "Being remembered is a blessing — remember someone too.",
+      "from_zh": "日常小记",
+      "from_en": "Daily note"
+    },
+    {
+      "wish_zh": "愿你今天迈出的每一步，都离想要的自己更近一点。",
+      "wish_en": "May every step you take today bring you a little closer to who you want to be.",
+      "quote_zh": "你走得慢，但每一步都算数。",
+      "quote_en": "You walk slowly, but every step counts.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿今天有意外的小惊喜，轻轻落在你掌心。",
+      "wish_en": "May a small, unexpected joy land softly in your palm today.",
+      "quote_zh": "留一点余力给意外的好事情。",
+      "quote_en": "Save a little energy for pleasant surprises.",
+      "from_zh": "日常小记",
+      "from_en": "Daily note"
+    },
+    {
+      "wish_zh": "愿你今天认真生活，也被生活认真对待。",
+      "wish_en": "May you live today earnestly — and be met with the same in return.",
+      "quote_zh": "今天也值得被认真对待。",
+      "quote_en": "Today is worth taking seriously too.",
+      "from_zh": "给认真生活的人",
+      "from_en": "For those who live earnestly"
+    },
+    {
+      "wish_zh": "愿你今天的努力，都被时光悄悄记下。",
+      "wish_en": "May your effort today be quietly written down by time.",
+      "quote_zh": "风会记得一朵花的香，时间会记得你的努力。",
+      "quote_en": "The wind remembers a flower’s scent; time remembers your effort.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿你今天不赶路，只感受路。",
+      "wish_en": "May you not rush the road today — only feel it.",
+      "quote_zh": "允许自己偶尔停下来，看看路边的花。",
+      "quote_en": "Allow yourself to pause now and then and look at the flowers by the road.",
+      "from_zh": "慢生活提案",
+      "from_en": "Slow-living notes"
+    },
+    {
+      "wish_zh": "愿你心里有光，眼里有远方。",
+      "wish_en": "May you carry light within and keep the distance in view.",
+      "quote_zh": "心里有光的人，走到哪里都不怕黑。",
+      "quote_en": "Those who carry light within never fear the dark.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿你今天先对自己好一点。",
+      "wish_en": "May you be a little kinder to yourself today.",
+      "quote_zh": "先取悦自己，再去拥抱世界。",
+      "quote_en": "Make yourself happy first, then go embrace the world.",
+      "from_zh": "给认真生活的人",
+      "from_en": "For those who live earnestly"
+    },
+    {
+      "wish_zh": "愿你今天三餐温热，归处有灯。",
+      "wish_en": "May your meals be warm today and your way home be lit.",
+      "quote_zh": "一碗热饭，一盏灯，就是稳稳的幸福。",
+      "quote_en": "A warm meal and a lit lamp — that is steady happiness.",
+      "from_zh": "日常小记",
+      "from_en": "Daily note"
+    },
+    {
+      "wish_zh": "愿你等的一切，都在路上。",
+      "wish_en": "May everything you are waiting for already be on its way.",
+      "quote_zh": "别急，好的事情都需要慢慢来。",
+      "quote_en": "Don’t hurry — good things take their time.",
+      "from_zh": "慢生活提案",
+      "from_en": "Slow-living notes"
+    },
+    {
+      "wish_zh": "愿今晚的晚风，吹散你一天的疲惫。",
+      "wish_en": "May tonight’s breeze carry away the tiredness of your day.",
+      "quote_zh": "把心事说给晚风听，把轻松留给自己。",
+      "quote_en": "Tell the evening breeze your worries; keep the lightness for yourself.",
+      "from_zh": "晚风信箱",
+      "from_en": "Evening letter"
+    },
+    {
+      "wish_zh": "愿你今天在平凡里，拾到细碎的光。",
+      "wish_en": "May you gather small glimmers in the ordinary today.",
+      "quote_zh": "平凡的日子里，也藏着细碎的光。",
+      "quote_en": "Ordinary days hide fragments of light.",
+      "from_zh": "清晨手记",
+      "from_en": "Morning notes"
+    },
+    {
+      "wish_zh": "愿你今晚睡个好觉，明早元气满满。",
+      "wish_en": "May you sleep well tonight and wake up full of energy.",
+      "quote_zh": "认真吃饭，好好睡觉，就是了不起的自律。",
+      "quote_en": "Eating well and sleeping well is a fine kind of discipline.",
+      "from_zh": "日常小记",
+      "from_en": "Daily note"
+    },
+    {
+      "wish_zh": "愿你今天对自己温柔一点，耐心一点。",
+      "wish_en": "May you be gentler and more patient with yourself today.",
+      "quote_zh": "生活不会总如人意，但你可以总对自己温柔。",
+      "quote_en": "Life won’t always go your way, but you can always be gentle with yourself.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿今天的阳光，恰好落在你肩上。",
+      "wish_en": "May today’s sunshine land right on your shoulders.",
+      "quote_zh": "去晒晒太阳，让心也亮堂堂的。",
+      "quote_en": "Go stand in the sun and let your heart brighten too.",
+      "from_zh": "慢生活提案",
+      "from_en": "Slow-living notes"
+    },
+    {
+      "wish_zh": "愿你今天勇敢迈出第一步。",
+      "wish_en": "May you bravely take the first step today.",
+      "quote_zh": "你不需要很厉害才开始，先开始才会很厉害。",
+      "quote_en": "You don’t have to be great to start; start and you’ll become great.",
+      "from_zh": "给认真生活的人",
+      "from_en": "For those who live earnestly"
+    },
+    {
+      "wish_zh": "愿你的日子有滋有味，有盼有念。",
+      "wish_en": "May your days be full of flavor, with something to hope for and someone to think of.",
+      "quote_zh": "把生活嚼得有滋有味，把日子过得活色生香。",
+      "quote_en": "Savor your life, and let your days brim with color and flavor.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿雨过天晴，你的心情也放晴。",
+      "wish_en": "May the sky clear after the rain, and your mood clear with it.",
+      "quote_zh": "雨停之后，空气里都是新的开始。",
+      "quote_en": "After the rain stops, the air smells of new beginnings.",
+      "from_zh": "四时小语",
+      "from_en": "Seasons in words"
+    },
+    {
+      "wish_zh": "愿你今天只和昨天的自己比较。",
+      "wish_en": "May you compare yourself today only with who you were yesterday.",
+      "quote_zh": "少一点比较，多一点自洽。",
+      "quote_en": "Compare a little less; make peace with yourself a little more.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿你今天的喜欢，都有回响。",
+      "wish_en": "May what you love today echo back to you.",
+      "quote_zh": "在喜欢的事情上慢慢变好，就是一件很酷的事。",
+      "quote_en": "Getting a little better at what you love is a very cool thing.",
+      "from_zh": "给认真生活的人",
+      "from_en": "For those who live earnestly"
+    },
+    {
+      "wish_zh": "愿你心宽似海，凡事看淡，自在安然。",
+      "wish_en": "May your heart be wide as the sea — light about everything, calm and at ease.",
+      "quote_zh": "心宽一寸，路宽一丈。",
+      "quote_en": "Widen your heart an inch, and your path widens a yard.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿你今天有茶可温，有人可念。",
+      "wish_en": "May you have warm tea today and someone to think of warmly.",
+      "quote_zh": "别忘了给自己泡一杯热茶，歇一歇。",
+      "quote_en": "Don’t forget to brew yourself some hot tea and rest a while.",
+      "from_zh": "日常小记",
+      "from_en": "Daily note"
+    },
+    {
+      "wish_zh": "愿今天有不期而遇的小美好。",
+      "wish_en": "May a lovely serendipity find you today.",
+      "quote_zh": "所有的不期而遇，都在路上等你。",
+      "quote_en": "Every serendipitous meeting is on its way to you.",
+      "from_zh": "清晨手记",
+      "from_en": "Morning notes"
+    },
+    {
+      "wish_zh": "愿你今天安稳踏实，明日从容不迫。",
+      "wish_en": "May today feel steady and solid, and tomorrow arrive with ease.",
+      "quote_zh": "安稳地过好今天，就是对明天最好的准备。",
+      "quote_en": "Living today steadily is the best preparation for tomorrow.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿你今天种下的种子，来日都有收获。",
+      "wish_en": "May the seeds you plant today bear fruit in the days to come.",
+      "quote_zh": "愿你的努力，都开花结果。",
+      "quote_en": "May all your efforts bloom and bear fruit.",
+      "from_zh": "给认真生活的人",
+      "from_en": "For those who live earnestly"
+    },
+    {
+      "wish_zh": "愿今天有让你忍不住笑出声的小事。",
+      "wish_en": "May something small make you laugh out loud today.",
+      "quote_zh": "笑一笑，烦恼就会小一点。",
+      "quote_en": "Smile — and your worries will shrink a little.",
+      "from_zh": "日常小记",
+      "from_en": "Daily note"
+    },
+    {
+      "wish_zh": "愿你从容不迫，来日方长，所愿皆成。",
+      "wish_en": "May you move with ease, with plenty of days ahead, and wishes coming true.",
+      "quote_zh": "不慌不忙，来日方长。",
+      "quote_en": "Take your time; there is plenty of road ahead.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿你按自己的节奏，如期盛开。",
+      "wish_en": "May you bloom in your own time, right on schedule.",
+      "quote_zh": "每个人的花期不同，不必焦虑别人比你早开。",
+      "quote_en": "Everyone blooms in their own season — don’t worry that others opened earlier.",
+      "from_zh": "慢生活提案",
+      "from_en": "Slow-living notes"
+    },
+    {
+      "wish_zh": "愿你今天活得漂亮，笑得明亮。",
+      "wish_en": "May you live beautifully and smile brightly today.",
+      "quote_zh": "生活是自己的，尽情打扮，尽情可爱。",
+      "quote_en": "Life is yours — dress it up, and be delightful to your heart’s content.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿你既有好运加持，也有底气十足。",
+      "wish_en": "May luck favor you today, and may you stand on solid ground.",
+      "quote_zh": "愿你有好运气，也有靠得住的自己。",
+      "quote_en": "May you have good luck — and a self you can rely on.",
+      "from_zh": "给认真生活的人",
+      "from_en": "For those who live earnestly"
+    },
+    {
+      "wish_zh": "愿今天比昨天更轻松一点。",
+      "wish_en": "May today feel a little lighter than yesterday.",
+      "quote_zh": "把烦恼交给昨天，把期待留给今天。",
+      "quote_en": "Hand your worries to yesterday; leave your hopes for today.",
+      "from_zh": "清晨手记",
+      "from_en": "Morning notes"
+    },
+    {
+      "wish_zh": "愿你眼前有光，脚下有路。",
+      "wish_en": "May there be light before your eyes and a road beneath your feet.",
+      "quote_zh": "世界很大，但你可以先把眼前过好。",
+      "quote_en": "The world is wide, but you can start by living this moment well.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿今晚星光正好，好梦如约而至。",
+      "wish_en": "May tonight’s stars be just right, and sweet dreams arrive on time.",
+      "quote_zh": "愿你被这个世界温柔以待，夜夜好眠。",
+      "quote_en": "May the world treat you gently, and may you sleep well every night.",
+      "from_zh": "晚风信箱",
+      "from_en": "Evening letter"
+    },
+    {
+      "wish_zh": "愿你今天只负责开心。",
+      "wish_en": "May your only task today be to be happy.",
+      "quote_zh": "别让明天的烦恼，偷走今天的快乐。",
+      "quote_en": "Don’t let tomorrow’s worries steal today’s joy.",
+      "from_zh": "日常小记",
+      "from_en": "Daily note"
+    },
+    {
+      "wish_zh": "愿你走想走的路，见想见的风景。",
+      "wish_en": "May you walk the road you choose and see the views you long for.",
+      "quote_zh": "有些路很远，走下去会很累，但不走会后悔。",
+      "quote_en": "Some roads are long and tiring — but not walking them would bring regret.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿你与自己温柔和解，轻装前行。",
+      "wish_en": "May you make gentle peace with yourself and travel light.",
+      "quote_zh": "学会和自己和解，是成长的开始。",
+      "quote_en": "Making peace with yourself is where growth begins.",
+      "from_zh": "慢生活提案",
+      "from_en": "Slow-living notes"
+    },
+    {
+      "wish_zh": "愿你跌倒了也有人扶，站起来依旧发光。",
+      "wish_en": "May someone lend you a hand when you fall, and may you shine again when you rise.",
+      "quote_zh": "慢慢来，谁还不是一边跌倒一边长大。",
+      "quote_en": "Take it slow — everyone grows up while stumbling along the way.",
+      "from_zh": "给认真生活的人",
+      "from_en": "For those who live earnestly"
+    },
+    {
+      "wish_zh": "愿你今天把日子过得温柔又有趣。",
+      "wish_en": "May today be gentle and full of little delights.",
+      "quote_zh": "把普通的日子，过成自己喜欢的样子。",
+      "quote_en": "Turn ordinary days into the kind you love.",
+      "from_zh": "日常小记",
+      "from_en": "Daily note"
+    },
+    {
+      "wish_zh": "愿你转角遇到好风景。",
+      "wish_en": "May a lovely view meet you around the bend.",
+      "quote_zh": "别害怕重新开始，好风景总在下个路口。",
+      "quote_en": "Don’t fear starting over — good views wait around the next corner.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿你付出的每一分用心，都有温柔的回音。",
+      "wish_en": "May every ounce of care you give return as a gentle echo.",
+      "quote_zh": "愿你所有的努力，都不被辜负。",
+      "quote_en": "May none of your effort ever go to waste.",
+      "from_zh": "清晨手记",
+      "from_en": "Morning notes"
+    },
+    {
+      "wish_zh": "愿你今天被偏爱，被善待，被认真回应。",
+      "wish_en": "May you be favored, treated kindly, and answered with care today.",
+      "quote_zh": "生活是自己的，记得对自己偏爱一点。",
+      "quote_en": "Life is your own — remember to favor yourself a little.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿你心里常驻春天，眼里常有花开。",
+      "wish_en": "May spring stay in your heart and flowers bloom in your eyes.",
+      "quote_zh": "只要心里住着春天，走过四季都是花季。",
+      "quote_en": "If spring lives in your heart, every season is flower season.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿今天的你，也能被自己好好表扬一次。",
+      "wish_en": "May you give yourself a proper pat on the back today.",
+      "quote_zh": "谢谢你一直这么认真地生活。",
+      "quote_en": "Thank you for living so earnestly all along.",
+      "from_zh": "给认真生活的人",
+      "from_en": "For those who live earnestly"
+    },
+    {
+      "wish_zh": "愿你今天不放弃，明天有惊喜。",
+      "wish_en": "May you not give up today — and meet a pleasant surprise tomorrow.",
+      "quote_zh": "明天的你，一定会感谢今天没放弃的自己。",
+      "quote_en": "Tomorrow’s you will thank today’s you for not giving up.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿长夜无梦，一觉到天明。",
+      "wish_en": "May the long night pass dreamlessly into a bright morning.",
+      "quote_zh": "夜深了，愿你放下烦恼，安然入梦。",
+      "quote_en": "It’s late — set your worries down and slip into a peaceful sleep.",
+      "from_zh": "晚风信箱",
+      "from_en": "Evening letter"
+    },
+    {
+      "wish_zh": "愿今天收尾温柔，明天开场明亮。",
+      "wish_en": "May today close gently and tomorrow open brightly.",
+      "quote_zh": "无论今天过得怎样，明天都值得期待。",
+      "quote_en": "However today went, tomorrow is still worth looking forward to.",
+      "from_zh": "今日摘句",
+      "from_en": "Today’s quote"
+    },
+    {
+      "wish_zh": "愿你所到之处，皆是坦途。",
+      "wish_en": "May every place you go be a smooth and open road.",
+      "quote_zh": "愿你眼里有星辰，心中有暖阳。",
+      "quote_en": "May there be stars in your eyes and warm sun in your heart.",
+      "from_zh": "四时小语",
+      "from_en": "Seasons in words"
+    }
+  ]
+}

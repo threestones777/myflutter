@@ -6,6 +6,8 @@ import 'package:intaroado/services/call_blocker_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_theme.dart';
+import '../widgets/app_toast.dart';
+import '../widgets/glass.dart';
 
 enum _BlockerMode { call, sms }
 
@@ -299,24 +301,89 @@ class _CallBlockerPageState extends State<CallBlockerPage>
     }
   }
 
-  void _removeExact(String number) {
+  Future<bool> _confirm({
+    required String title,
+    required String message,
+    required Key cancelKey,
+    required Key confirmKey,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final palette = AppPalette.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: palette.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: palette.text,
+          ),
+        ),
+        content: Text(message, style: TextStyle(color: palette.textSecondary)),
+        actions: [
+          TextButton(
+            key: cancelKey,
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: confirmKey,
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.main,
+              foregroundColor: palette.onMain,
+            ),
+            child: Text(l10n.confirm),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true && mounted;
+  }
+
+  Future<bool> _confirmRemoveRule(String value) {
+    final l10n = AppLocalizations.of(context);
+    return _confirm(
+      title: l10n.callBlockerRemoveRuleTitle,
+      message: l10n.callBlockerRemoveRuleConfirm(value),
+      cancelKey: const ValueKey('blocker-remove-cancel'),
+      confirmKey: const ValueKey('blocker-remove-confirm'),
+    );
+  }
+
+  Future<void> _removeExact(String number) async {
+    if (!await _confirmRemoveRule(number)) return;
     setState(() => _exact.remove(number));
     unawaited(_persistRules());
   }
 
-  void _removePrefix(String prefix) {
+  Future<void> _removePrefix(String prefix) async {
+    if (!await _confirmRemoveRule(prefix)) return;
     setState(() => _prefixes.remove(prefix));
     unawaited(_persistRules());
   }
 
-  void _removeWhitelist(String number) {
+  Future<void> _removeWhitelist(String number) async {
+    if (!await _confirmRemoveRule(number)) return;
     setState(() => _whitelist.remove(number));
     unawaited(_persistRules());
   }
 
-  void _removeKeyword(String keyword) {
+  Future<void> _removeKeyword(String keyword) async {
+    if (!await _confirmRemoveRule(keyword)) return;
     setState(() => _keywords.remove(keyword));
     unawaited(_persistRules());
+  }
+
+  Future<void> _removeCityRule(String id, {required bool mobile}) async {
+    final l10n = AppLocalizations.of(context);
+    final label =
+        '${_cityName(id)} · ${mobile ? l10n.callBlockerCityMobile : l10n.callBlockerCityLandline}';
+    if (!await _confirmRemoveRule(label)) return;
+    _toggleCity(id, mobile: mobile, selected: false);
   }
 
   void _toggleCity(String id, {required bool mobile, required bool selected}) {
@@ -331,7 +398,15 @@ class _CallBlockerPageState extends State<CallBlockerPage>
     unawaited(_persistRules());
   }
 
-  void _clearCityRules() {
+  Future<void> _clearCityRules() async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await _confirm(
+      title: l10n.callBlockerCityClear,
+      message: l10n.callBlockerCityClearConfirm,
+      cancelKey: const ValueKey('blocker-city-clear-cancel'),
+      confirmKey: const ValueKey('blocker-city-clear-confirm'),
+    );
+    if (!confirmed) return;
     setState(() {
       _citiesMobile.clear();
       _citiesLandline.clear();
@@ -498,19 +573,12 @@ class _CallBlockerPageState extends State<CallBlockerPage>
     VoidCallback? onAction,
   }) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          action: actionLabel == null
-              ? null
-              : SnackBarAction(
-                  label: actionLabel,
-                  onPressed: onAction ?? () {},
-                ),
-        ),
-      );
+    AppToast.show(
+      context,
+      message,
+      actionLabel: actionLabel,
+      onAction: onAction,
+    );
   }
 
   Widget _withBackButton(Widget child) {
@@ -524,11 +592,18 @@ class _CallBlockerPageState extends State<CallBlockerPage>
             padding: const EdgeInsets.all(8),
             child: Align(
               alignment: AlignmentDirectional.topStart,
-              child: IconButton(
-                key: const ValueKey('blocker-back'),
-                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: Icon(Icons.arrow_back, color: palette.text),
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: palette.glassFill,
+                  border: Border.all(color: palette.glassBorder),
+                ),
+                child: IconButton(
+                  key: const ValueKey('blocker-back'),
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: Icon(Icons.arrow_back, color: palette.text),
+                ),
               ),
             ),
           ),
@@ -540,7 +615,16 @@ class _CallBlockerPageState extends State<CallBlockerPage>
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    return Scaffold(backgroundColor: palette.bg, body: _buildBody(context));
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          GlassBackdrop(palette: palette),
+          _buildBody(context),
+        ],
+      ),
+    );
   }
 
   Widget _buildBody(BuildContext context) {
@@ -557,12 +641,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
     }
     if (_loading) {
       return _withBackButton(
-        ColoredBox(
-          color: palette.bg,
-          child: Center(
-            child: CircularProgressIndicator(color: palette.accent),
-          ),
-        ),
+        Center(child: CircularProgressIndicator(color: palette.accent)),
       );
     }
     if (_loadError) {
@@ -604,43 +683,40 @@ class _CallBlockerPageState extends State<CallBlockerPage>
             ? Brightness.light
             : Brightness.dark,
       ),
-      child: ColoredBox(
-        color: palette.bg,
-        child: SafeArea(
-          bottom: true,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: DefaultTabController(
-                length: 4,
-                child: Column(
-                  children: [
-                    Transform.translate(
+      child: SafeArea(
+        bottom: true,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: DefaultTabController(
+              length: 4,
+              child: Column(
+                children: [
+                  Transform.translate(
+                    offset: Offset(0, -statusBar),
+                    child: _buildHero(l10n, statusBar),
+                  ),
+                  Expanded(
+                    child: Transform.translate(
                       offset: Offset(0, -statusBar),
-                      child: _buildHero(l10n, statusBar),
-                    ),
-                    Expanded(
-                      child: Transform.translate(
-                        offset: Offset(0, -statusBar),
-                        child: TabBarView(
-                          children: _mode == _BlockerMode.call
-                              ? [
-                                  _buildNumbersTab(l10n),
-                                  _buildCitiesTab(l10n),
-                                  _buildWhitelistTab(l10n),
-                                  _buildLogTab(l10n),
-                                ]
-                              : [
-                                  _buildNumbersTab(l10n),
-                                  _buildKeywordsTab(l10n),
-                                  _buildWhitelistTab(l10n),
-                                  _buildLogTab(l10n),
-                                ],
-                        ),
+                      child: TabBarView(
+                        children: _mode == _BlockerMode.call
+                            ? [
+                                _buildNumbersTab(l10n),
+                                _buildCitiesTab(l10n),
+                                _buildWhitelistTab(l10n),
+                                _buildLogTab(l10n),
+                              ]
+                            : [
+                                _buildNumbersTab(l10n),
+                                _buildKeywordsTab(l10n),
+                                _buildWhitelistTab(l10n),
+                                _buildLogTab(l10n),
+                              ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -931,7 +1007,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: palette.surface.withValues(alpha: 0.45),
+        color: palette.onMain.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(16),
       ),
       child: TabBar(
@@ -941,22 +1017,22 @@ class _CallBlockerPageState extends State<CallBlockerPage>
         indicator: BoxDecoration(
           color: palette.isDark
               ? palette.onMain.withValues(alpha: 0.22)
-              : palette.surface,
+              : palette.onMain,
           borderRadius: BorderRadius.circular(13),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(
-                alpha: palette.isDark ? 0.26 : 0.06,
+                alpha: palette.isDark ? 0.26 : 0.08,
               ),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
           ],
         ),
-        labelColor: palette.isDark ? palette.onMain : palette.text,
-        unselectedLabelColor: palette.isDark
-            ? palette.onMain.withValues(alpha: 0.62)
-            : palette.textSecondary,
+        labelColor: palette.isDark ? palette.onMain : palette.main,
+        unselectedLabelColor: palette.onMain.withValues(
+          alpha: palette.isDark ? 0.62 : 0.82,
+        ),
         labelStyle: const TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
@@ -1412,7 +1488,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
           color: palette.text,
         ),
       ),
-      onDeleted: () => _toggleCity(id, mobile: mobile, selected: false),
+      onDeleted: () => _removeCityRule(id, mobile: mobile),
       deleteIcon: Icon(Icons.close, size: 14, color: palette.textSecondary),
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1489,6 +1565,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
           subtitle: sms && records.isNotEmpty
               ? l10n.callBlockerSmsContentHint
               : null,
+          smallSubtitle: true,
           badge: records.length,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1545,6 +1622,12 @@ class _CallBlockerPageState extends State<CallBlockerPage>
     final palette = AppPalette.of(context);
     final detail = _logDetail(record);
     final sms = record.type == 'sms';
+    final hasName = record.name.isNotEmpty;
+    final meta = [
+      if (record.location.isNotEmpty) record.location,
+      _formatTime(record.time),
+      _ruleLabel(l10n, record.rule),
+    ].where((part) => part.isNotEmpty).join(' · ');
     final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -1569,7 +1652,9 @@ class _CallBlockerPageState extends State<CallBlockerPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  record.number,
+                  hasName ? record.name : record.number,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
@@ -1577,9 +1662,23 @@ class _CallBlockerPageState extends State<CallBlockerPage>
                     letterSpacing: 0.3,
                   ),
                 ),
+                if (hasName) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    record.number,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: palette.mutedText,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 3),
                 Text(
-                  '${_formatTime(record.time)} · ${_ruleLabel(l10n, record.rule)}',
+                  meta,
                   style: TextStyle(fontSize: 11.5, color: palette.mutedText),
                 ),
                 if (detail.isNotEmpty)
@@ -1623,6 +1722,12 @@ class _CallBlockerPageState extends State<CallBlockerPage>
 
   void _showSmsContent(BlockLogRecord record, AppLocalizations l10n) {
     final palette = AppPalette.of(context);
+    final detail = _logDetail(record);
+    final meta = [
+      if (record.location.isNotEmpty) record.location,
+      _formatTime(record.time),
+      _ruleLabel(l10n, record.rule),
+    ].where((part) => part.isNotEmpty).join(' · ');
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1644,14 +1749,33 @@ class _CallBlockerPageState extends State<CallBlockerPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  record.number,
+                  record.name.isNotEmpty
+                      ? '${record.name} · ${record.number}'
+                      : record.number,
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: palette.mutedText,
                   ),
                 ),
-                const SizedBox(height: 8),
+                if (meta.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    meta,
+                    style: TextStyle(fontSize: 11.5, color: palette.mutedText),
+                  ),
+                ],
+                if (detail.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    l10n.callBlockerLogDetail(detail),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
                 Text(
                   record.preview,
                   style: TextStyle(
@@ -1715,24 +1839,10 @@ class _Surface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    final content = padding == null
-        ? child
-        : Padding(padding: padding!, child: child);
-    return Container(
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: palette.hairline),
-        boxShadow: [
-          BoxShadow(
-            color: palette.main.withValues(alpha: palette.isDark ? 0.18 : 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: content,
+    return GlassSurface(
+      borderRadius: radius,
+      padding: padding ?? EdgeInsets.zero,
+      child: child,
     );
   }
 }
@@ -1742,6 +1852,7 @@ class _SectionCard extends StatelessWidget {
     required this.icon,
     required this.title,
     this.subtitle,
+    this.smallSubtitle = false,
     this.badge,
     this.trailing,
     required this.child,
@@ -1750,6 +1861,7 @@ class _SectionCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+  final bool smallSubtitle;
   final int? badge;
   final Widget? trailing;
   final Widget child;
@@ -1799,7 +1911,12 @@ class _SectionCard extends StatelessWidget {
                     ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 2),
-                      Text(subtitle!, style: palette.hintStyle),
+                      Text(
+                        subtitle!,
+                        style: smallSubtitle
+                            ? palette.hintStyle.copyWith(fontSize: 10.5)
+                            : palette.hintStyle,
+                      ),
                     ],
                   ],
                 ),
@@ -1969,8 +2086,9 @@ class _InfoNote extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: palette.tint,
+        color: palette.tint.withValues(alpha: palette.isDark ? 0.72 : 0.80),
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: palette.glassBorder),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2250,38 +2368,43 @@ class _CenteredMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    return ColoredBox(
-      color: palette.bg,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: palette.tint,
-                  borderRadius: BorderRadius.circular(20),
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: GlassSurface(
+            borderRadius: 22,
+            blur: 16,
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: palette.tint,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Icon(icon, size: 30, color: palette.accent),
                 ),
-                child: Icon(icon, size: 30, color: palette.accent),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: palette.hintStyle,
-              ),
-              if (action != null) ...[const SizedBox(height: 16), action!],
-            ],
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: palette.hintStyle,
+                ),
+                if (action != null) ...[const SizedBox(height: 16), action!],
+              ],
+            ),
           ),
         ),
       ),

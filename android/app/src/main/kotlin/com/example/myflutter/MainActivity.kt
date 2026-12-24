@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.CallLog
@@ -33,6 +34,7 @@ class MainActivity : FlutterActivity() {
     private var pendingDialNumber: String? = null
     private var pendingOpenRoute: Map<String, Any>? = null
     private var contactsChannel: MethodChannel? = null
+    private var systemFontsChannel: MethodChannel? = null
     private var pendingContactsPermissions: MethodChannel.Result? = null
     private var pendingContactRoute: Map<String, Any>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -43,6 +45,11 @@ class MainActivity : FlutterActivity() {
         mainHandler.post {
             callBlockerChannel?.invokeMethod("blockLogChanged", null)
         }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        NetworkControlVpnService.restore(this)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -210,8 +217,7 @@ class MainActivity : FlutterActivity() {
                             result.error("invalid_message", null, null)
                         } else {
                             try {
-                                PhoneSmsBridge.sendSms(this, address, body)
-                                result.success(null)
+                                result.success(PhoneSmsBridge.sendSms(this, address, body))
                             } catch (_: Exception) {
                                 result.error("send_failed", null, null)
                             }
@@ -255,6 +261,19 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "deleteMessage" -> {
+                        val id = (call.arguments as? Number)?.toLong() ?: -1L
+                        if (id < 0) {
+                            result.error("invalid_id", null, null)
+                        } else {
+                            try {
+                                PhoneSmsBridge.deleteMessage(this, id)
+                                result.success(null)
+                            } catch (_: Exception) {
+                                result.error("delete_failed", null, null)
+                            }
+                        }
+                    }
                     "takePendingDialNumber" -> {
                         result.success(pendingDialNumber)
                         pendingDialNumber = null
@@ -270,6 +289,11 @@ class MainActivity : FlutterActivity() {
                                 "accent" to args?.get("accent") as? String,
                                 "onAccent" to args?.get("onAccent") as? String,
                                 "danger" to args?.get("danger") as? String,
+                                "success" to args?.get("success") as? String,
+                                "bg" to args?.get("bg") as? String,
+                                "surface" to args?.get("surface") as? String,
+                                "text" to args?.get("text") as? String,
+                                "textSecondary" to args?.get("textSecondary") as? String,
                             ),
                         )
                         result.success(null)
@@ -351,6 +375,20 @@ class MainActivity : FlutterActivity() {
                         result.success(pendingContactRoute)
                         pendingContactRoute = null
                     }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+        systemFontsChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "intaroado/system_fonts",
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "listFonts" -> Thread {
+                        val fonts = SystemFontsBridge.listFonts()
+                        mainHandler.post { result.success(fonts) }
+                    }.start()
                     else -> result.notImplemented()
                 }
             }
@@ -491,6 +529,8 @@ class MainActivity : FlutterActivity() {
         phoneSmsChannel = null
         contactsChannel?.setMethodCallHandler(null)
         contactsChannel = null
+        systemFontsChannel?.setMethodCallHandler(null)
+        systemFontsChannel = null
         pendingChange = null
         pendingRole = null
         pendingSmsRole = null

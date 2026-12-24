@@ -4,12 +4,15 @@ import 'dart:ui' as ui;
 
 import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier, kIsWeb;
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_theme.dart';
 import '../services/novel_service.dart';
+import '../widgets/app_toast.dart';
+import '../widgets/glass.dart';
 import '../widgets/reader_settings.dart';
 import 'novel_reader.dart';
 
@@ -158,16 +161,12 @@ class NovelShelfPageState extends State<NovelShelfPage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.novelImportSuccess(imported))),
-      );
+      AppToast.show(context, l10n.novelImportSuccess(imported));
     } on Object catch (error) {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.novelImportFailed('$error'))));
+      AppToast.show(context, l10n.novelImportFailed('$error'));
     } finally {
       if (mounted) {
         setState(() {
@@ -182,7 +181,6 @@ class NovelShelfPageState extends State<NovelShelfPage> {
       return;
     }
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _pendingDeleteBook = book;
     });
@@ -218,23 +216,19 @@ class NovelShelfPageState extends State<NovelShelfPage> {
         if (!mounted) {
           return;
         }
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.novelDeleteFailed(deleteError))),
-        );
+        AppToast.show(context, l10n.novelDeleteFailed(deleteError));
         return;
       }
       await _loadBooks();
       if (!mounted) {
         return;
       }
-      messenger.showSnackBar(SnackBar(content: Text(l10n.novelDeleteSuccess)));
+      AppToast.show(context, l10n.novelDeleteSuccess);
     } on Object catch (error) {
       if (!mounted) {
         return;
       }
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.novelDeleteFailed('$error'))),
-      );
+      AppToast.show(context, l10n.novelDeleteFailed('$error'));
     }
   }
 
@@ -281,6 +275,14 @@ class NovelShelfPageState extends State<NovelShelfPage> {
 
     final completer = Completer<void>();
     _bookOpenCompleter = completer;
+    final ready = ValueNotifier<bool>(false);
+    var readyDisposed = false;
+    void markReady() {
+      if (!readyDisposed) {
+        ready.value = true;
+      }
+    }
+
     var readerFuture = Future<void>.value();
     late final OverlayEntry entry;
     entry = OverlayEntry(
@@ -293,12 +295,14 @@ class NovelShelfPageState extends State<NovelShelfPage> {
         accent: colors.accent,
         theme: _coverThemeFor(book),
         pageTheme: readerSettings.theme,
+        ready: ready,
         onOpened: () {
           if (!mounted) return;
           readerFuture = _pushReader(
             navigator,
             book,
             pageTheme: readerSettings.theme,
+            onReady: markReady,
           );
         },
         onFinished: () {
@@ -325,6 +329,8 @@ class NovelShelfPageState extends State<NovelShelfPage> {
       if (_bookOpenCompleter == completer) {
         _bookOpenCompleter = null;
       }
+      readyDisposed = true;
+      ready.dispose();
       _openingBook = false;
     }
     if (mounted) {
@@ -336,6 +342,7 @@ class NovelShelfPageState extends State<NovelShelfPage> {
     NavigatorState navigator,
     NovelBook book, {
     ReaderTheme? pageTheme,
+    VoidCallback? onReady,
   }) {
     return navigator.push<void>(
       PageRouteBuilder<void>(
@@ -346,6 +353,7 @@ class NovelShelfPageState extends State<NovelShelfPage> {
           onExit: pageTheme == null
               ? null
               : () => _closeReading(navigator, book, pageTheme),
+          onReady: onReady,
         ),
         transitionsBuilder: (_, _, _, child) => child,
       ),
@@ -382,6 +390,14 @@ class NovelShelfPageState extends State<NovelShelfPage> {
         : l10n.novelNotStarted;
     final completer = Completer<void>();
     _bookCloseCompleter = completer;
+    final exited = ValueNotifier<bool>(false);
+    var exitedDisposed = false;
+    void markExited() {
+      if (!exitedDisposed) {
+        exited.value = true;
+      }
+    }
+
     late final OverlayEntry entry;
     entry = OverlayEntry(
       builder: (_) => _BookCloseOverlay(
@@ -393,10 +409,12 @@ class NovelShelfPageState extends State<NovelShelfPage> {
         accent: colors.accent,
         theme: _coverThemeFor(book),
         pageTheme: pageTheme,
+        exited: exited,
         onCovered: () {
           if (navigator.canPop()) {
             navigator.pop();
           }
+          markExited();
         },
         onFinished: () {
           if (_bookCloseOverlay == entry) {
@@ -421,6 +439,8 @@ class NovelShelfPageState extends State<NovelShelfPage> {
       if (_bookCloseCompleter == completer) {
         _bookCloseCompleter = null;
       }
+      exitedDisposed = true;
+      exited.dispose();
       _closingBook = false;
     }
   }
@@ -482,40 +502,45 @@ class NovelShelfPageState extends State<NovelShelfPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = _NovelColors.of(context);
-    return ColoredBox(
-      color: colors.bg,
-      child: _loading
-          ? Center(child: CircularProgressIndicator(color: colors.accent))
-          : _error != null
-          ? _buildError(l10n, colors)
-          : _buildContent(l10n, colors),
-    );
+    return _loading
+        ? Center(child: CircularProgressIndicator(color: colors.onBackdrop))
+        : _error != null
+        ? _buildError(l10n, colors)
+        : _buildContent(l10n, colors);
   }
 
   Widget _buildError(AppLocalizations l10n, _NovelColors colors) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.error_outline, size: 40, color: colors.ink3),
-            const SizedBox(height: 12),
-            Text(
-              l10n.novelLoadFailed(_error!),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: colors.ink2),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: GlassSurface(
+            borderRadius: 22,
+            blur: 16,
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.error_outline, size: 40, color: colors.ink3),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.novelLoadFailed(_error!),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: colors.ink2),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: _loadBooks,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colors.brand,
+                    foregroundColor: colors.onBrand,
+                  ),
+                  child: Text(l10n.novelRetry),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _loadBooks,
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.brand,
-                foregroundColor: colors.onBrand,
-              ),
-              child: Text(l10n.novelRetry),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -588,48 +613,55 @@ class NovelShelfPageState extends State<NovelShelfPage> {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Container(
-              height: 38,
+            child: GlassSurface(
+              borderRadius: 19,
+              blur: 12,
+              shadow: false,
               padding: const EdgeInsets.only(left: 14, right: 8),
-              decoration: BoxDecoration(
-                color: colors.soft,
-                borderRadius: BorderRadius.circular(19),
-                border: Border.all(color: colors.searchBorder),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.search, size: 16, color: colors.ink3),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: (value) => setState(() => _query = value),
-                      style: TextStyle(fontSize: 14, color: colors.ink),
-                      cursorColor: colors.accent,
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        border: InputBorder.none,
-                        hintText: l10n.novelSearchHint,
-                        hintStyle: TextStyle(fontSize: 14, color: colors.ink3),
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 10,
+              child: SizedBox(
+                height: 38,
+                child: Row(
+                  children: [
+                    Icon(Icons.search, size: 16, color: colors.ink3),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: (value) => setState(() => _query = value),
+                        style: TextStyle(fontSize: 14, color: colors.ink),
+                        cursorColor: colors.accent,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          border: InputBorder.none,
+                          hintText: l10n.novelSearchHint,
+                          hintStyle: TextStyle(
+                            fontSize: 14,
+                            color: colors.ink3,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 10,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  if (hasQuery)
-                    GestureDetector(
-                      onTap: () {
-                        _searchController.clear();
-                        setState(() => _query = '');
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: Icon(Icons.close, size: 15, color: colors.ink3),
+                    if (hasQuery)
+                      GestureDetector(
+                        onTap: () {
+                          _searchController.clear();
+                          setState(() => _query = '');
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.close,
+                            size: 15,
+                            color: colors.ink3,
+                          ),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -649,10 +681,15 @@ class NovelShelfPageState extends State<NovelShelfPage> {
               PopupMenuItem(value: 'import', child: Text(l10n.novelImport)),
               PopupMenuItem(value: 'refresh', child: Text(l10n.novelRefresh)),
             ],
-            child: SizedBox(
+            child: Container(
               width: 34,
               height: 34,
-              child: Icon(Icons.more_horiz, size: 20, color: colors.ink2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: palette.glassFill,
+                border: Border.all(color: palette.glassBorder),
+              ),
+              child: Icon(Icons.more_horiz, size: 20, color: palette.text),
             ),
           ),
         ],
@@ -663,18 +700,22 @@ class NovelShelfPageState extends State<NovelShelfPage> {
   Widget _buildEmptyShelf(AppLocalizations l10n, _NovelColors colors) {
     return Padding(
       padding: const EdgeInsets.only(top: 44, bottom: 30),
-      child: Column(
-        children: [
-          Icon(Icons.menu_book_outlined, size: 46, color: colors.ink3),
-          const SizedBox(height: 12),
-          Text(
-            l10n.novelShelfEmpty,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: colors.ink2),
-          ),
-          const SizedBox(height: 22),
-          SizedBox(width: 112, child: _buildAddTile(l10n, colors)),
-        ],
+      child: GlassSurface(
+        borderRadius: 22,
+        padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),
+        child: Column(
+          children: [
+            Icon(Icons.menu_book_outlined, size: 46, color: colors.ink3),
+            const SizedBox(height: 12),
+            Text(
+              l10n.novelShelfEmpty,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: colors.ink2),
+            ),
+            const SizedBox(height: 22),
+            SizedBox(width: 112, child: _buildAddTile(l10n, colors)),
+          ],
+        ),
       ),
     );
   }
@@ -682,23 +723,27 @@ class NovelShelfPageState extends State<NovelShelfPage> {
   Widget _buildEmptySearch(AppLocalizations l10n, _NovelColors colors) {
     return Padding(
       padding: const EdgeInsets.only(top: 44, bottom: 30),
-      child: Column(
-        children: [
-          Text(
-            l10n.novelSearchEmpty,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: colors.ink2,
+      child: GlassSurface(
+        borderRadius: 22,
+        padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),
+        child: Column(
+          children: [
+            Text(
+              l10n.novelSearchEmpty,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: colors.ink2,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            l10n.novelSearchEmptyHint,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, color: colors.ink3),
-          ),
-        ],
+            const SizedBox(height: 6),
+            Text(
+              l10n.novelSearchEmptyHint,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, color: colors.ink3),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -733,9 +778,9 @@ class NovelShelfPageState extends State<NovelShelfPage> {
             child: Container(
               height: 10,
               decoration: BoxDecoration(
-                color: colors.surface,
+                color: colors.glassFill,
                 borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: colors.line),
+                border: Border.all(color: colors.glassBorder),
                 boxShadow: [
                   BoxShadow(
                     color: colors.shadow,
@@ -792,112 +837,93 @@ class NovelShelfPageState extends State<NovelShelfPage> {
       enabled: !kIsWeb && _pendingDeleteBook == null,
       onDelete: () => _confirmDelete(book),
       borderRadius: 18,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: colors.shadow,
-              blurRadius: 26,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: Material(
-          color: colors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: colors.cardBorder),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => _openBook(book),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 126,
-                    height: 168,
-                    child: _BookCover(
-                      title: displayTitle,
-                      theme: _coverThemeFor(book),
-                    ),
+      child: GlassSurface(
+        borderRadius: 18,
+        child: InkWell(
+          onTap: () => _openBook(book),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 126,
+                  height: 168,
+                  child: _BookCover(
+                    title: displayTitle,
+                    theme: _coverThemeFor(book),
+                    showCaption: false,
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: SizedBox(
-                      height: 168,
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                          top: 6,
-                          right: 2,
-                          bottom: 2,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              displayTitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.3,
-                                height: 1.35,
-                                color: colors.ink,
-                              ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: SizedBox(
+                    height: 168,
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        top: 6,
+                        right: 2,
+                        bottom: 2,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            displayTitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.3,
+                              height: 1.35,
+                              color: colors.ink,
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              metaParts.join(' · '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colors.ink2,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _ProgressBar(
-                                    percent: percent,
-                                    colors: colors,
-                                  ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            metaParts.join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: colors.ink2),
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _ProgressBar(
+                                  percent: percent,
+                                  colors: colors,
                                 ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '${percent.round()}%',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: colors.pct,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const Spacer(),
-                            Align(
-                              alignment: Alignment.bottomRight,
-                              child: _ResumeButton(
-                                label: hasProgress
-                                    ? l10n.novelContinue
-                                    : l10n.novelStartReading,
-                                colors: colors,
-                                onTap: () => _openBook(book),
                               ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${percent.round()}%',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.pct,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          Align(
+                            alignment: Alignment.bottomRight,
+                            child: _ResumeButton(
+                              label: hasProgress
+                                  ? l10n.novelContinue
+                                  : l10n.novelStartReading,
+                              colors: colors,
+                              onTap: () => _openBook(book),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -933,6 +959,7 @@ class NovelShelfPageState extends State<NovelShelfPage> {
               child: _BookCover(
                 title: displayTitle,
                 theme: _coverThemeFor(book),
+                caption: meta,
               ),
             ),
           ),
@@ -947,16 +974,9 @@ class NovelShelfPageState extends State<NovelShelfPage> {
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
                 height: 1.4,
-                color: colors.ink,
+                color: colors.onBackdrop,
               ),
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            meta,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11.5, color: colors.ink3),
           ),
         ],
       ),
@@ -970,21 +990,26 @@ class NovelShelfPageState extends State<NovelShelfPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            height: 140,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: colors.addCover,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: CustomPaint(
-              painter: _DashedBorderPainter(
-                color: colors.addBorder,
-                radius: 10,
-                strokeWidth: 1.5,
-              ),
-              child: Center(
-                child: Icon(Icons.add, size: 26, color: colors.addText),
+          GlassSurface(
+            borderRadius: 10,
+            blur: 12,
+            shadow: false,
+            child: SizedBox(
+              height: 140,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: _DashedBorderPainter(
+                  color: colors.glassBorder,
+                  radius: 10,
+                  strokeWidth: 1.5,
+                ),
+                child: Center(
+                  child: Icon(
+                    Icons.add,
+                    size: 26,
+                    color: colors.onBackdrop.withValues(alpha: 0.62),
+                  ),
+                ),
               ),
             ),
           ),
@@ -996,7 +1021,7 @@ class NovelShelfPageState extends State<NovelShelfPage> {
             style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w500,
-              color: colors.addText,
+              color: colors.onBackdrop.withValues(alpha: 0.86),
             ),
           ),
         ],
@@ -1055,6 +1080,7 @@ class _BookOpenOverlay extends StatefulWidget {
     required this.accent,
     required this.theme,
     required this.pageTheme,
+    required this.ready,
     required this.onOpened,
     required this.onFinished,
   });
@@ -1067,6 +1093,7 @@ class _BookOpenOverlay extends StatefulWidget {
   final Color accent;
   final _CoverTheme theme;
   final ReaderTheme pageTheme;
+  final ValueListenable<bool> ready;
   final VoidCallback onOpened;
   final VoidCallback onFinished;
 
@@ -1085,13 +1112,19 @@ class _BookOpenOverlayState extends State<_BookOpenOverlay>
   );
   bool _opened = false;
   bool _finished = false;
+  bool _finishing = false;
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_handleTick);
     _controller.addStatusListener(_handleStatus);
-    _controller.forward();
+    widget.ready.addListener(_handleReady);
+    if (widget.ready.value) {
+      _finishEarly();
+    } else {
+      _controller.forward();
+    }
   }
 
   void _handleTick() {
@@ -1099,6 +1132,25 @@ class _BookOpenOverlayState extends State<_BookOpenOverlay>
       _opened = true;
       widget.onOpened();
     }
+  }
+
+  void _handleReady() {
+    if (widget.ready.value) {
+      _finishEarly();
+    }
+  }
+
+  /// 阅读器首屏已就绪：不再跑完整 1450ms，只做一次短淡出后交接。
+  void _finishEarly() {
+    if (_finishing || _finished) {
+      return;
+    }
+    _finishing = true;
+    _controller.animateTo(
+      1,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+    );
   }
 
   void _handleStatus(AnimationStatus status) {
@@ -1112,6 +1164,7 @@ class _BookOpenOverlayState extends State<_BookOpenOverlay>
   void dispose() {
     _controller.removeListener(_handleTick);
     _controller.removeStatusListener(_handleStatus);
+    widget.ready.removeListener(_handleReady);
     _controller.dispose();
     super.dispose();
   }
@@ -1404,6 +1457,7 @@ class _BookCloseOverlay extends StatefulWidget {
     required this.accent,
     required this.theme,
     required this.pageTheme,
+    required this.exited,
     required this.onCovered,
     required this.onFinished,
   });
@@ -1416,6 +1470,7 @@ class _BookCloseOverlay extends StatefulWidget {
   final Color accent;
   final _CoverTheme theme;
   final ReaderTheme pageTheme;
+  final ValueListenable<bool> exited;
   final VoidCallback onCovered;
   final VoidCallback onFinished;
 
@@ -1432,13 +1487,19 @@ class _BookCloseOverlayState extends State<_BookCloseOverlay>
   );
   bool _covered = false;
   bool _finished = false;
+  bool _finishing = false;
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_handleTick);
     _controller.addStatusListener(_handleStatus);
-    _controller.forward();
+    widget.exited.addListener(_handleExited);
+    if (widget.exited.value) {
+      _finishEarly();
+    } else {
+      _controller.forward();
+    }
   }
 
   void _handleTick() {
@@ -1446,6 +1507,25 @@ class _BookCloseOverlayState extends State<_BookCloseOverlay>
       _covered = true;
       widget.onCovered();
     }
+  }
+
+  void _handleExited() {
+    if (widget.exited.value) {
+      _finishEarly();
+    }
+  }
+
+  /// 阅读页已弹出：只补一段短淡出，不再把剩余合书动画跑完。
+  void _finishEarly() {
+    if (_finishing || _finished) {
+      return;
+    }
+    _finishing = true;
+    _controller.animateTo(
+      1,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+    );
   }
 
   void _handleStatus(AnimationStatus status) {
@@ -1459,6 +1539,7 @@ class _BookCloseOverlayState extends State<_BookCloseOverlay>
   void dispose() {
     _controller.removeListener(_handleTick);
     _controller.removeStatusListener(_handleStatus);
+    widget.exited.removeListener(_handleExited);
     _controller.dispose();
     super.dispose();
   }
@@ -1641,6 +1722,7 @@ class _NovelColors {
     required this.ink3,
     required this.brand,
     required this.onBrand,
+    required this.onBackdrop,
     required this.accent,
     required this.soft,
     required this.line,
@@ -1655,6 +1737,8 @@ class _NovelColors {
     required this.shadow,
     required this.searchBorder,
     required this.track,
+    required this.glassFill,
+    required this.glassBorder,
   });
 
   final Color bg;
@@ -1664,6 +1748,7 @@ class _NovelColors {
   final Color ink3;
   final Color brand;
   final Color onBrand;
+  final Color onBackdrop;
   final Color accent;
   final Color soft;
   final Color line;
@@ -1678,6 +1763,8 @@ class _NovelColors {
   final Color shadow;
   final Color searchBorder;
   final Color track;
+  final Color glassFill;
+  final Color glassBorder;
 
   factory _NovelColors.of(BuildContext context) {
     final palette = AppPalette.of(context);
@@ -1689,6 +1776,7 @@ class _NovelColors {
       ink3: palette.mutedText,
       brand: palette.main,
       onBrand: palette.onMain,
+      onBackdrop: palette.onBackdrop,
       accent: palette.accent,
       soft: palette.field,
       line: palette.hairline,
@@ -1703,15 +1791,24 @@ class _NovelColors {
       shadow: Colors.black.withValues(alpha: palette.isDark ? 0.28 : 0.09),
       searchBorder: palette.outline.withValues(alpha: 0.35),
       track: palette.outline.withValues(alpha: 0.45),
+      glassFill: palette.glassFill,
+      glassBorder: palette.glassBorder,
     );
   }
 }
 
 class _BookCover extends StatelessWidget {
-  const _BookCover({required this.title, required this.theme});
+  const _BookCover({
+    required this.title,
+    required this.theme,
+    this.caption = 'TXT',
+    this.showCaption = true,
+  });
 
   final String title;
   final _CoverTheme theme;
+  final String? caption;
+  final bool showCaption;
 
   @override
   Widget build(BuildContext context) {
@@ -1753,25 +1850,30 @@ class _BookCover extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            Container(
-              width: 26,
-              height: 1.5,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(1),
+            if (showCaption) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: 26,
+                height: 1.5,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(1),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'TXT',
-              style: TextStyle(
-                fontFamily: 'serif',
-                fontSize: 9.5,
-                letterSpacing: 2,
-                color: Colors.white.withValues(alpha: 0.86),
+              const SizedBox(height: 8),
+              Text(
+                caption ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'serif',
+                  fontSize: caption == 'TXT' ? 9.5 : 9,
+                  letterSpacing: caption == 'TXT' ? 2 : 0.4,
+                  color: Colors.white.withValues(alpha: 0.86),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

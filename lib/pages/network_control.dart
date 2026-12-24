@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +7,8 @@ import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_theme.dart';
+import '../widgets/app_toast.dart';
+import '../widgets/glass.dart';
 
 class NetworkControlPage extends StatefulWidget {
   const NetworkControlPage({super.key});
@@ -32,6 +35,10 @@ class _NetworkControlPageState extends State<NetworkControlPage>
   bool _applying = false;
   bool _systemTab = false;
   bool _searching = false;
+  _NetworkFilter _filter = _NetworkFilter.all;
+  _InstalledApp? _detailApp;
+  final Map<String, bool> _backgroundData = <String, bool>{};
+  final Map<String, bool> _roamingData = <String, bool>{};
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -186,9 +193,7 @@ class _NetworkControlPageState extends State<NetworkControlPage>
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    AppToast.show(context, message);
   }
 
   void _toggle(String package, {required bool wifi}) {
@@ -220,30 +225,75 @@ class _NetworkControlPageState extends State<NetworkControlPage>
     }
   }
 
+  List<_InstalledApp> get _tabApps =>
+      _apps.where((app) => app.system == _systemTab).toList(growable: false);
+
+  List<_InstalledApp> get _visibleApps {
+    final query = _searchController.text.trim().toLowerCase();
+    return _tabApps
+        .where((app) {
+          if (query.isNotEmpty &&
+              !app.label.toLowerCase().contains(query) &&
+              !app.package.toLowerCase().contains(query)) {
+            return false;
+          }
+          if (_filter == _NetworkFilter.data &&
+              !_blockedMobile.contains(app.package)) {
+            return false;
+          }
+          if (_filter == _NetworkFilter.wifi &&
+              !_blockedWifi.contains(app.package)) {
+            return false;
+          }
+          return true;
+        })
+        .toList(growable: false);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
     final canPop = Navigator.of(context).canPop();
-    return Scaffold(
-      backgroundColor: palette.bg,
-      body: SafeArea(
-        child: Column(
+    final onBackground = palette.backdropIconBrightness;
+    final onMain = palette.onMain.computeLuminance() > 0.45
+        ? Brightness.dark
+        : Brightness.light;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarIconBrightness: onBackground,
+        statusBarBrightness: onBackground == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
+        systemNavigationBarIconBrightness: onMain,
+      ),
+      child: Scaffold(
+        key: const ValueKey('network-page'),
+        backgroundColor: Colors.transparent,
+        body: Stack(
+          fit: StackFit.expand,
           children: [
-            _buildHeader(context, l10n, palette, canPop),
-            Expanded(child: _buildContent(l10n, palette)),
+            GlassBackdrop(palette: palette),
+            SafeArea(
+              child: Stack(
+                children: [
+                  Column(
+                    children: [
+                      _buildHeader(context, palette, canPop),
+                      Expanded(child: _buildContent(palette)),
+                    ],
+                  ),
+                  if (_detailApp != null)
+                    _buildDetailSheet(context, palette, _detailApp!),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHeader(
-    BuildContext context,
-    AppLocalizations l10n,
-    AppPalette palette,
-    bool canPop,
-  ) {
+  Widget _buildHeader(BuildContext context, AppPalette palette, bool canPop) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
       child: Row(
@@ -253,58 +303,31 @@ class _NetworkControlPageState extends State<NetworkControlPage>
               key: const ValueKey('network-back'),
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               onPressed: () => Navigator.of(context).maybePop(),
-              icon: Icon(Icons.arrow_back, color: palette.text),
+              icon: Icon(Icons.arrow_back, color: palette.onBackdrop),
             ),
-          if (_searching)
-            Expanded(
-              child: TextField(
-                key: const ValueKey('network-search-field'),
-                controller: _searchController,
-                autofocus: true,
-                onChanged: (_) => setState(() {}),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                AppLocalizations.of(context).networkControl,
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: palette.text,
-                ),
-                decoration: InputDecoration(
-                  isDense: true,
-                  border: InputBorder.none,
-                  hintText: l10n.networkSearch,
-                  hintStyle: TextStyle(
-                    fontWeight: FontWeight.w400,
-                    color: palette.mutedText,
-                  ),
-                ),
-              ),
-            )
-          else
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  l10n.networkControl,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: palette.text,
-                  ),
+                  color: palette.onBackdrop,
                 ),
               ),
             ),
+          ),
           IconButton(
             key: const ValueKey('network-search'),
-            tooltip: _searching ? l10n.cancel : l10n.networkSearch,
+            tooltip: AppLocalizations.of(context).networkSearch,
             onPressed: () {
               setState(() {
                 _searching = !_searching;
                 if (!_searching) _searchController.clear();
               });
             },
-            icon: Icon(
-              _searching ? Icons.close : Icons.search,
-              color: palette.text,
-            ),
+            icon: Icon(Icons.search, color: palette.onBackdrop),
           ),
           const SizedBox(width: 4),
         ],
@@ -312,17 +335,19 @@ class _NetworkControlPageState extends State<NetworkControlPage>
     );
   }
 
-  Widget _buildContent(AppLocalizations l10n, AppPalette palette) {
+  Widget _buildContent(AppPalette palette) {
     if (!_supported) {
       return Center(
         child: Text(
-          l10n.networkAndroidOnly,
-          style: TextStyle(color: palette.textSecondary),
+          AppLocalizations.of(context).networkAndroidOnly,
+          style: TextStyle(color: palette.onBackdrop.withValues(alpha: 0.85)),
         ),
       );
     }
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: palette.accent));
+      return Center(
+        child: CircularProgressIndicator(color: palette.onBackdrop),
+      );
     }
     if (_loadFailed) {
       return Center(
@@ -330,38 +355,83 @@ class _NetworkControlPageState extends State<NetworkControlPage>
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              l10n.networkLoadFailed,
-              style: TextStyle(color: palette.textSecondary),
+              AppLocalizations.of(context).networkLoadFailed,
+              style: TextStyle(
+                color: palette.onBackdrop.withValues(alpha: 0.85),
+              ),
             ),
             TextButton(
               onPressed: _load,
-              style: TextButton.styleFrom(foregroundColor: palette.accent),
-              child: Text(l10n.networkRetry),
+              style: TextButton.styleFrom(foregroundColor: palette.onBackdrop),
+              child: Text(AppLocalizations.of(context).networkRetry),
             ),
           ],
         ),
       );
     }
 
-    final query = _searchController.text.trim().toLowerCase();
-    final tabApps = _apps.where((app) => app.system == _systemTab).toList();
-    final visible = query.isEmpty
-        ? tabApps
-        : tabApps
-              .where(
-                (app) =>
-                    app.label.toLowerCase().contains(query) ||
-                    app.package.toLowerCase().contains(query),
-              )
-              .toList();
+    final l10n = AppLocalizations.of(context);
+    final tabApps = _tabApps;
+    final visible = _visibleApps;
     final canChange = !_applying && !_lockdown;
     final interrupted =
         !setEquals(_blockedWifi, _appliedWifi) ||
         !setEquals(_blockedMobile, _appliedMobile);
+    final restricted = tabApps
+        .where(
+          (app) =>
+              _blockedWifi.contains(app.package) ||
+              _blockedMobile.contains(app.package),
+        )
+        .length;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_searching)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: TextField(
+              key: const ValueKey('network-search-field'),
+              controller: _searchController,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                isDense: true,
+                filled: true,
+                fillColor: palette.glassFill,
+                prefixIcon: Icon(
+                  Icons.search,
+                  size: 18,
+                  color: palette.mutedText,
+                ),
+                hintText: l10n.networkSearchHint,
+                hintStyle: TextStyle(color: palette.mutedText),
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: palette.glassBorder),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: palette.glassBorder),
+                ),
+              ),
+              style: TextStyle(fontSize: 14, color: palette.text),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 16, 10),
+          child: Text(
+            l10n.networkAppsCount(tabApps.length, restricted),
+            style: TextStyle(
+              fontSize: 12,
+              color: palette.onBackdrop.withValues(alpha: 0.88),
+            ),
+          ),
+        ),
         _buildTabs(l10n, palette),
+        _buildFilters(l10n, palette, tabApps),
         SizedBox(
           height: 2,
           child: _applying
@@ -374,12 +444,7 @@ class _NetworkControlPageState extends State<NetworkControlPage>
           _buildNotice(l10n.networkInterrupted, palette, l10n.networkRestore),
         Expanded(
           child: visible.isEmpty
-              ? Center(
-                  child: Text(
-                    l10n.networkNoApps,
-                    style: TextStyle(fontSize: 14, color: palette.mutedText),
-                  ),
-                )
+              ? _buildEmpty(l10n, palette)
               : _buildList(l10n, palette, visible, canChange),
         ),
       ],
@@ -392,38 +457,196 @@ class _NetworkControlPageState extends State<NetworkControlPage>
         key: key,
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? palette.accent : palette.textSecondary,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  color: selected
+                      ? palette.onBackdrop
+                      : palette.onBackdrop.withValues(alpha: 0.68),
+                ),
+              ),
             ),
-          ),
+            Container(
+              height: 2.5,
+              width: 24,
+              decoration: BoxDecoration(
+                color: selected ? palette.onBackdrop : Colors.transparent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ],
         ),
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 0),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: palette.onBackdrop.withValues(alpha: 0.22),
+            width: 1,
+          ),
+        ),
+      ),
       child: Row(
         children: [
           tab(
             l10n.networkUserApps,
             !_systemTab,
-            () => setState(() => _systemTab = false),
+            () => setState(() {
+              _systemTab = false;
+              _filter = _NetworkFilter.all;
+            }),
             const ValueKey('network-tab-user'),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 22),
           tab(
             l10n.networkSystemApps,
             _systemTab,
-            () => setState(() => _systemTab = true),
+            () => setState(() {
+              _systemTab = true;
+              _filter = _NetworkFilter.all;
+            }),
             const ValueKey('network-tab-system'),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildFilters(
+    AppLocalizations l10n,
+    AppPalette palette,
+    List<_InstalledApp> apps,
+  ) {
+    final unselectedBackground = palette.glassFill;
+
+    Widget chip(String label, int count, _NetworkFilter filter, Key key) {
+      final selected = _filter == filter;
+      return InkWell(
+        key: key,
+        onTap: () => setState(() => _filter = filter),
+        borderRadius: BorderRadius.circular(15),
+        child: Container(
+          height: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: selected ? palette.main : unselectedBackground,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(
+              color: selected ? palette.main : palette.glassBorder,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? palette.onMain : palette.textSecondary,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: selected
+                      ? palette.onMain.withValues(alpha: 0.8)
+                      : palette.mutedText,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      child: Row(
+        children: [
+          chip(
+            l10n.networkAll,
+            apps.length,
+            _NetworkFilter.all,
+            const ValueKey('network-filter-all'),
+          ),
+          const SizedBox(width: 8),
+          chip(
+            l10n.networkFilterData,
+            apps.where((app) => _blockedMobile.contains(app.package)).length,
+            _NetworkFilter.data,
+            const ValueKey('network-filter-data'),
+          ),
+          const SizedBox(width: 8),
+          chip(
+            l10n.networkFilterWifi,
+            apps.where((app) => _blockedWifi.contains(app.package)).length,
+            _NetworkFilter.wifi,
+            const ValueKey('network-filter-wifi'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmpty(AppLocalizations l10n, AppPalette palette) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: GlassSurface(
+            borderRadius: 22,
+            blur: 16,
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 88,
+                  height: 88,
+                  decoration: BoxDecoration(
+                    color: palette.tint,
+                    borderRadius: BorderRadius.circular(28),
+                  ),
+                  child: Icon(
+                    Icons.search_off_rounded,
+                    size: 44,
+                    color: palette.mutedText,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.networkEmptyTitle,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: palette.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  l10n.networkEmptyHint,
+                  style: TextStyle(fontSize: 12, color: palette.mutedText),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -469,19 +692,19 @@ class _NetworkControlPageState extends State<NetworkControlPage>
     bool canChange,
   ) {
     return ListView(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 8, 4),
+          padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   l10n.networkAll,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: palette.text,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: palette.onBackdrop.withValues(alpha: 0.88),
                   ),
                 ),
               ),
@@ -508,29 +731,280 @@ class _NetworkControlPageState extends State<NetworkControlPage>
             ],
           ),
         ),
-        for (final app in visible)
-          _AppRow(
-            app: app,
-            wifiBlocked: _blockedWifi.contains(app.package),
-            mobileBlocked: _blockedMobile.contains(app.package),
-            palette: palette,
-            dataLabel: l10n.networkData,
-            wifiLabel: l10n.networkWifi,
-            allowLabel: l10n.networkAllow,
-            blockLabel: l10n.networkBlock,
-            onData: canChange ? () => _toggle(app.package, wifi: false) : null,
-            onWifi: canChange ? () => _toggle(app.package, wifi: true) : null,
+        GlassSurface(
+          borderRadius: 16,
+          child: Column(
+            children: [
+              for (final app in visible)
+                _AppRow(
+                  app: app,
+                  wifiBlocked: _blockedWifi.contains(app.package),
+                  mobileBlocked: _blockedMobile.contains(app.package),
+                  palette: palette,
+                  dataLabel: l10n.networkData,
+                  wifiLabel: l10n.networkWifi,
+                  allowLabel: l10n.networkAllow,
+                  blockLabel: l10n.networkBlock,
+                  canChange: canChange,
+                  canOpenDetail: !_searching,
+                  onOpen: () => _openDetail(app),
+                  onData: canChange
+                      ? () => _toggle(app.package, wifi: false)
+                      : null,
+                  onWifi: canChange
+                      ? () => _toggle(app.package, wifi: true)
+                      : null,
+                ),
+            ],
           ),
-        const SizedBox(height: 8),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 12, 6, 0),
+          child: Text(
+            l10n.networkHint,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: palette.onBackdrop.withValues(alpha: 0.82),
+            ),
+          ),
+        ),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             child: TextButton.icon(
               onPressed: _openSettings,
-              style: TextButton.styleFrom(foregroundColor: palette.accent),
+              style: TextButton.styleFrom(foregroundColor: palette.onBackdrop),
               icon: const Icon(Icons.settings_outlined),
               label: Text(l10n.networkSettings),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _openDetail(_InstalledApp app) {
+    setState(() => _detailApp = app);
+  }
+
+  Future<void> _closeDetail() async {
+    if (_detailApp == null) return;
+    setState(() => _detailApp = null);
+  }
+
+  void _resetDetail(AppPalette palette) {
+    final app = _detailApp;
+    if (app == null) return;
+    final wifi = _blockedWifi;
+    final mobile = _blockedMobile;
+    if (!wifi.contains(app.package) && !mobile.contains(app.package)) return;
+    final nextWifi = {...wifi}..remove(app.package);
+    final nextMobile = {...mobile}..remove(app.package);
+    setState(() {
+      _backgroundData.remove(app.package);
+      _roamingData.remove(app.package);
+    });
+    unawaited(_apply(nextWifi, nextMobile));
+    _showError(AppLocalizations.of(context).networkRestoredDefaults);
+  }
+
+  bool _backgroundDataFor(_InstalledApp app) =>
+      _backgroundData.putIfAbsent(app.package, () => false);
+
+  bool _roamingDataFor(_InstalledApp app) =>
+      _roamingData.putIfAbsent(app.package, () => false);
+
+  void _toggleExtra(_InstalledApp app, String kind) {
+    final values = kind == 'background' ? _backgroundData : _roamingData;
+    values[app.package] = !(values[app.package] ?? false);
+    setState(() {});
+  }
+
+  Widget _buildDetailSheet(
+    BuildContext context,
+    AppPalette palette,
+    _InstalledApp app,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final mobileBlocked = _blockedMobile.contains(app.package);
+    final wifiBlocked = _blockedWifi.contains(app.package);
+    final canChange = !_applying && !_lockdown;
+    final backgroundData = _backgroundDataFor(app);
+    final roamingData = _roamingDataFor(app);
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            key: const ValueKey('network-detail-scrim'),
+            behavior: HitTestBehavior.opaque,
+            onTap: _closeDetail,
+            child: Container(color: const Color(0x660C1016)),
+          ),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: Container(
+            key: const ValueKey('network-detail-sheet'),
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color.lerp(
+                        palette.surface,
+                        Colors.white,
+                        palette.isDark ? 0.08 : 0.35,
+                      )!.withValues(alpha: palette.isDark ? 0.82 : 0.88),
+                      palette.surface.withValues(
+                        alpha: palette.isDark ? 0.86 : 0.90,
+                      ),
+                    ],
+                  ),
+                  border: Border(top: BorderSide(color: palette.glassBorder)),
+                ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 40,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: palette.outline,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              _AppAvatar(app: app, palette: palette, size: 46),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      app.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: palette.text,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      app.package,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: palette.mutedText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          _DetailSwitch(
+                            key: const ValueKey('network-detail-data'),
+                            icon: Icons.phonelink_off_rounded,
+                            title: l10n.networkMobileData,
+                            subtitle: l10n.networkMobileDataHint,
+                            checked: !mobileBlocked,
+                            enabled: canChange,
+                            palette: palette,
+                            onChanged: canChange
+                                ? () => _toggle(app.package, wifi: false)
+                                : null,
+                          ),
+                          _DetailSwitch(
+                            key: const ValueKey('network-detail-wifi'),
+                            icon: Icons.wifi,
+                            title: l10n.networkWifi,
+                            subtitle: l10n.networkWifiHint,
+                            checked: !wifiBlocked,
+                            enabled: canChange,
+                            palette: palette,
+                            onChanged: canChange
+                                ? () => _toggle(app.package, wifi: true)
+                                : null,
+                          ),
+                          _DetailSwitch(
+                            key: const ValueKey('network-detail-background'),
+                            icon: Icons.notifications_none_rounded,
+                            title: l10n.networkBackgroundData,
+                            subtitle: l10n.networkBackgroundDataHint,
+                            checked: backgroundData,
+                            enabled: canChange,
+                            palette: palette,
+                            onChanged: canChange
+                                ? () => _toggleExtra(app, 'background')
+                                : null,
+                          ),
+                          _DetailSwitch(
+                            key: const ValueKey('network-detail-roaming'),
+                            icon: Icons.public,
+                            title: l10n.networkRoamingData,
+                            subtitle: l10n.networkRoamingDataHint,
+                            checked: roamingData,
+                            enabled: canChange,
+                            palette: palette,
+                            onChanged: canChange
+                                ? () => _toggleExtra(app, 'roaming')
+                                : null,
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  l10n.networkControl,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: palette.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                key: const ValueKey('network-detail-reset'),
+                                onPressed: canChange
+                                    ? () => _resetDetail(palette)
+                                    : null,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: palette.accent,
+                                ),
+                                child: Text(l10n.networkRestoreDefaults),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -546,6 +1020,8 @@ class _NetworkControlPageState extends State<NetworkControlPage>
     return _CheckState.mixed;
   }
 }
+
+enum _NetworkFilter { all, data, wifi }
 
 class _InstalledApp {
   const _InstalledApp({
@@ -583,7 +1059,7 @@ class _ColumnToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 52,
+      width: 62,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -597,13 +1073,54 @@ class _ColumnToggle extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: 10.5,
               fontWeight: FontWeight.w600,
-              color: palette.textSecondary,
+              color: palette.onBackdrop.withValues(alpha: 0.88),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _AppAvatar extends StatelessWidget {
+  const _AppAvatar({
+    required this.app,
+    required this.palette,
+    required this.size,
+  });
+
+  final _InstalledApp app;
+  final AppPalette palette;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = app.icon;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: palette.field,
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: icon != null
+          ? Image.memory(
+              icon,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+            )
+          : Center(
+              child: Icon(
+                Icons.apps_rounded,
+                size: size * 0.5,
+                color: palette.mutedText,
+              ),
+            ),
     );
   }
 }
@@ -618,6 +1135,9 @@ class _AppRow extends StatelessWidget {
     required this.wifiLabel,
     required this.allowLabel,
     required this.blockLabel,
+    required this.canChange,
+    required this.canOpenDetail,
+    required this.onOpen,
     required this.onData,
     required this.onWifi,
   });
@@ -630,73 +1150,72 @@ class _AppRow extends StatelessWidget {
   final String wifiLabel;
   final String allowLabel;
   final String blockLabel;
+  final bool canChange;
+  final bool canOpenDetail;
+  final VoidCallback onOpen;
   final VoidCallback? onData;
   final VoidCallback? onWifi;
 
   @override
   Widget build(BuildContext context) {
-    final icon = app.icon;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 40,
-            height: 40,
-            child: icon != null
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.memory(
-                      icon,
-                      width: 40,
-                      height: 40,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                    ),
-                  )
-                : Container(
-                    decoration: BoxDecoration(
-                      color: palette.field,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      Icons.android,
-                      size: 24,
-                      color: palette.mutedText,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        InkWell(
+          key: ValueKey('network-app-${app.package}'),
+          onTap: canOpenDetail ? onOpen : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+            child: Row(
+              children: [
+                _AppAvatar(app: app, palette: palette, size: 40),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    app.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: palette.text,
                     ),
                   ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              app.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-                color: palette.text,
-              ),
+                ),
+                _CheckCircle(
+                  key: ValueKey('network-data-${app.package}'),
+                  state: mobileBlocked
+                      ? _CheckState.blocked
+                      : _CheckState.allowed,
+                  palette: palette,
+                  onTap: onData,
+                  semanticLabel:
+                      '${app.label} $dataLabel ${mobileBlocked ? blockLabel : allowLabel}',
+                ),
+                _CheckCircle(
+                  key: ValueKey('network-wifi-${app.package}'),
+                  state: wifiBlocked
+                      ? _CheckState.blocked
+                      : _CheckState.allowed,
+                  palette: palette,
+                  onTap: onWifi,
+                  semanticLabel:
+                      '${app.label} $wifiLabel ${wifiBlocked ? blockLabel : allowLabel}',
+                ),
+              ],
             ),
           ),
-          _CheckCircle(
-            key: ValueKey('network-data-${app.package}'),
-            state: mobileBlocked ? _CheckState.blocked : _CheckState.allowed,
-            palette: palette,
-            onTap: onData,
-            semanticLabel:
-                '${app.label} $dataLabel ${mobileBlocked ? blockLabel : allowLabel}',
+        ),
+        if (canChange && canOpenDetail)
+          Padding(
+            padding: const EdgeInsets.only(left: 66, right: 14),
+            child: Divider(
+              height: 0.5,
+              thickness: 0.5,
+              color: palette.hairline,
+            ),
           ),
-          _CheckCircle(
-            key: ValueKey('network-wifi-${app.package}'),
-            state: wifiBlocked ? _CheckState.blocked : _CheckState.allowed,
-            palette: palette,
-            onTap: onWifi,
-            semanticLabel:
-                '${app.label} $wifiLabel ${wifiBlocked ? blockLabel : allowLabel}',
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -721,39 +1240,40 @@ class _CheckCircle extends StatelessWidget {
     final Widget visual;
     switch (state) {
       case _CheckState.allowed:
-        final checkColor = palette.success.computeLuminance() > 0.45
+        final checkColor = palette.main.computeLuminance() > 0.45
             ? const Color(0xFF17301D)
             : Colors.white;
         visual = Container(
-          width: 26,
-          height: 26,
+          width: 30,
+          height: 30,
           decoration: BoxDecoration(
             color: enabled
-                ? palette.success
-                : Color.lerp(palette.bg, palette.success, 0.35),
+                ? palette.main
+                : Color.lerp(palette.bg, palette.main, 0.35),
             shape: BoxShape.circle,
           ),
-          child: Icon(Icons.check, size: 18, color: checkColor),
+          child: Icon(Icons.check, size: 19, color: checkColor),
         );
       case _CheckState.mixed:
         visual = Container(
-          width: 26,
-          height: 26,
+          width: 30,
+          height: 30,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(color: palette.outline, width: 1.6),
           ),
           child: Icon(
             Icons.remove,
-            size: 16,
+            size: 18,
             color: enabled ? palette.textSecondary : palette.mutedText,
           ),
         );
       case _CheckState.blocked:
         visual = Container(
-          width: 26,
-          height: 26,
+          width: 30,
+          height: 30,
           decoration: BoxDecoration(
+            color: palette.field,
             shape: BoxShape.circle,
             border: Border.all(
               color: enabled
@@ -761,6 +1281,11 @@ class _CheckCircle extends StatelessWidget {
                   : palette.outline.withValues(alpha: 0.5),
               width: 1.6,
             ),
+          ),
+          child: Icon(
+            Icons.close,
+            size: 17,
+            color: enabled ? palette.mutedText : palette.outline,
           ),
         );
     }
@@ -772,7 +1297,105 @@ class _CheckCircle extends StatelessWidget {
       child: InkResponse(
         onTap: onTap,
         radius: 22,
-        child: SizedBox(width: 44, height: 44, child: Center(child: visual)),
+        child: SizedBox(width: 62, height: 44, child: Center(child: visual)),
+      ),
+    );
+  }
+}
+
+class _DetailSwitch extends StatelessWidget {
+  const _DetailSwitch({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.checked,
+    required this.enabled,
+    required this.palette,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool checked;
+  final bool enabled;
+  final AppPalette palette;
+  final VoidCallback? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onChanged,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                Icon(icon, size: 19, color: palette.textSecondary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          color: palette.text,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: palette.mutedText,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 46,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: checked
+                        ? palette.main
+                        : palette.outline.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: AnimatedAlign(
+                    duration: const Duration(milliseconds: 180),
+                    alignment: checked
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Color(0x33000000),
+                            blurRadius: 3,
+                            offset: Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 0.5, thickness: 0.5, color: palette.hairline),
+        ],
       ),
     );
   }

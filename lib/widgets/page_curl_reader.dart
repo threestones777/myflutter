@@ -64,6 +64,7 @@ class NovelCurlReader extends StatefulWidget {
     required this.onToggleMenu,
     this.controller,
     this.emptyLabel,
+    this.fontFamily,
   });
 
   final ParsedNovel novel;
@@ -77,6 +78,9 @@ class NovelCurlReader extends StatefulWidget {
 
   /// 空章节时居中显示的提示文案。
   final String? emptyLabel;
+
+  /// 已加载的系统字体族名；为空时使用默认字体。
+  final String? fontFamily;
 
   @override
   State<NovelCurlReader> createState() => _NovelCurlReaderState();
@@ -514,9 +518,7 @@ class _NovelCurlReaderState extends State<NovelCurlReader>
     final commit =
         progress > 0.3 || (toward && velocity.abs() > 380 && progress > 0.06);
     _dragDirection = 0;
-    final target = scene.forward
-        ? (commit ? 1.0 : 0.0)
-        : (commit ? 0.0 : 1.0);
+    final target = scene.forward ? (commit ? 1.0 : 0.0) : (commit ? 0.0 : 1.0);
     unawaited(_animateTo(target, commit: commit));
   }
 
@@ -547,6 +549,7 @@ class _NovelCurlReaderState extends State<NovelCurlReader>
           firstLineIndent: widget.settings.firstLineIndent,
           themeIndex: widget.settings.themeIndex,
           direction: Directionality.of(context),
+          fontFamily: widget.fontFamily,
         );
         _ensureLayout(spec);
         final page = _page;
@@ -620,11 +623,7 @@ class _PageRef {
 }
 
 class _CurlScene {
-  _CurlScene({
-    required this.forward,
-    required this.turn,
-    required this.under,
-  });
+  _CurlScene({required this.forward, required this.turn, required this.under});
 
   final bool forward;
   final _PageRef turn;
@@ -642,6 +641,7 @@ class _LayoutSpec {
     required this.firstLineIndent,
     required this.themeIndex,
     required this.direction,
+    this.fontFamily,
   });
 
   final double width;
@@ -652,6 +652,7 @@ class _LayoutSpec {
   final bool firstLineIndent;
   final int themeIndex;
   final TextDirection direction;
+  final String? fontFamily;
 
   ReaderTheme get theme => readerThemes[themeIndex];
 
@@ -665,7 +666,8 @@ class _LayoutSpec {
         other.lineSpacing == lineSpacing &&
         other.firstLineIndent == firstLineIndent &&
         other.themeIndex == themeIndex &&
-        other.direction == direction;
+        other.direction == direction &&
+        other.fontFamily == fontFamily;
   }
 
   @override
@@ -678,6 +680,7 @@ class _LayoutSpec {
     firstLineIndent,
     themeIndex,
     direction,
+    fontFamily,
   );
 }
 
@@ -751,12 +754,14 @@ class _ChapterPaginator {
 
   TextStyle get _bodyStyle => TextStyle(
     color: _theme.text,
+    fontFamily: spec.fontFamily,
     fontSize: spec.fontSize,
     height: spec.lineHeight,
   );
 
   TextStyle get _titleStyle => TextStyle(
     color: _theme.text,
+    fontFamily: spec.fontFamily,
     fontSize: spec.fontSize + 6,
     fontWeight: FontWeight.w700,
     height: 1.4,
@@ -777,6 +782,7 @@ class _ChapterPaginator {
       textDirection: spec.direction,
       textAlign: align,
       strutStyle: StrutStyle(
+        fontFamily: style.fontFamily,
         fontSize: style.fontSize,
         height: style.height,
         forceStrutHeight: true,
@@ -859,7 +865,9 @@ class _ChapterPaginator {
       return;
     }
     final pageIndex = _pages.length;
-    final startSentence = _cursorSentence.clamp(0, paragraphs.length - 1).toInt();
+    final startSentence = _cursorSentence
+        .clamp(0, paragraphs.length - 1)
+        .toInt();
     final startWord = _cursorWord;
     final blocks = <_PageBlock>[];
     final contentHeight = _contentHeight;
@@ -990,17 +998,10 @@ class _ChapterPaginator {
       if (splitOffset <= 0) {
         splitOffset = text.length;
       }
-      final contentSplit = splitOffset
-          .clamp(0, remainingText.length)
-          .toInt();
+      final contentSplit = splitOffset.clamp(0, remainingText.length).toInt();
       final partial = contentSplit < remainingText.length;
       blocks.add(
-        _PageBlock(
-          painter: painter,
-          y: y,
-          height: fitHeight,
-          partial: partial,
-        ),
+        _PageBlock(painter: painter, y: y, height: fitHeight, partial: partial),
       );
       final nextWord = _cursorWord + contentSplit;
       if (nextWord >= paragraph.length) {
@@ -1104,7 +1105,9 @@ class _PageSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     return RepaintBoundary(
       child: SizedBox.expand(
-        child: CustomPaint(painter: _PagePainter(page: page, spec: spec)),
+        child: CustomPaint(
+          painter: _PagePainter(page: page, spec: spec),
+        ),
       ),
     );
   }
@@ -1118,17 +1121,10 @@ class _PagePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = spec.theme.background,
-    );
-    final contentWidth = spec.width - _padLeft -
-        _padRight;
+    canvas.drawRect(Offset.zero & size, Paint()..color = spec.theme.background);
+    final contentWidth = spec.width - _padLeft - _padRight;
     canvas.save();
-    canvas.translate(
-      _padLeft,
-      _padTop,
-    );
+    canvas.translate(_padLeft, _padTop);
     for (final block in page.blocks) {
       canvas.save();
       canvas.clipRect(
@@ -1177,9 +1173,7 @@ class _CurlGeometry {
     final radius = span / totalAngle;
     final foldX = maxX - span * p;
     final theta = totalAngle * p;
-    final flapWidth = theta <= math.pi / 2
-        ? radius * math.sin(theta)
-        : radius;
+    final flapWidth = theta <= math.pi / 2 ? radius * math.sin(theta) : radius;
     return _CurlGeometry._(
       size: size,
       tilt: tilt,
@@ -1276,12 +1270,7 @@ class _CurlOverlayPainter extends CustomPainter {
     // 卷起页面投到下一页上的折痕阴影。
     _horizontalGradient(
       canvas,
-      Rect.fromLTRB(
-        geo.foldX,
-        -halfY,
-        geo.foldX + shadowWidth,
-        halfY,
-      ),
+      Rect.fromLTRB(geo.foldX, -halfY, geo.foldX + shadowWidth, halfY),
       <Color>[
         Colors.black.withValues(alpha: isDark ? 0.42 : 0.26),
         Colors.black.withValues(alpha: 0),

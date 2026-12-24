@@ -127,8 +127,11 @@ class PhoneSmsService {
   Future<void> deleteConversation(int threadId) =>
       channel.invokeMethod<void>('deleteConversation', threadId);
 
-  Future<void> sendSms({required String address, required String body}) =>
-      channel.invokeMethod<void>('sendSms', {'address': address, 'body': body});
+  Future<void> deleteMessage(int id) =>
+      channel.invokeMethod<void>('deleteMessage', id);
+
+  Future<int?> sendSms({required String address, required String body}) =>
+      channel.invokeMethod<int>('sendSms', {'address': address, 'body': body});
 
   Future<void> dial(String number) =>
       channel.invokeMethod<void>('dial', number);
@@ -164,6 +167,11 @@ class PhoneSmsService {
         'accent': hex(palette.accent),
         'onAccent': hex(palette.onAccent),
         'danger': hex(palette.danger),
+        'success': hex(palette.success),
+        'bg': hex(palette.bg),
+        'surface': hex(palette.surface),
+        'text': hex(palette.text),
+        'textSecondary': hex(palette.textSecondary),
       });
     } on Exception catch (error) {
       debugPrint('Could not sync the in-call theme: $error');
@@ -308,6 +316,7 @@ class SmsConversation {
 
 class SmsMessage {
   const SmsMessage({
+    this.id = -1,
     required this.address,
     required this.body,
     required this.date,
@@ -316,6 +325,7 @@ class SmsMessage {
 
   factory SmsMessage.fromMap(Map<Object?, Object?> map) {
     return SmsMessage(
+      id: (map['id'] as num?)?.toInt() ?? -1,
       address: map['address'] as String? ?? '',
       body: map['body'] as String? ?? '',
       date: (map['date'] as num?)?.toInt() ?? 0,
@@ -326,6 +336,7 @@ class SmsMessage {
   static const typeInbox = 1;
   static const typeSent = 2;
 
+  final int id;
   final String address;
   final String body;
   final int date;

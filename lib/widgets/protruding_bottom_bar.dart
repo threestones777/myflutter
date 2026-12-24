@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -151,16 +152,52 @@ class ProtrudingBottomNav extends StatelessWidget {
             height: buttonSize + notchMargin * 2,
           );
           final activeItem = items[currentIndex];
+          final barTop = Color.lerp(
+            palette.main,
+            Colors.white,
+            0.18,
+          )!.withValues(alpha: 0.80);
+          final barBottom = Color.lerp(
+            palette.main,
+            Colors.black,
+            0.10,
+          )!.withValues(alpha: 0.88);
+          final edgeColor = Colors.white.withValues(
+            alpha: palette.isDark ? 0.18 : 0.42,
+          );
           return Stack(
             clipBehavior: Clip.none,
             children: [
               Positioned.fill(
-                child: PhysicalShape(
+                child: CustomPaint(
+                  painter: _BarShadowPainter(
+                    guestRect: guestRect,
+                    color: palette.glassShadow,
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: ClipPath(
                   clipper: _ProtrudingBarClipper(guestRect),
-                  color: palette.main,
-                  elevation: 3,
-                  shadowColor: Colors.black26,
-                  child: const SizedBox.expand(),
+                  child: BackdropFilter(
+                    filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [barTop, barBottom],
+                        ),
+                      ),
+                      child: CustomPaint(
+                        painter: _BarEdgePainter(
+                          guestRect: guestRect,
+                          color: edgeColor,
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
                 ),
               ),
               Positioned(
@@ -222,6 +259,60 @@ class _ProtrudingBarClipper extends CustomClipper<Path> {
   @override
   bool shouldReclip(_ProtrudingBarClipper oldClipper) =>
       oldClipper.guestRect != guestRect;
+}
+
+class _BarShadowPainter extends CustomPainter {
+  const _BarShadowPainter({required this.guestRect, required this.color});
+
+  final Rect guestRect;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = const CircularCustomRectangle().getOuterPath(
+      Offset.zero & size,
+      guestRect,
+    );
+    canvas.save();
+    canvas.translate(0, 4);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BarShadowPainter oldDelegate) =>
+      oldDelegate.guestRect != guestRect || oldDelegate.color != color;
+}
+
+class _BarEdgePainter extends CustomPainter {
+  const _BarEdgePainter({required this.guestRect, required this.color});
+
+  final Rect guestRect;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = const CircularCustomRectangle().getOuterPath(
+      Offset.zero & size,
+      guestRect,
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BarEdgePainter oldDelegate) =>
+      oldDelegate.guestRect != guestRect || oldDelegate.color != color;
 }
 
 class _NavBarItem extends StatelessWidget {
@@ -302,37 +393,60 @@ class _RaisedNavButton extends StatelessWidget {
       child: Semantics(
         button: true,
         selected: true,
-        child: Material(
-          color: palette.accent,
-          elevation: 6,
-          shadowColor: Colors.black38,
-          shape: const CircleBorder(),
+        child: Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color.lerp(palette.main, Colors.white, 0.18)!,
+                Color.lerp(palette.main, Colors.black, 0.10)!,
+              ],
+            ),
+            border: Border.all(
+              color: Colors.white.withValues(
+                alpha: palette.isDark ? 0.30 : 0.55,
+              ),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: palette.glassShadow,
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
           clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(
-              width: ProtrudingBottomNav.buttonSize,
-              height: ProtrudingBottomNav.buttonSize,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                transitionBuilder: (child, animation) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: ScaleTransition(
-                      scale: Tween<double>(
-                        begin: 0.8,
-                        end: 1.0,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  );
-                },
-                child: Icon(
-                  item.activeIcon ?? item.icon,
-                  key: ValueKey(index),
-                  size: 27,
-                  color: palette.onAccent,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox(
+                width: ProtrudingBottomNav.buttonSize,
+                height: ProtrudingBottomNav.buttonSize,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  transitionBuilder: (child, animation) {
+                    return FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(
+                        scale: Tween<double>(
+                          begin: 0.8,
+                          end: 1.0,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: Icon(
+                    item.activeIcon ?? item.icon,
+                    key: ValueKey(index),
+                    size: 27,
+                    color: palette.onMain,
+                  ),
                 ),
               ),
             ),

@@ -103,11 +103,84 @@ internal object PhoneSmsBridge {
     }
 
     fun deleteConversation(context: Context, threadId: Long) {
+        val addresses = threadAddresses(context, threadId)
         context.contentResolver.delete(
             Telephony.Sms.CONTENT_URI,
             "${Telephony.Sms.THREAD_ID} = ?",
             arrayOf(threadId.toString()),
         )
+        addresses.forEach { SmsNotifications.cancelForAddress(context, it) }
+    }
+
+    fun deleteMessage(context: Context, id: Long) {
+        val target = messageTarget(context, id)
+        context.contentResolver.delete(
+            Telephony.Sms.CONTENT_URI,
+            "${Telephony.Sms._ID} = ?",
+            arrayOf(id.toString()),
+        )
+        if (target != null && !threadHasUnread(context, target.second)) {
+            SmsNotifications.cancelForAddress(context, target.first)
+        }
+    }
+
+    private fun threadAddresses(context: Context, threadId: Long): List<String> {
+        val addresses = LinkedHashSet<String>()
+        val cursor = try {
+            context.contentResolver.query(
+                Telephony.Sms.CONTENT_URI,
+                arrayOf(Telephony.Sms.ADDRESS),
+                "${Telephony.Sms.THREAD_ID} = ?",
+                arrayOf(threadId.toString()),
+                null,
+            )
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not read thread addresses", error)
+            null
+        } ?: return emptyList()
+        cursor.use { rows ->
+            while (rows.moveToNext()) {
+                val address = rows.getString(0).orEmpty()
+                if (address.isNotEmpty()) addresses.add(address)
+            }
+        }
+        return addresses.toList()
+    }
+
+    private fun messageTarget(context: Context, id: Long): Pair<String, Long>? {
+        val cursor = try {
+            context.contentResolver.query(
+                Telephony.Sms.CONTENT_URI,
+                arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.THREAD_ID),
+                "${Telephony.Sms._ID} = ?",
+                arrayOf(id.toString()),
+                null,
+            )
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not read the message address", error)
+            null
+        } ?: return null
+        return cursor.use { rows ->
+            if (!rows.moveToFirst()) return@use null
+            val address = rows.getString(0).orEmpty()
+            if (address.isEmpty()) null else address to rows.getLong(1)
+        }
+    }
+
+    private fun threadHasUnread(context: Context, threadId: Long): Boolean {
+        val cursor = try {
+            context.contentResolver.query(
+                Telephony.Sms.CONTENT_URI,
+                arrayOf(Telephony.Sms._ID),
+                "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.READ} = 0",
+                arrayOf(threadId.toString()),
+                null,
+            )
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not check unread messages", error)
+            null
+        } ?: return true
+        return cursor.use { it.count > 0 }
     }
 
     fun conversations(context: Context, limit: Int): List<Map<String, Any?>> {
@@ -177,6 +250,7 @@ internal object PhoneSmsBridge {
             context.contentResolver.query(
                 Telephony.Sms.CONTENT_URI,
                 arrayOf(
+                    Telephony.Sms._ID,
                     Telephony.Sms.ADDRESS,
                     Telephony.Sms.BODY,
                     Telephony.Sms.DATE,
@@ -194,10 +268,11 @@ internal object PhoneSmsBridge {
             while (rows.moveToNext() && result.size < limit) {
                 result.add(
                     mapOf(
-                        "address" to (rows.getString(0) ?: ""),
-                        "body" to (rows.getString(1) ?: ""),
-                        "date" to rows.getLong(2),
-                        "type" to rows.getInt(3),
+                        "id" to rows.getLong(0),
+                        "address" to (rows.getString(1) ?: ""),
+                        "body" to (rows.getString(2) ?: ""),
+                        "date" to rows.getLong(3),
+                        "type" to rows.getInt(4),
                     ),
                 )
             }
@@ -206,7 +281,7 @@ internal object PhoneSmsBridge {
     }
 
     fun markThreadRead(context: Context, threadId: Long) {
-        try {
+        val marked = try {
             val values = ContentValues().apply {
                 put(Telephony.Sms.READ, 1)
                 put(Telephony.Sms.SEEN, 1)
@@ -217,12 +292,19 @@ internal object PhoneSmsBridge {
                 "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.READ} = 0",
                 arrayOf(threadId.toString()),
             )
+            true
         } catch (error: Exception) {
             Log.w(TAG, "Could not mark the thread as read", error)
+            false
+        }
+        if (marked) {
+            threadAddresses(context, threadId).forEach {
+                SmsNotifications.cancelForAddress(context, it)
+            }
         }
     }
 
-    fun sendSms(context: Context, address: String, body: String) {
+    fun sendSms(context: Context, address: String, body: String): Long? {
         val manager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(SmsManager::class.java)
         } else {
@@ -235,7 +317,7 @@ internal object PhoneSmsBridge {
         } else {
             manager.sendTextMessage(address, null, body, null, null)
         }
-        try {
+        return try {
             val values = ContentValues().apply {
                 put(Telephony.Sms.ADDRESS, address)
                 put(Telephony.Sms.BODY, body)
@@ -247,9 +329,13 @@ internal object PhoneSmsBridge {
                     Telephony.Threads.getOrCreateThreadId(context, address)
                 }.getOrNull()?.let { put(Telephony.Sms.THREAD_ID, it) }
             }
-            context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values)
+            context.contentResolver
+                .insert(Telephony.Sms.Sent.CONTENT_URI, values)
+                ?.lastPathSegment
+                ?.toLongOrNull()
         } catch (error: Exception) {
             Log.w(TAG, "Could not store the sent SMS", error)
+            null
         }
     }
 

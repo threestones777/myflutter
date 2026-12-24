@@ -8,9 +8,9 @@ import 'l10n/app_localizations.dart';
 import './pages/language_provider.dart';
 import './pages/theme_provider.dart';
 import './pages/home_page.dart';
-import 'pages/splash_screen.dart';
 import 'services/app_theme.dart';
 import 'services/phone_sms_service.dart';
+import 'services/splash_blessings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +20,7 @@ Future<void> main() async {
   } on Exception catch (error) {
     debugPrint('Could not load the language preference: $error');
   }
+  await SplashBlessings.load();
   runApp(MyApp(preferences: preferences));
 }
 
@@ -53,11 +54,7 @@ class MyApp extends StatelessWidget {
           themeMode: themeProvider.mode,
           builder: (context, child) =>
               _InCallThemeSync(child: child ?? const SizedBox.shrink()),
-          initialRoute: '/splash', // 设置初始路由为启动页
-          routes: {
-            '/splash': (context) => SplashScreen(), // 添加启动页路由
-            '/': (context) => HomePage(), // 首页路由
-          },
+          home: HomePage(),
         );
       },
     );

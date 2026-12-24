@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/novel_service.dart';
+import '../services/system_fonts.dart';
 
 /// 阅读时隐藏系统栏，切到后台先保存进度，回到书架再恢复系统栏。
 class ReaderLifecycle extends AppLifecycleListener {
@@ -73,6 +76,7 @@ class ReaderSettings {
     this.pageTurnMode = 0,
     this.firstLineIndent = true,
     this.themeIndex = 0,
+    this.fontFamilyId = SystemFontsService.defaultFontId,
   });
 
   static const _lineHeights = [1.45, 1.6, 1.8];
@@ -86,6 +90,9 @@ class ReaderSettings {
   final bool firstLineIndent;
   final int themeIndex;
 
+  /// 系统字体标识；`system` 表示内置默认字体。
+  final String fontFamilyId;
+
   ReaderTheme get theme => readerThemes[themeIndex];
   double get lineHeight => _lineHeights[lineSpacingIndex];
   double get lineSpacing => _lineSpacings[lineSpacingIndex];
@@ -96,6 +103,7 @@ class ReaderSettings {
     int? pageTurnMode,
     bool? firstLineIndent,
     int? themeIndex,
+    String? fontFamilyId,
   }) {
     return ReaderSettings(
       fontSize: (fontSize ?? this.fontSize)
@@ -111,6 +119,7 @@ class ReaderSettings {
         0,
         readerThemes.length - 1,
       ),
+      fontFamilyId: fontFamilyId ?? this.fontFamilyId,
     );
   }
 
@@ -122,6 +131,7 @@ class ReaderSettings {
       pageTurnMode: await NovelService.loadPageTurnMode(),
       firstLineIndent: await NovelService.loadFirstLineIndent(),
       themeIndex: await NovelService.loadThemeIndex(),
+      fontFamilyId: await NovelService.loadFontFamily(),
     );
   }
 
@@ -136,6 +146,8 @@ class ReaderSettings {
         NovelService.saveFirstLineIndent(firstLineIndent),
       if (themeIndex != previous.themeIndex)
         NovelService.saveThemeIndex(themeIndex),
+      if (fontFamilyId != previous.fontFamilyId)
+        NovelService.saveFontFamily(fontFamilyId),
     ]);
   }
 }
@@ -178,14 +190,36 @@ class _ReaderSettingsSheet extends StatefulWidget {
 
 class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
   late ReaderSettings _settings = widget.settings;
+  List<SystemFont> _fonts = const [];
+  final Set<String> _previewReady = {};
   ReaderTheme get _theme => _settings.theme;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.section != ReaderSettingsSection.appearance) {
+      unawaited(_loadFonts());
+    }
+  }
+
+  Future<void> _loadFonts() async {
+    final fonts = await SystemFontsService.list();
+    if (!mounted) return;
+    if (fonts.isNotEmpty) setState(() => _fonts = fonts);
+    for (final font in fonts) {
+      final family = await SystemFontsService.familyForId(font.id);
+      if (!mounted) return;
+      if (family != null) setState(() => _previewReady.add(font.id));
+    }
+  }
 
   void _update(ReaderSettings next) {
     if (next.fontSize == _settings.fontSize &&
         next.lineSpacingIndex == _settings.lineSpacingIndex &&
         next.pageTurnMode == _settings.pageTurnMode &&
         next.firstLineIndent == _settings.firstLineIndent &&
-        next.themeIndex == _settings.themeIndex) {
+        next.themeIndex == _settings.themeIndex &&
+        next.fontFamilyId == _settings.fontFamilyId) {
       return;
     }
     setState(() => _settings = next);
@@ -231,6 +265,12 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
               ),
               const SizedBox(height: 18),
               if (section != ReaderSettingsSection.appearance) ...[
+                if (section == ReaderSettingsSection.all) ...[
+                  _label(l10n.novelFont),
+                  const SizedBox(height: 10),
+                ],
+                _fontChoices(l10n),
+                const SizedBox(height: 20),
                 _label(l10n.novelFontSize),
                 const SizedBox(height: 10),
                 _fontSizeRow(),
@@ -303,6 +343,84 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: _theme.text,
+      ),
+    );
+  }
+
+  Widget _fontChoices(AppLocalizations l10n) {
+    final entries = <(String, String)>[
+      (SystemFontsService.defaultFontId, l10n.novelFontDefault),
+      for (final font in _fonts) (font.id, font.name),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 10.0;
+        final width = (constraints.maxWidth - spacing * 2) / 3;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final (id, label) in entries)
+              SizedBox(
+                width: width,
+                child: _fontOption(
+                  id: id,
+                  label: label,
+                  selected: _settings.fontFamilyId == id,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _fontOption({
+    required String id,
+    required String label,
+    required bool selected,
+  }) {
+    final color = selected ? _theme.accent : _theme.text;
+    final preview =
+        id != SystemFontsService.defaultFontId && _previewReady.contains(id);
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: InkWell(
+        key: ValueKey('reader-font-$id'),
+        onTap: () => _update(_settings.copyWith(fontFamilyId: id)),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          decoration: BoxDecoration(
+            color: selected
+                ? _theme.accent.withValues(alpha: 0.12)
+                : _theme.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected
+                  ? _theme.accent
+                  : _theme.text.withValues(alpha: 0.14),
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontFamily: preview ? id : null,
+                  fontSize: 16,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: color,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -395,10 +513,7 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        bar(
-                          indented ? 13 : 22,
-                          indent: indented ? 8 : 0,
-                        ),
+                        bar(indented ? 13 : 22, indent: indented ? 8 : 0),
                         bar(22),
                         bar(22),
                       ],

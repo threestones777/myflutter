@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_theme.dart';
+import '../widgets/app_toast.dart';
+import '../widgets/glass.dart';
 
 class SmsThreadPage extends StatefulWidget {
   const SmsThreadPage({
@@ -37,6 +40,7 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
   PhoneAttribution? _attribution;
   bool _loading = false;
   bool _sending = false;
+  int? _selectedIndex;
 
   @override
   void initState() {
@@ -97,6 +101,7 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
       if (!mounted) return;
       setState(() {
         _messages = messages;
+        _selectedIndex = null;
         _loading = false;
       });
       _scrollToBottom();
@@ -121,13 +126,15 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
     final l10n = AppLocalizations.of(context);
     setState(() => _sending = true);
     try {
-      await _service.sendSms(address: widget.address, body: text);
+      final id = await _service.sendSms(address: widget.address, body: text);
       if (!mounted) return;
       _input.clear();
       setState(() {
+        _selectedIndex = null;
         _messages = [
           ..._messages,
           SmsMessage(
+            id: id ?? -1,
             address: widget.address,
             body: text,
             date: DateTime.now().millisecondsSinceEpoch,
@@ -145,10 +152,80 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
     }
   }
 
+  void _copyMessage(int index) {
+    if (index < 0 || index >= _messages.length) return;
+    final l10n = AppLocalizations.of(context);
+    Clipboard.setData(ClipboardData(text: _messages[index].body));
+    setState(() => _selectedIndex = null);
+    _showSnack(l10n.phoneSmsMessageCopied);
+  }
+
+  Future<void> _deleteMessage(int index) async {
+    if (index < 0 || index >= _messages.length) return;
+    final l10n = AppLocalizations.of(context);
+    final palette = AppPalette.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: palette.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(
+          l10n.phoneSmsDeleteMessageTitle,
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: palette.text,
+          ),
+        ),
+        content: Text(
+          l10n.phoneSmsDeleteMessageConfirm,
+          style: TextStyle(fontSize: 15, color: palette.text),
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('message-delete-cancel'),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('message-delete-confirm'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.solidDanger,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(l10n.phoneSmsDelete),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (confirmed != true) {
+      setState(() => _selectedIndex = null);
+      return;
+    }
+    if (index >= _messages.length) return;
+    final message = _messages[index];
+    if (message.id < 0) {
+      _showSnack(l10n.phoneSmsDeleteFailed);
+      return;
+    }
+    try {
+      await _service.deleteMessage(message.id);
+      if (!mounted) return;
+      setState(() {
+        _messages.removeAt(index);
+        _selectedIndex = null;
+      });
+    } on PlatformException {
+      if (mounted) _showSnack(l10n.phoneSmsDeleteFailed);
+    } on MissingPluginException {
+      if (mounted) _showSnack(l10n.phoneSmsDeleteFailed);
+    }
+  }
+
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    AppToast.show(context, message);
   }
 
   @override
@@ -156,35 +233,61 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
     final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
     return Scaffold(
-      backgroundColor: palette.bg,
+      backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        backgroundColor: palette.bg,
-        foregroundColor: palette.text,
+        backgroundColor: Colors.transparent,
+        foregroundColor: palette.onBackdrop,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
         titleSpacing: 8,
-        leading: BackButton(color: palette.link),
-        title: _buildHeaderTitle(l10n, palette),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: palette.hairline),
-        ),
-      ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: Column(
-              children: [
-                Expanded(child: _buildMessages(l10n)),
-                _buildComposer(l10n),
-              ],
+        leading: BackButton(color: palette.onBackdrop),
+        flexibleSpace: ClipRect(
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [palette.glassHighlight, palette.glassFill],
+                ),
+              ),
             ),
           ),
         ),
+        title: _buildHeaderTitle(l10n, palette),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: palette.glassBorder),
+        ),
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          GlassBackdrop(palette: palette),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: MediaQuery.paddingOf(context).top + kToolbarHeight + 1,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: Column(
+                    children: [
+                      Expanded(child: _buildMessages(l10n)),
+                      _buildComposer(l10n),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -196,7 +299,7 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
     final numberStyle = TextStyle(
       fontSize: 11.5,
       height: 1.2,
-      color: palette.textSecondary,
+      color: palette.onBackdrop.withValues(alpha: 0.76),
     );
     final attribution = _attribution;
     return Row(
@@ -213,7 +316,7 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
               fontSize: 15,
               height: 1.2,
               fontWeight: FontWeight.w600,
-              color: palette.text,
+              color: palette.onBackdrop,
             ),
           ),
         ),
@@ -248,35 +351,52 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
           child: Text(
             l10n.phoneSmsEmptyThread,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: palette.mutedText),
+            style: TextStyle(
+              fontSize: 12,
+              color: palette.onBackdrop.withValues(alpha: 0.84),
+            ),
           ),
         ),
       );
     }
-    return ListView.builder(
-      controller: _scroll,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-      itemCount: _messages.length,
-      itemBuilder: (context, index) {
-        final message = _messages[index];
-        final showDay =
-            index == 0 || !_sameDay(_messages[index - 1].date, message.date);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (showDay)
-              Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 10),
-                child: Text(
-                  _dayLabel(l10n, message.date),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11.5, color: palette.mutedText),
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: _selectedIndex == null
+          ? null
+          : () => setState(() => _selectedIndex = null),
+      child: ListView.builder(
+        controller: _scroll,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+        itemCount: _messages.length,
+        itemBuilder: (context, index) {
+          final message = _messages[index];
+          final showDay =
+              index == 0 || !_sameDay(_messages[index - 1].date, message.date);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (showDay)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 10),
+                  child: Text(
+                    _dayLabel(l10n, message.date),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11.5, color: palette.mutedText),
+                  ),
                 ),
+              _MessageBubble(
+                message: message,
+                selected: _selectedIndex == index,
+                onLongPress: () => setState(() {
+                  _selectedIndex = _selectedIndex == index ? null : index;
+                }),
+                onCopy: () => _copyMessage(index),
+                onDelete: () => _deleteMessage(index),
               ),
-            _MessageBubble(message: message),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -301,88 +421,151 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
 
   Widget _buildComposer(AppLocalizations l10n) {
     final palette = AppPalette.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-      decoration: BoxDecoration(
-        color: palette.bg,
-        border: Border(top: BorderSide(color: palette.hairline)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: palette.surface,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: palette.outline.withValues(alpha: 0.55),
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                palette.glassHighlight.withValues(
+                  alpha: palette.isDark ? 0.82 : 0.86,
                 ),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: TextField(
-                key: const ValueKey('thread-input'),
-                controller: _input,
-                minLines: 1,
-                maxLines: 4,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                style: TextStyle(fontSize: 14.5, color: palette.text),
-                decoration: InputDecoration(
-                  hintText: l10n.phoneSmsMessageHint,
-                  hintStyle: TextStyle(fontSize: 14, color: palette.mutedText),
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-              ),
+                palette.glassFill,
+              ],
             ),
+            border: Border(top: BorderSide(color: palette.glassBorder)),
           ),
-          const SizedBox(width: 10),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _input,
-            builder: (context, value, _) {
-              final ready = value.text.trim().isNotEmpty && !_sending;
-              return Material(
-                color: ready ? palette.accent : palette.tint,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  key: const ValueKey('thread-send'),
-                  customBorder: const CircleBorder(),
-                  onTap: _sending ? null : _send,
-                  child: SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: _sending
-                        ? Padding(
-                            padding: const EdgeInsets.all(11),
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: palette.textSecondary,
-                            ),
-                          )
-                        : Icon(
-                            Icons.arrow_upward,
-                            size: 20,
-                            color: ready
-                                ? palette.onAccent
-                                : palette.textSecondary,
-                          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: GlassSurface(
+                    borderRadius: 22,
+                    blur: 0,
+                    shadow: false,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: TextField(
+                      key: const ValueKey('thread-input'),
+                      controller: _input,
+                      minLines: 1,
+                      maxLines: 4,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _send(),
+                      style: TextStyle(fontSize: 14.5, color: palette.text),
+                      decoration: InputDecoration(
+                        hintText: l10n.phoneSmsMessageHint,
+                        hintStyle: TextStyle(
+                          fontSize: 14,
+                          color: palette.mutedText,
+                        ),
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              );
-            },
+                const SizedBox(width: 10),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _input,
+                  builder: (context, value, _) {
+                    final ready = value.text.trim().isNotEmpty && !_sending;
+                    return Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: ready
+                            ? LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color.lerp(
+                                    palette.accent,
+                                    Colors.white,
+                                    0.28,
+                                  )!,
+                                  palette.accent,
+                                ],
+                              )
+                            : null,
+                        color: ready ? null : palette.tint,
+                        border: Border.all(
+                          color: ready
+                              ? Colors.white.withValues(
+                                  alpha: palette.isDark ? 0.28 : 0.5,
+                                )
+                              : palette.glassBorder,
+                        ),
+                        boxShadow: ready
+                            ? [
+                                BoxShadow(
+                                  color: palette.glassShadow,
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          key: const ValueKey('thread-send'),
+                          customBorder: const CircleBorder(),
+                          onTap: _sending ? null : _send,
+                          child: SizedBox(
+                            width: 40,
+                            height: 40,
+                            child: _sending
+                                ? Padding(
+                                    padding: const EdgeInsets.all(11),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: palette.textSecondary,
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.send_outlined,
+                                    size: 20,
+                                    color: ready
+                                        ? palette.onAccent
+                                        : palette.textSecondary,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
 class _MessageBubble extends StatefulWidget {
-  const _MessageBubble({required this.message});
+  const _MessageBubble({
+    required this.message,
+    required this.selected,
+    required this.onLongPress,
+    required this.onCopy,
+    required this.onDelete,
+  });
 
   final SmsMessage message;
+  final bool selected;
+  final VoidCallback onLongPress;
+  final VoidCallback onCopy;
+  final VoidCallback onDelete;
 
   @override
   State<_MessageBubble> createState() => _MessageBubbleState();
@@ -407,9 +590,7 @@ class _MessageBubbleState extends State<_MessageBubble> {
   void _copyCode(String code) {
     final l10n = AppLocalizations.of(context);
     Clipboard.setData(ClipboardData(text: code));
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.phoneSmsCodeCopied)));
+    AppToast.show(context, l10n.phoneSmsCodeCopied);
   }
 
   Future<void> _openLink(String url) async {
@@ -424,9 +605,7 @@ class _MessageBubbleState extends State<_MessageBubble> {
       opened = false;
     }
     if (!opened && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(l10n.phoneSmsLinkFailed)));
+      AppToast.show(context, l10n.phoneSmsLinkFailed);
     }
   }
 
@@ -439,6 +618,7 @@ class _MessageBubbleState extends State<_MessageBubble> {
   @override
   Widget build(BuildContext context) {
     _clearRecognizers();
+    final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
     final message = widget.message;
     final mine = message.type == SmsMessage.typeSent;
@@ -486,19 +666,72 @@ class _MessageBubbleState extends State<_MessageBubble> {
     // 长短信要占满整行，短短信仍按内容收缩；可用宽度与列表内边距对齐。
     final availableWidth =
         MediaQuery.sizeOf(context).width.clamp(0.0, 640.0) - 32;
-    final bubble = Container(
-      constraints: BoxConstraints(maxWidth: availableWidth * 0.78),
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9.5),
-      decoration: BoxDecoration(
-        color: mine ? palette.main : palette.field,
-        borderRadius: BorderRadius.only(
-          topLeft: const Radius.circular(18),
-          topRight: const Radius.circular(18),
-          bottomLeft: Radius.circular(mine ? 18 : 6),
-          bottomRight: Radius.circular(mine ? 6 : 18),
+    final bubble = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPress: widget.onLongPress,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: availableWidth * 0.78),
+        child: GlassSurface(
+          blur: 0,
+          shadow: false,
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9.5),
+          radiusOverride: BorderRadius.only(
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(mine ? 18 : 6),
+            bottomRight: Radius.circular(mine ? 6 : 18),
+          ),
+          fillColor: mine
+              ? palette.main.withValues(alpha: 0.84)
+              : palette.glassFill,
+          highlightColor: mine
+              ? Color.lerp(
+                  palette.main,
+                  Colors.white,
+                  0.16,
+                )!.withValues(alpha: 0.78)
+              : palette.glassHighlight,
+          borderColor: mine
+              ? palette.onMain.withValues(alpha: 0.22)
+              : palette.glassBorder,
+          child: Text.rich(TextSpan(children: spans, style: bodyStyle)),
         ),
       ),
-      child: Text.rich(TextSpan(children: spans, style: bodyStyle)),
+    );
+    final actions = AnimatedSize(
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: !widget.selected
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: EdgeInsets.only(left: mine ? 0 : 8, right: mine ? 8 : 0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _BubbleActionButton(
+                    key: const ValueKey('message-action-copy'),
+                    icon: Icons.copy_outlined,
+                    tooltip: l10n.phoneSmsCopyMessage,
+                    background: palette.tint,
+                    foreground: palette.accent,
+                    border: palette.accent.withValues(alpha: 0.28),
+                    onTap: widget.onCopy,
+                  ),
+                  const SizedBox(width: 6),
+                  _BubbleActionButton(
+                    key: const ValueKey('message-action-delete'),
+                    icon: Icons.delete_outline,
+                    tooltip: l10n.phoneSmsDelete,
+                    background: palette.dangerTint,
+                    foreground: palette.danger,
+                    border: palette.danger.withValues(alpha: 0.3),
+                    onTap: widget.onDelete,
+                    delay: const Duration(milliseconds: 55),
+                  ),
+                ],
+              ),
+            ),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -507,7 +740,17 @@ class _MessageBubbleState extends State<_MessageBubble> {
             ? CrossAxisAlignment.end
             : CrossAxisAlignment.start,
         children: [
-          bubble,
+          Row(
+            mainAxisAlignment: mine
+                ? MainAxisAlignment.end
+                : MainAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (mine) actions,
+              Flexible(child: bubble),
+              if (!mine) actions,
+            ],
+          ),
           const SizedBox(height: 3),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -530,5 +773,84 @@ class _MessageBubbleState extends State<_MessageBubble> {
     final hour = time.hour.toString().padLeft(2, '0');
     final minute = time.minute.toString().padLeft(2, '0');
     return '$hour:$minute';
+  }
+}
+
+class _BubbleActionButton extends StatefulWidget {
+  const _BubbleActionButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.background,
+    required this.foreground,
+    required this.border,
+    required this.onTap,
+    this.delay = Duration.zero,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final Color background;
+  final Color foreground;
+  final Color border;
+  final VoidCallback onTap;
+  final Duration delay;
+
+  @override
+  State<_BubbleActionButton> createState() => _BubbleActionButtonState();
+}
+
+class _BubbleActionButtonState extends State<_BubbleActionButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+  late final Animation<double> _scale = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.elasticOut,
+  );
+  Timer? _delayTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.delay == Duration.zero) {
+      _controller.forward();
+    } else {
+      _delayTimer = Timer(widget.delay, () {
+        if (mounted) _controller.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _delayTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scale,
+      child: Tooltip(
+        message: widget.tooltip,
+        child: Material(
+          color: widget.background,
+          shape: CircleBorder(side: BorderSide(color: widget.border)),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: widget.onTap,
+            child: SizedBox(
+              width: 36,
+              height: 36,
+              child: Icon(widget.icon, size: 18, color: widget.foreground),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

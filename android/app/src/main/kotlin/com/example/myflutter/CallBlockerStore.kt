@@ -13,6 +13,9 @@ internal data class BlockLogEntry(
     val detail: String,
     val type: String,
     val preview: String,
+    val location: String = "",
+    val name: String = "",
+    val needsEnrich: Boolean = false,
 )
 
 internal object CallBlockerStore {
@@ -50,14 +53,16 @@ internal object CallBlockerStore {
             "citiesLandline" to config.citiesLandline.toList(),
             "keywords" to config.keywords,
             "smsDefault" to smsDefault,
-            "blockLog" to readLog(context).map {
+            "blockLog" to loadLog(context).map { entry ->
                 mapOf(
-                    "time" to it.time,
-                    "number" to it.number,
-                    "rule" to it.rule,
-                    "detail" to it.detail,
-                    "type" to it.type,
-                    "preview" to it.preview,
+                    "time" to entry.time,
+                    "number" to entry.number,
+                    "rule" to entry.rule,
+                    "detail" to entry.detail,
+                    "type" to entry.type,
+                    "preview" to entry.preview,
+                    "location" to entry.location,
+                    "name" to entry.name,
                 )
             },
             "dataVersion" to catalog.version,
@@ -65,6 +70,33 @@ internal object CallBlockerStore {
             "dataSource" to catalog.source,
             "dataLicense" to catalog.license,
         )
+    }
+
+    private fun loadLog(context: Context): List<BlockLogEntry> = synchronized(logLock) {
+        val preferences = prefs(context)
+        val stored = readLog(preferences)
+        if (stored.none { it.needsEnrich }) return stored
+        val enriched = stored.map { enrich(context, it) }
+        writeLog(preferences, enriched)
+        enriched
+    }
+
+    private fun enrich(context: Context, entry: BlockLogEntry): BlockLogEntry {
+        if (!entry.needsEnrich) return entry
+        var next = entry.copy(needsEnrich = false)
+        if (next.location.isEmpty()) {
+            val location = runCatching {
+                PhoneNumberDb.attributionLabel(context, next.number)
+            }.getOrDefault("")
+            if (location.isNotEmpty()) next = next.copy(location = location)
+        }
+        if (next.name.isEmpty()) {
+            val name = runCatching {
+                ContactNames.lookupName(context, next.number)
+            }.getOrNull().orEmpty()
+            if (name.isNotEmpty()) next = next.copy(name = name)
+        }
+        return next
     }
 
     fun config(context: Context): CallBlockerConfig {
@@ -130,30 +162,34 @@ internal object CallBlockerStore {
         hit: BlockHit,
         type: String = TYPE_CALL,
         preview: String = "",
+        time: Long = System.currentTimeMillis(),
     ) {
+        val location = runCatching {
+            PhoneNumberDb.attributionLabel(context, number)
+        }.getOrDefault("")
+        val name = runCatching {
+            ContactNames.lookupName(context, number)
+        }.getOrNull().orEmpty()
         synchronized(logLock) {
             val preferences = prefs(context)
             val previous = readLog(preferences)
             val array = JSONArray()
             array.put(
-                JSONObject()
-                    .put("time", System.currentTimeMillis())
-                    .put("number", number)
-                    .put("rule", hit.rule)
-                    .put("detail", hit.detail)
-                    .put("type", type)
-                    .put("preview", preview),
+                entryJson(
+                    BlockLogEntry(
+                        time = time,
+                        number = number,
+                        rule = hit.rule,
+                        detail = hit.detail,
+                        type = type,
+                        preview = preview,
+                        location = location,
+                        name = name,
+                    ),
+                ),
             )
             previous.take(MAX_LOG - 1).forEach { entry ->
-                array.put(
-                    JSONObject()
-                        .put("time", entry.time)
-                        .put("number", entry.number)
-                        .put("rule", entry.rule)
-                        .put("detail", entry.detail)
-                        .put("type", entry.type)
-                        .put("preview", entry.preview),
-                )
+                array.put(entryJson(entry))
             }
             preferences.edit().putString(KEY_LOG, array.toString()).commit()
         }
@@ -171,23 +207,30 @@ internal object CallBlockerStore {
                     preferences.edit().remove(KEY_LOG).commit()
                 } else {
                     val array = JSONArray()
-                    kept.forEach { entry ->
-                        array.put(
-                            JSONObject()
-                                .put("time", entry.time)
-                                .put("number", entry.number)
-                                .put("rule", entry.rule)
-                                .put("detail", entry.detail)
-                                .put("type", entry.type)
-                                .put("preview", entry.preview),
-                        )
-                    }
+                    kept.forEach { entry -> array.put(entryJson(entry)) }
                     preferences.edit().putString(KEY_LOG, array.toString()).commit()
                 }
             }
         }
         notifyListeners()
     }
+
+    private fun writeLog(preferences: SharedPreferences, entries: List<BlockLogEntry>) {
+        val array = JSONArray()
+        entries.forEach { entry -> array.put(entryJson(entry)) }
+        preferences.edit().putString(KEY_LOG, array.toString()).commit()
+    }
+
+    private fun entryJson(entry: BlockLogEntry): JSONObject =
+        JSONObject()
+            .put("time", entry.time)
+            .put("number", entry.number)
+            .put("rule", entry.rule)
+            .put("detail", entry.detail)
+            .put("type", entry.type)
+            .put("preview", entry.preview)
+            .put("location", entry.location)
+            .put("name", entry.name)
 
     private fun readLog(preferences: SharedPreferences): List<BlockLogEntry> {
         val raw = preferences.getString(KEY_LOG, null) ?: return emptyList()
@@ -207,6 +250,9 @@ internal object CallBlockerStore {
                         detail = item.optString("detail"),
                         type = item.optString("type").ifEmpty { TYPE_CALL },
                         preview = item.optString("preview"),
+                        location = item.optString("location"),
+                        name = item.optString("name"),
+                        needsEnrich = !item.has("location") || !item.has("name"),
                     ),
                 )
             }

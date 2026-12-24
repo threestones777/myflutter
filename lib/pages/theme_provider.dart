@@ -60,6 +60,25 @@ class ThemeProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> resetDefaults() async {
+    final dayId = AppPalettes.day.first.id;
+    final nightId = AppPalettes.night.first.id;
+    if (_mode == ThemeMode.system && _dayId == dayId && _nightId == nightId) {
+      return;
+    }
+    _mode = ThemeMode.system;
+    _dayId = dayId;
+    _nightId = nightId;
+    notifyListeners();
+    try {
+      await _preferences?.setString(_modeKey, 'system');
+      await _preferences?.setString(_dayKey, dayId);
+      await _preferences?.setString(_nightKey, nightId);
+    } on Exception catch (error) {
+      debugPrint('Could not reset the theme: $error');
+    }
+  }
+
   Future<void> selectDayPalette(String id) async {
     final palette = AppPalettes.byId(id);
     if (palette == null || !AppPalettes.day.contains(palette)) return;

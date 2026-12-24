@@ -63,6 +63,8 @@ void main() {
         'detail': '浙江|杭州',
         'type': 'call',
         'preview': '',
+        'location': '浙江 杭州 移动',
+        'name': '',
       },
       {
         'time': DateTime(2026, 1, 1, 10, 0).millisecondsSinceEpoch,
@@ -71,6 +73,8 @@ void main() {
         'detail': '拒收请回复R',
         'type': 'sms',
         'preview': '您的快递已到，拒收请回复R',
+        'location': '北京 移动',
+        'name': '快递助手',
       },
     ];
     final calls = <MethodCall>[];
@@ -231,6 +235,10 @@ void main() {
 
     await tester.tap(find.byTooltip('删除').first);
     await tester.pumpAndSettle();
+    expect(find.text('确定移除「17」吗？'), findsOneWidget);
+    expect(prefixes, contains('17'));
+    await tester.tap(find.byKey(const ValueKey('blocker-remove-confirm')));
+    await tester.pumpAndSettle();
     expect(prefixes, isNot(contains('17')));
     expect(find.text('17'), findsNothing);
 
@@ -246,6 +254,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(citiesMobile, contains('浙江|杭州'));
     expect(find.text('杭州 · 手机号'), findsOneWidget);
+
+    await tester.tap(find.text('清除城市规则'));
+    await tester.pumpAndSettle();
+    expect(find.text('确定清除所有已选的城市规则吗？'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('blocker-city-clear-cancel')));
+    await tester.pumpAndSettle();
+    expect(citiesMobile, contains('浙江|杭州'));
 
     await tester.tap(
       find.descendant(of: find.byType(TabBar), matching: find.text('白名单')),
@@ -272,6 +287,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('17012345678'), findsOneWidget);
+    expect(find.textContaining('浙江 杭州 移动'), findsOneWidget);
     expect(find.textContaining('城市 · 手机号'), findsOneWidget);
     expect(find.text('命中：杭州'), findsOneWidget);
     expect(find.text('10690001'), findsNothing);
@@ -352,6 +368,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('确定移除「拒收请回复R」吗？'), findsOneWidget);
+    expect(keywords, contains('拒收请回复R'));
+    await tester.tap(find.byKey(const ValueKey('blocker-remove-confirm')));
+    await tester.pumpAndSettle();
     expect(keywords, isEmpty);
     expect(find.text('拒收请回复R'), findsNothing);
 
@@ -359,7 +379,9 @@ void main() {
       find.descendant(of: find.byType(TabBar), matching: find.text('记录')),
     );
     await tester.pumpAndSettle();
+    expect(find.text('快递助手'), findsOneWidget);
     expect(find.text('10690001'), findsOneWidget);
+    expect(find.textContaining('北京 移动'), findsOneWidget);
     expect(find.textContaining('· 关键字'), findsOneWidget);
     expect(find.text('“您的快递已到，拒收请回复R”'), findsOneWidget);
     expect(find.text('17012345678'), findsNothing);
@@ -368,6 +390,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text('短信内容'), findsOneWidget);
+    expect(find.text('快递助手 · 10690001'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining('北京 移动'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('命中：拒收请回复R'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('您的快递已到，拒收请回复R'), findsOneWidget);
     await tester.tap(find.text('关闭'));
     await tester.pumpAndSettle();

@@ -5,6 +5,7 @@ import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/novel_service.dart';
+import '../services/system_fonts.dart';
 import '../widgets/page_curl_reader.dart';
 import '../widgets/reader_settings.dart';
 
@@ -50,12 +51,20 @@ double catalogJumpTargetFor({
 /// - 用 flutter_read 的 `startReadChapter` 按章加载，不一次性解析整本书；
 /// - 仅当前章节生成逐字排版对象，避免整本 200 万+ 字带来的内存压力。
 class NovelReaderPage extends StatefulWidget {
-  const NovelReaderPage({super.key, required this.book, this.onExit});
+  const NovelReaderPage({
+    super.key,
+    required this.book,
+    this.onExit,
+    this.onReady,
+  });
 
   final NovelBook book;
 
   /// 自定义退出回调：由书架播放“合书”过渡并在合适时机弹出本页。
   final Future<void> Function()? onExit;
+
+  /// 首屏内容已可读，书架可据此提前结束“翻书打开”过渡。
+  final VoidCallback? onReady;
 
   @override
   State<NovelReaderPage> createState() => _NovelReaderPageState();
@@ -86,18 +95,19 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
   bool _chapterSwitchLock = false;
 
   /// 仿真翻页模式由独立阅读组件持有分页状态，这里只记录进入时的位置和控制器。
-  final NovelCurlReaderController _curlController =
-      NovelCurlReaderController();
+  final NovelCurlReaderController _curlController = NovelCurlReaderController();
   int _curlChapter = 0;
   int _curlSentence = 0;
   int _curlWord = 0;
 
   ReaderSettings _settings = const ReaderSettings();
+  String? _fontFamily;
   int _sliderChapter = 0;
   bool _toolbarVisible = false;
   bool _loading = true;
   bool _empty = false;
   bool _exiting = false;
+  bool _readyNotified = false;
   String? _error;
   Timer? _saveTimer;
 
@@ -131,6 +141,9 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
       final settings = await ReaderSettings.load();
       final progress = await NovelService.loadProgress(widget.book.id);
       final novel = await NovelService.load(widget.book);
+      final fontFamily = await SystemFontsService.familyForId(
+        settings.fontFamilyId,
+      );
       if (!mounted) {
         return;
       }
@@ -156,6 +169,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
           : chapter.clamp(0, chapterCount - 1).toInt();
 
       _settings = settings;
+      _fontFamily = fontFamily;
       _novel = novel;
       _chapterIndex = chapter;
       _sliderChapter = chapter;
@@ -176,6 +190,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
           _empty = true;
           _toolbarVisible = true;
         });
+        _notifyReady();
         return;
       }
       if (_settings.pageTurnMode == 1) {
@@ -190,6 +205,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
           _loading = false;
           _empty = false;
         });
+        _notifyReady();
         return;
       }
       _createController();
@@ -202,6 +218,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
         _loading = false;
         _error = '$error';
       });
+      _notifyReady();
     }
   }
 
@@ -228,11 +245,13 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     return ReadStyle(
       textStyle: TextStyle(
         color: theme.text,
+        fontFamily: _fontFamily,
         fontSize: _settings.fontSize,
         height: _settings.lineHeight,
       ),
       titleTextStyle: TextStyle(
         color: theme.text,
+        fontFamily: _fontFamily,
         fontSize: _settings.fontSize + 6,
         fontWeight: FontWeight.w700,
         height: 1.4,
@@ -334,6 +353,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
         _toolbarVisible = true;
       }
     });
+    _notifyReady();
     _scheduleSave();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_verticalScroll.hasClients) {
@@ -429,6 +449,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                   title,
                   style: TextStyle(
                     color: theme.text,
+                    fontFamily: _fontFamily,
                     fontSize: _settings.fontSize + 6,
                     fontWeight: FontWeight.w700,
                     height: 1.4,
@@ -439,6 +460,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
             final paragraph = paragraphs[index - 1];
             final style = TextStyle(
               color: theme.text,
+              fontFamily: _fontFamily,
               fontSize: _settings.fontSize,
               height: _settings.lineHeight,
             );
@@ -458,11 +480,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                       textAlign: TextAlign.justify,
                       style: style,
                     )
-                  : Text(
-                      paragraph,
-                      textAlign: TextAlign.justify,
-                      style: style,
-                    ),
+                  : Text(paragraph, textAlign: TextAlign.justify, style: style),
             );
           },
         ),
@@ -559,6 +577,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
           _toolbarVisible = true;
         }
       });
+      _notifyReady();
     } on Object catch (error) {
       if (!mounted || requestId != _requestId) {
         return;
@@ -567,6 +586,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
         _loading = false;
         _error = '$error';
       });
+      _notifyReady();
     }
   }
 
@@ -683,7 +703,9 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     if (novel == null || novel.chapters.isEmpty) {
       return;
     }
-    final chapter = position.chapter.clamp(0, novel.chapters.length - 1).toInt();
+    final chapter = position.chapter
+        .clamp(0, novel.chapters.length - 1)
+        .toInt();
     _savedChapter = chapter;
     _savedSentence = position.sentence;
     _savedWord = position.word;
@@ -720,6 +742,19 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     });
   }
 
+  /// 只通知一次：首帧绘制完成后再让书架收起打开动画。
+  void _notifyReady() {
+    if (_readyNotified) {
+      return;
+    }
+    _readyNotified = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        widget.onReady?.call();
+      }
+    });
+  }
+
   Future<void> _handleExit() async {
     if (_exiting) {
       return;
@@ -750,8 +785,10 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
   void _applySettings(ReaderSettings next) {
     final previous = _settings;
     final modeChanged = next.pageTurnMode != previous.pageTurnMode;
+    final fontChanged = next.fontFamilyId != previous.fontFamilyId;
     setState(() => _settings = next);
     unawaited(next.saveChanges(previous));
+    if (fontChanged) unawaited(_applyFontFamily(next.fontFamilyId));
     if (modeChanged) {
       _switchPageTurnMode(next.pageTurnMode);
       return;
@@ -764,6 +801,17 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     if (next.fontSize != previous.fontSize ||
         next.themeIndex != previous.themeIndex ||
         next.lineSpacingIndex != previous.lineSpacingIndex) {
+      _controller?.readStyle = _buildReadStyle();
+    }
+  }
+
+  Future<void> _applyFontFamily(String id) async {
+    final family = await SystemFontsService.familyForId(id);
+    if (!mounted || _settings.fontFamilyId != id || family == _fontFamily) {
+      return;
+    }
+    setState(() => _fontFamily = family);
+    if (_settings.pageTurnMode == 0) {
       _controller?.readStyle = _buildReadStyle();
     }
   }
@@ -825,8 +873,9 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     final theme = _theme;
     const itemExtent = 48.0;
     final scrollController = ScrollController();
-    final jumpAction =
-        ValueNotifier<NovelCatalogJumpAction>(NovelCatalogJumpAction.current);
+    final jumpAction = ValueNotifier<NovelCatalogJumpAction>(
+      NovelCatalogJumpAction.current,
+    );
 
     void updateJumpAction() {
       if (!scrollController.hasClients) {
@@ -1087,7 +1136,13 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
           children: [
             if (novel != null && _error == null && _settings.pageTurnMode == 1)
               Positioned.fill(
-                child: SafeArea(top: false, child: _buildVerticalReader(theme)),
+                child: SafeArea(
+                  top: false,
+                  child: AbsorbPointer(
+                    absorbing: _toolbarVisible,
+                    child: _buildVerticalReader(theme),
+                  ),
+                ),
               )
             else if (novel != null &&
                 _error == null &&
@@ -1096,17 +1151,21 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
               Positioned.fill(
                 child: SafeArea(
                   top: false,
-                  child: NovelCurlReader(
-                    key: ValueKey<String>('curl-${widget.book.id}'),
-                    controller: _curlController,
-                    novel: novel,
-                    settings: _settings,
-                    initialChapter: _curlChapter,
-                    initialSentence: _curlSentence,
-                    initialWord: _curlWord,
-                    onPosition: _onCurlPosition,
-                    onToggleMenu: _toggleToolbar,
-                    emptyLabel: l10n.novelNoContent,
+                  child: AbsorbPointer(
+                    absorbing: _toolbarVisible,
+                    child: NovelCurlReader(
+                      key: ValueKey<String>('curl-${widget.book.id}'),
+                      controller: _curlController,
+                      novel: novel,
+                      settings: _settings,
+                      fontFamily: _fontFamily,
+                      initialChapter: _curlChapter,
+                      initialSentence: _curlSentence,
+                      initialWord: _curlWord,
+                      onPosition: _onCurlPosition,
+                      onToggleMenu: _toggleToolbar,
+                      emptyLabel: l10n.novelNoContent,
+                    ),
                   ),
                 ),
               )
@@ -1114,11 +1173,21 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
               Positioned.fill(
                 child: SafeArea(
                   top: false,
-                  child: ReadView(
-                    key: ValueKey<ReadController>(controller),
-                    readController: controller,
-                    onMenu: _toggleToolbar,
+                  child: AbsorbPointer(
+                    absorbing: _toolbarVisible,
+                    child: ReadView(
+                      key: ValueKey<ReadController>(controller),
+                      readController: controller,
+                      onMenu: _toggleToolbar,
+                    ),
                   ),
+                ),
+              ),
+            if (_toolbarVisible && !_loading && _error == null)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _toggleToolbar,
                 ),
               ),
             if (_loading)
@@ -1215,10 +1284,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
             height: 56,
             child: Row(
               children: [
-                IconButton(
-                  icon: Icon(Icons.arrow_back, color: theme.text),
-                  onPressed: _handleExit,
-                ),
+                const SizedBox(width: 20),
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -1337,6 +1403,12 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                       l10n.novelAppearance,
                       () =>
                           _showReaderSettings(ReaderSettingsSection.appearance),
+                      theme,
+                    ),
+                    _buildToolAction(
+                      Icons.arrow_back,
+                      l10n.novelBack,
+                      _handleExit,
                       theme,
                     ),
                   ],

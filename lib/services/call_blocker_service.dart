@@ -123,6 +123,8 @@ class BlockLogRecord {
     required this.detail,
     this.type = 'call',
     this.preview = '',
+    this.location = '',
+    this.name = '',
   });
 
   factory BlockLogRecord.fromMap(Map<Object?, Object?> map) {
@@ -133,6 +135,8 @@ class BlockLogRecord {
       detail: map['detail'] as String? ?? '',
       type: map['type'] as String? ?? 'call',
       preview: map['preview'] as String? ?? '',
+      location: map['location'] as String? ?? '',
+      name: map['name'] as String? ?? '',
     );
   }
 
@@ -142,6 +146,8 @@ class BlockLogRecord {
   final String detail;
   final String type;
   final String preview;
+  final String location;
+  final String name;
 }
 
 class CallBlockerState {

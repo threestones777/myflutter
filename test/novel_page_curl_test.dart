@@ -20,8 +20,7 @@ ParsedNovel buildNovel() {
   ).join('\n');
   final secondContentStart =
       firstContentStart + body.length + 1 + secondTitle.length + 1;
-  final text =
-      '$firstTitle\n$body\n$secondTitle\n$secondBody';
+  final text = '$firstTitle\n$body\n$secondTitle\n$secondBody';
   return ParsedNovel(
     text: text,
     chapters: [
@@ -91,10 +90,7 @@ void main() {
     expect(positions.last.sentence, greaterThan(0));
 
     final before = positions.last;
-    await tester.drag(
-      find.byType(NovelCurlReader),
-      const Offset(-220, 0),
-    );
+    await tester.drag(find.byType(NovelCurlReader), const Offset(-220, 0));
     await tester.pumpAndSettle();
     expect(positions.last.sentence, greaterThan(before.sentence));
 
@@ -194,10 +190,7 @@ void main() {
       key: const ValueKey('flush'),
       novel: novel,
       onPosition: flushPositions.add,
-      settings: const ReaderSettings(
-        pageTurnMode: 2,
-        firstLineIndent: false,
-      ),
+      settings: const ReaderSettings(pageTurnMode: 2, firstLineIndent: false),
     );
     final rect = tester.getRect(find.byType(NovelCurlReader));
     await tester.tapAt(Offset(rect.right - 30, rect.center.dy));

@@ -9,6 +9,8 @@ import 'package:intaroado/services/phone_sms_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_theme.dart';
+import '../widgets/app_toast.dart';
+import '../widgets/glass.dart';
 import './call_blocker.dart';
 import './contacts.dart';
 import './dial_pad.dart';
@@ -449,9 +451,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    AppToast.show(context, message);
   }
 
   bool _onListScroll(ScrollNotification notification) {
@@ -801,17 +801,20 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     setState(() => _expandedThreadId = _expandedThreadId == id ? null : id);
   }
 
-  Future<void> _saveCallContact(String number) async {
+  Future<void> _saveContactForNumber(String number) async {
     final saved = await _showContactEditor(
       ContactEditPage(initialPhone: number),
     );
     if (saved == true && mounted) {
-      setState(() => _expandedCallId = null);
+      setState(() {
+        _expandedCallId = null;
+        _expandedThreadId = null;
+      });
       unawaited(_refresh());
     }
   }
 
-  Future<void> _editCallContact(String rawNumber) async {
+  Future<void> _editContactForNumber(String rawNumber) async {
     final l10n = AppLocalizations.of(context);
     try {
       final contacts = await _contactsService.listContacts();
@@ -841,6 +844,43 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
 
   Future<void> _deleteCall(CallLogEntry entry) async {
     final l10n = AppLocalizations.of(context);
+    final palette = AppPalette.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: palette.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(
+          l10n.phoneSmsDeleteCallTitle,
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: palette.text,
+          ),
+        ),
+        content: Text(
+          l10n.phoneSmsDeleteCallConfirm,
+          style: TextStyle(fontSize: 15, color: palette.text),
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('call-delete-cancel'),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('call-delete-confirm'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.solidDanger,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(l10n.phoneSmsDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     try {
       if (!_state.callLogWriteGranted) {
         final state = await _service.requestPermissions('callLogWrite');
@@ -876,6 +916,12 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     } on PlatformException {
       // 读取拦截规则失败不影响通话记录展示。
     }
+  }
+
+  bool _isBlocked(String rawNumber) {
+    final number = normalizePhoneNumber(rawNumber);
+    return _blockedNumbers.contains(rawNumber) ||
+        (number != null && _blockedNumbers.contains(number));
   }
 
   Future<void> _toggleBlock(String rawNumber) async {
@@ -929,6 +975,43 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
 
   Future<void> _deleteConversation(SmsConversation conversation) async {
     final l10n = AppLocalizations.of(context);
+    final palette = AppPalette.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: palette.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(
+          l10n.phoneSmsDeleteConversationTitle,
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: palette.text,
+          ),
+        ),
+        content: Text(
+          l10n.phoneSmsDeleteConversationConfirm,
+          style: TextStyle(fontSize: 15, color: palette.text),
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('conversation-delete-cancel'),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('conversation-delete-confirm'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.solidDanger,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(l10n.phoneSmsDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     try {
       await _service.deleteConversation(conversation.threadId);
       if (mounted) {
@@ -1015,6 +1098,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
+    final navInset = MediaQuery.paddingOf(context).bottom;
     if (!PhoneSmsService.isSupportedPlatform) {
       return _CenteredMessage(
         icon: Icons.phone_in_talk_outlined,
@@ -1058,7 +1142,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
             : Brightness.dark,
       ),
       child: ColoredBox(
-        color: palette.bg,
+        color: Colors.transparent,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
@@ -1097,12 +1181,12 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
                             Positioned(
                               left: 0,
                               right: 0,
-                              bottom: 30,
+                              bottom: navInset + 30,
                               child: Center(child: _buildComposeButton(l10n)),
                             ),
                             Positioned(
                               right: 16,
-                              bottom: 100,
+                              bottom: navInset + 100,
                               child: ValueListenableBuilder<bool>(
                                 valueListenable: _showFloatingDelete,
                                 builder: (context, show, _) {
@@ -1117,7 +1201,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
                             ),
                             Positioned(
                               right: 16,
-                              bottom: 36,
+                              bottom: navInset + 36,
                               child: ValueListenableBuilder<bool>(
                                 valueListenable: _showBackToTop,
                                 builder: (context, show, _) {
@@ -1452,10 +1536,11 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
                         onToggle: () => _toggleCallExpanded(entry.id),
                         onCallBack: () => _callNumber(entry.number),
                         onCopy: () => _copyNumber(entry.number),
-                        onAddContact: () => _saveCallContact(entry.number),
-                        onEditContact: () => _editCallContact(entry.number),
+                        onAddContact: () => _saveContactForNumber(entry.number),
+                        onEditContact: () =>
+                            _editContactForNumber(entry.number),
                         onBlock: () => _toggleBlock(entry.number),
-                        blocked: _blockedNumbers.contains(entry.number),
+                        blocked: _isBlocked(entry.number),
                         onDelete: () => _deleteCall(entry),
                       ),
                   ],
@@ -1633,6 +1718,15 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
                         expanded: _expandedThreadId == conversation.threadId,
                         onToggle: () =>
                             _toggleThreadExpanded(conversation.threadId),
+                        onAddContact: () =>
+                            _saveContactForNumber(conversation.address),
+                        onEditContact: () =>
+                            _editContactForNumber(conversation.address),
+                        onBlock:
+                            normalizePhoneNumber(conversation.address) == null
+                            ? null
+                            : () => _toggleBlock(conversation.address),
+                        blocked: _isBlocked(conversation.address),
                         onDelete: () => _deleteConversation(conversation),
                         onTap: () => _openThread(conversation),
                       ),
@@ -2146,14 +2240,18 @@ class _CallLogRow extends StatelessWidget {
                         color: palette.accent,
                         onPressed: onEditContact,
                       ),
-                const SizedBox(width: 8),
-                _CallActionIcon(
-                  key: ValueKey('call-action-block-${entry.id}'),
-                  icon: blocked ? Icons.remove_circle_outline : Icons.block,
-                  tooltip: blocked ? l10n.phoneSmsUnblock : l10n.phoneSmsBlock,
-                  color: blocked ? palette.mutedText : palette.accent,
-                  onPressed: onBlock,
-                ),
+                if (contactName == null) ...[
+                  const SizedBox(width: 8),
+                  _CallActionIcon(
+                    key: ValueKey('call-action-block-${entry.id}'),
+                    icon: blocked ? Icons.remove_circle_outline : Icons.block,
+                    tooltip: blocked
+                        ? l10n.phoneSmsUnblock
+                        : l10n.phoneSmsBlock,
+                    color: blocked ? palette.mutedText : palette.accent,
+                    onPressed: onBlock,
+                  ),
+                ],
                 const SizedBox(width: 8),
                 _CallActionIcon(
                   key: ValueKey('call-action-delete-${entry.id}'),
@@ -2274,19 +2372,10 @@ class _DaySection extends StatelessWidget {
             ),
           ),
         ),
-        Container(
-          decoration: BoxDecoration(
-            color: palette.surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: palette.outline.withValues(alpha: 0.7)),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(19),
-            child: Material(
-              color: palette.surface,
-              child: Column(mainAxisSize: MainAxisSize.min, children: children),
-            ),
-          ),
+        GlassSurface(
+          borderRadius: 20,
+          blur: 16,
+          child: Column(mainAxisSize: MainAxisSize.min, children: children),
         ),
       ],
     );
@@ -2395,6 +2484,10 @@ class _ConversationRow extends StatelessWidget {
     required this.onTap,
     this.expanded = false,
     this.onToggle,
+    this.onAddContact,
+    this.onEditContact,
+    this.onBlock,
+    this.blocked = false,
     this.onDelete,
     this.selecting = false,
     this.selected = false,
@@ -2406,6 +2499,10 @@ class _ConversationRow extends StatelessWidget {
   final VoidCallback onTap;
   final bool expanded;
   final VoidCallback? onToggle;
+  final VoidCallback? onAddContact;
+  final VoidCallback? onEditContact;
+  final VoidCallback? onBlock;
+  final bool blocked;
   final VoidCallback? onDelete;
   final bool selecting;
   final bool selected;
@@ -2532,6 +2629,40 @@ class _ConversationRow extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                contactName == null
+                    ? _CallActionIcon(
+                        key: ValueKey(
+                          'conversation-action-add-${conversation.threadId}',
+                        ),
+                        icon: Icons.person_add_alt_1_outlined,
+                        tooltip: l10n.phoneSmsAddContact,
+                        color: palette.accent,
+                        onPressed: onAddContact!,
+                      )
+                    : _CallActionIcon(
+                        key: ValueKey(
+                          'conversation-action-edit-${conversation.threadId}',
+                        ),
+                        icon: Icons.edit_outlined,
+                        tooltip: l10n.contactEdit,
+                        color: palette.accent,
+                        onPressed: onEditContact!,
+                      ),
+                if (contactName == null && onBlock != null) ...[
+                  const SizedBox(width: 8),
+                  _CallActionIcon(
+                    key: ValueKey(
+                      'conversation-action-block-${conversation.threadId}',
+                    ),
+                    icon: blocked ? Icons.remove_circle_outline : Icons.block,
+                    tooltip: blocked
+                        ? l10n.phoneSmsUnblock
+                        : l10n.phoneSmsBlock,
+                    color: blocked ? palette.mutedText : palette.accent,
+                    onPressed: onBlock!,
+                  ),
+                ],
+                const SizedBox(width: 8),
                 _CallActionIcon(
                   key: ValueKey('conversation-delete-${conversation.threadId}'),
                   icon: Icons.delete_outline,
@@ -2876,15 +3007,7 @@ class _Surface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: palette.outline.withValues(alpha: 0.7)),
-      ),
-      child: Padding(padding: padding, child: child),
-    );
+    return GlassSurface(borderRadius: 18, padding: padding, child: child);
   }
 }
 

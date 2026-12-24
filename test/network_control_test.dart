@@ -139,6 +139,19 @@ void main() {
       expect(find.text('联网控制'), findsOneWidget);
       expect(find.text('数据'), findsOneWidget);
       expect(find.text('WLAN'), findsOneWidget);
+      expect(find.text('3 个应用 · 0 个受限'), findsOneWidget);
+      final statusBar = tester
+          .widgetList<AnnotatedRegion<SystemUiOverlayStyle>>(
+            find.ancestor(
+              of: find.byKey(const ValueKey('network-page')),
+              matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+            ),
+          )
+          .first;
+      expect(statusBar.value.statusBarIconBrightness, Brightness.dark);
+      expect(find.byKey(const ValueKey('network-filter-all')), findsOneWidget);
+      expect(find.byKey(const ValueKey('network-filter-data')), findsOneWidget);
+      expect(find.byKey(const ValueKey('network-filter-wifi')), findsOneWidget);
 
       // Uninstallable apps are listed first; system apps have their own tab.
       expect(find.text('京东'), findsOneWidget);
@@ -169,6 +182,16 @@ void main() {
       expect(circleIcon('network-data-$meituan', Icons.check), findsNothing);
       expect(circleIcon('network-wifi-$meituan', Icons.check), findsOneWidget);
       expect(circleIcon('network-all-data', Icons.remove), findsOneWidget);
+      expect(find.text('3 个应用 · 1 个受限'), findsOneWidget);
+
+      // Restricted chips filter the visible rows by transport.
+      await tester.tap(find.byKey(const ValueKey('network-filter-data')));
+      await tester.pumpAndSettle();
+      expect(find.text('美团'), findsOneWidget);
+      expect(find.text('京东'), findsNothing);
+      expect(find.text('淘宝'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('network-filter-all')));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('network-wifi-$taobao')));
       await tester.pumpAndSettle();
@@ -177,16 +200,47 @@ void main() {
       expect(circleIcon('network-wifi-$taobao', Icons.check), findsNothing);
       expect(circleIcon('network-all-wifi', Icons.remove), findsOneWidget);
 
+      // Tapping an app row opens the prototype-style detail sheet.
+      await tester.tap(find.byKey(const ValueKey('network-app-$jd')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('network-detail-sheet')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('network-detail-sheet')),
+          matching: find.text(jd),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('com.example.app'), findsNothing);
+      Finder detailSwitch(String key) => find.descendant(
+        of: find.byKey(const ValueKey('network-detail-sheet')),
+        matching: find.byKey(ValueKey(key)),
+      );
+      expect(detailSwitch('network-detail-data'), findsOneWidget);
+      expect(detailSwitch('network-detail-wifi'), findsOneWidget);
+      expect(detailSwitch('network-detail-background'), findsOneWidget);
+      expect(detailSwitch('network-detail-roaming'), findsOneWidget);
+      await tester.tap(detailSwitch('network-detail-data'));
+      await tester.pumpAndSettle();
+      expect(circleIcon('network-data-$jd', Icons.check), findsNothing);
+      expect(updates.last['mobile'], unorderedEquals([meituan, jd]));
+      await tester.tapAt(const Offset(20, 100));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('network-detail-sheet')), findsNothing);
+
       // Header circle: mixed selection allows all, then blocks all in the tab.
       await tester.tap(find.byKey(const ValueKey('network-all-wifi')));
       await tester.pumpAndSettle();
       expect(updates.last['wifi'], isEmpty);
-      expect(updates.last['mobile'], [meituan]);
+      expect(updates.last['mobile'], unorderedEquals([meituan, jd]));
 
       await tester.tap(find.byKey(const ValueKey('network-all-wifi')));
       await tester.pumpAndSettle();
       expect(updates.last['wifi'], unorderedEquals([jd, meituan, taobao]));
-      expect(updates.last['mobile'], [meituan]);
+      expect(updates.last['mobile'], unorderedEquals([meituan, jd]));
       expect(circleIcon('network-all-wifi', Icons.check), findsNothing);
       expect(circleIcon('network-wifi-$jd', Icons.check), findsNothing);
 
@@ -195,8 +249,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('network-data-$jd')));
       await tester.pumpAndSettle();
       expect(find.text('未获得 VPN 授权。'), findsOneWidget);
-      expect(circleIcon('network-data-$jd', Icons.check), findsOneWidget);
+      expect(circleIcon('network-data-$jd', Icons.check), findsNothing);
       deny = false;
+      await tester.tap(find.byKey(const ValueKey('network-data-$jd')));
+      await tester.pumpAndSettle();
+      expect(circleIcon('network-data-$jd', Icons.check), findsOneWidget);
 
       // Search filters the active tab.
       await tester.tap(find.byKey(const ValueKey('network-search')));

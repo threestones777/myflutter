@@ -119,6 +119,36 @@ internal object PhoneNumberDb {
         return loaded.areaToCities[areaCode].orEmpty()
     }
 
+    fun attributionLabel(context: Context, rawNumber: String): String {
+        val digits = rawNumber.filter { it in '0'..'9' }
+        val local = when {
+            digits.length == 14 && digits.startsWith("0086") -> digits.substring(4)
+            digits.length == 13 && digits.startsWith("86") -> digits.substring(2)
+            else -> digits
+        }
+        if (local.length == 11 && local.startsWith("1")) {
+            val info = mobileAttribution(context, local.substring(0, 7)) ?: return ""
+            return when {
+                info.province.isEmpty() -> info.carrier
+                info.carrier.isEmpty() -> if (info.city.isEmpty() || info.city == info.province) {
+                    info.province
+                } else {
+                    "${info.province} ${info.city}"
+                }
+                info.city.isEmpty() || info.city == info.province ->
+                    "${info.province} ${info.carrier}"
+                else -> "${info.province} ${info.city} ${info.carrier}"
+            }
+        }
+        if (local.startsWith("0")) {
+            val city = landlineCities(context, local).firstOrNull() ?: return ""
+            val parts = city.split('|', limit = 2)
+            if (parts.size < 2) return ""
+            return if (parts[0] == parts[1]) parts[0] else "${parts[0]} ${parts[1]}"
+        }
+        return ""
+    }
+
     @Synchronized
     private fun phoneData(context: Context): PhoneData? {
         phoneData?.let { return it }

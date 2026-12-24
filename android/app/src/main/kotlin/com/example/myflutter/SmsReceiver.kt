@@ -48,31 +48,26 @@ class MmsReceiver : BroadcastReceiver() {
         try {
             val notification = SmsNotifications.build(
                 context,
-                channelId = MMS_CHANNEL_ID,
+                channelId = SmsNotifications.MMS_CHANNEL_ID,
                 title = "收到一条彩信",
                 body = "本应用暂不支持彩信，请改用系统短信应用查看。",
-                tag = MMS_CHANNEL_ID,
+                tag = SmsNotifications.MMS_CHANNEL_ID,
                 open = SmsNotifications.OPEN_SMS,
             )
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 manager.createNotificationChannel(
                     NotificationChannel(
-                        MMS_CHANNEL_ID,
+                        SmsNotifications.MMS_CHANNEL_ID,
                         "彩信提醒",
                         NotificationManager.IMPORTANCE_DEFAULT,
                     ),
                 )
             }
-            manager.notify(MMS_NOTIFICATION_ID, notification)
+            manager.notify(SmsNotifications.MMS_NOTIFICATION_ID, notification)
         } catch (error: Exception) {
             Log.w("CallBlocker", "Could not handle the incoming MMS", error)
         }
-    }
-
-    private companion object {
-        const val MMS_CHANNEL_ID = "incoming_mms"
-        const val MMS_NOTIFICATION_ID = 4102
     }
 }
 
@@ -107,6 +102,7 @@ internal object SmsDelivery {
                     hit,
                     type = CallBlockerStore.TYPE_SMS,
                     preview = body,
+                    time = if (timestamp > 0) timestamp else System.currentTimeMillis(),
                 )
             } catch (error: Exception) {
                 Log.w(TAG, "Could not log the blocked SMS", error)
@@ -179,6 +175,18 @@ internal object SmsNotifications {
     const val EXTRA_THREAD_ID = "intaroado.thread_id"
     const val OPEN_CALLS = "calls"
     const val OPEN_SMS = "sms"
+    const val MMS_CHANNEL_ID = "incoming_mms"
+    const val MMS_NOTIFICATION_ID = 4102
+
+    fun cancelForAddress(context: Context, address: String) {
+        if (address.isEmpty()) return
+        try {
+            context.getSystemService(NotificationManager::class.java)
+                ?.cancel(address.hashCode())
+        } catch (error: Exception) {
+            Log.w("CallBlocker", "Could not clear the SMS notification", error)
+        }
+    }
 
     fun build(
         context: Context,

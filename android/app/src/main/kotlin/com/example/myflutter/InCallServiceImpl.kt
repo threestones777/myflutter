@@ -28,14 +28,17 @@ class InCallServiceImpl : InCallService() {
 
     override fun onCallAudioStateChanged(audioState: CallAudioState?) {
         super.onCallAudioStateChanged(audioState)
-        if (audioState != null && audioState.route != CallAudioState.ROUTE_EARPIECE) {
-            @Suppress("DEPRECATION")
-            try {
-                setAudioRoute(CallAudioState.ROUTE_EARPIECE)
-            } catch (_: Exception) {
-                // Keep the current route when the change is rejected.
-            }
-        }
+        notifyListeners()
+    }
+
+    override fun onMuteStateChanged(isMuted: Boolean) {
+        super.onMuteStateChanged(isMuted)
+        notifyListeners()
+    }
+
+    override fun onCanAddCallChanged(canAddCall: Boolean) {
+        super.onCanAddCallChanged(canAddCall)
+        notifyListeners()
     }
 
     private fun notifyListeners() {
@@ -57,5 +60,37 @@ class InCallServiceImpl : InCallService() {
         }
 
         fun peekCalls(): List<Call> = instance?.calls ?: emptyList()
+
+        fun isMutedNow(): Boolean = instance?.callAudioState?.isMuted == true
+
+        fun isSpeakerOn(): Boolean =
+            instance?.callAudioState?.route == CallAudioState.ROUTE_SPEAKER
+
+        fun hasNonSpeakerRoute(): Boolean {
+            val state = instance?.callAudioState ?: return true
+            return (state.supportedRouteMask and CallAudioState.ROUTE_SPEAKER.inv()) != 0
+        }
+
+        fun canAddCallNow(): Boolean =
+            runCatching { instance?.canAddCall() == true }.getOrDefault(false)
+
+        fun setMuted(muted: Boolean): Boolean =
+            runCatching {
+                val service = instance ?: return false
+                service.setMuted(muted)
+                true
+            }.getOrDefault(false)
+
+        fun setSpeaker(on: Boolean): Boolean =
+            runCatching {
+                val service = instance ?: return false
+                val route = if (on) {
+                    CallAudioState.ROUTE_SPEAKER
+                } else {
+                    CallAudioState.ROUTE_EARPIECE
+                }
+                service.setAudioRoute(route)
+                true
+            }.getOrDefault(false)
     }
 }

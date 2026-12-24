@@ -111,17 +111,23 @@ abstract class AppLocalizations {
   /// **'Theme'**
   String get theme;
 
-  /// No description provided for @userWelcome.
+  /// No description provided for @languageSheetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Hello {name}!'**
-  String userWelcome(Object name);
+  /// **'Text and date formats update after switching'**
+  String get languageSheetDesc;
 
-  /// No description provided for @selectLanguage.
+  /// No description provided for @languageZhMeta.
   ///
   /// In en, this message translates to:
-  /// **'Select language'**
-  String get selectLanguage;
+  /// **'Simplified'**
+  String get languageZhMeta;
+
+  /// No description provided for @languageSwitched.
+  ///
+  /// In en, this message translates to:
+  /// **'Language switched to {language}'**
+  String languageSwitched(Object language);
 
   /// No description provided for @cancel.
   ///
@@ -171,12 +177,6 @@ abstract class AppLocalizations {
   /// **'Night'**
   String get themeNight;
 
-  /// No description provided for @themeAutoHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Follows the system dark mode to switch between day and night themes automatically.'**
-  String get themeAutoHint;
-
   /// No description provided for @themeDayThemes.
   ///
   /// In en, this message translates to:
@@ -188,6 +188,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Night themes'**
   String get themeNightThemes;
+
+  /// No description provided for @themeActiveAutoSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All themes · Following system (active: {mode})'**
+  String themeActiveAutoSubtitle(Object mode);
+
+  /// No description provided for @themeActiveDaySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Day theme · Active'**
+  String get themeActiveDaySubtitle;
+
+  /// No description provided for @themeActiveNightSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Night theme · Active'**
+  String get themeActiveNightSubtitle;
+
+  /// No description provided for @themeApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied “{name}” · {group}'**
+  String themeApplied(Object group, Object name);
+
+  /// No description provided for @themeModeAutoToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing all themes, following system appearance'**
+  String get themeModeAutoToast;
+
+  /// No description provided for @themeModeDayToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing day themes only'**
+  String get themeModeDayToast;
+
+  /// No description provided for @themeModeNightToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing night themes only'**
+  String get themeModeNightToast;
+
+  /// No description provided for @themeResetDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore defaults'**
+  String get themeResetDefaults;
+
+  /// No description provided for @themeResetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Default theme restored'**
+  String get themeResetDone;
+
+  /// No description provided for @themeTokenMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Main'**
+  String get themeTokenMain;
+
+  /// No description provided for @themeTokenAccent.
+  ///
+  /// In en, this message translates to:
+  /// **'Accent'**
+  String get themeTokenAccent;
+
+  /// No description provided for @themeTokenBg.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get themeTokenBg;
+
+  /// No description provided for @themeTokenText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get themeTokenText;
+
+  /// No description provided for @themeHexCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied {hex}'**
+  String themeHexCopied(Object hex);
+
+  /// No description provided for @themeRatioBodyBg.
+  ///
+  /// In en, this message translates to:
+  /// **'Text/BG'**
+  String get themeRatioBodyBg;
+
+  /// No description provided for @themeRatioBodyCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Text/Card'**
+  String get themeRatioBodyCard;
+
+  /// No description provided for @themeRatioOnMain.
+  ///
+  /// In en, this message translates to:
+  /// **'On main'**
+  String get themeRatioOnMain;
+
+  /// No description provided for @themeContrastLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get themeContrastLow;
+
+  /// No description provided for @themeFootnote.
+  ///
+  /// In en, this message translates to:
+  /// **'Themes only change colors and wallpaper, not layout, font size, or icon meaning; tap a color value to copy it.'**
+  String get themeFootnote;
+
+  /// No description provided for @settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// No description provided for @settingsSheetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Language, theme and exit'**
+  String get settingsSheetHint;
 
   /// No description provided for @exitApp.
   ///
@@ -459,6 +585,12 @@ abstract class AppLocalizations {
   /// **'Clear city rules'**
   String get callBlockerCityClear;
 
+  /// No description provided for @callBlockerCityClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all selected city rules?'**
+  String get callBlockerCityClearConfirm;
+
   /// No description provided for @callBlockerCityNoMatches.
   ///
   /// In en, this message translates to:
@@ -596,6 +728,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refresh'**
   String get callBlockerRefresh;
+
+  /// No description provided for @callBlockerRemoveRuleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove rule'**
+  String get callBlockerRemoveRuleTitle;
+
+  /// No description provided for @callBlockerRemoveRuleConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove “{value}”?'**
+  String callBlockerRemoveRuleConfirm(Object value);
 
   /// No description provided for @callBlockerModeCall.
   ///
@@ -735,11 +879,65 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get close;
 
-  /// No description provided for @splashVersion.
+  /// No description provided for @greetingLateNight.
   ///
   /// In en, this message translates to:
-  /// **'Version {version}'**
-  String splashVersion(Object version);
+  /// **'It\'s late — time to rest'**
+  String get greetingLateNight;
+
+  /// No description provided for @greetingMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Good morning, {name}'**
+  String greetingMorning(Object name);
+
+  /// No description provided for @greetingNoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Good afternoon, {name}'**
+  String greetingNoon(Object name);
+
+  /// No description provided for @greetingAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Good afternoon, {name}'**
+  String greetingAfternoon(Object name);
+
+  /// No description provided for @greetingEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Good evening, {name}'**
+  String greetingEvening(Object name);
+
+  /// No description provided for @splashDate.
+  ///
+  /// In en, this message translates to:
+  /// **'{weekday}, {date}'**
+  String splashDate(Object date, Object weekday);
+
+  /// No description provided for @splashDateLunar.
+  ///
+  /// In en, this message translates to:
+  /// **'{weekday}, {date} · Lunar {lunar}'**
+  String splashDateLunar(Object date, Object lunar, Object weekday);
+
+  /// No description provided for @splashBlessingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'TODAY’S BLESSING'**
+  String get splashBlessingLabel;
+
+  /// No description provided for @splashDayPill.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {day} of {year}'**
+  String splashDayPill(Object day, Object year);
+
+  /// No description provided for @splashCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} day(s) to New Year'**
+  String splashCountdown(Object days);
 
   /// No description provided for @networkControl.
   ///
@@ -788,6 +986,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'WLAN'**
   String get networkWifi;
+
+  /// No description provided for @networkAppsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} apps · {restricted} restricted'**
+  String networkAppsCount(Object count, Object restricted);
+
+  /// No description provided for @networkFilterData.
+  ///
+  /// In en, this message translates to:
+  /// **'Data restricted'**
+  String get networkFilterData;
+
+  /// No description provided for @networkFilterWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'WLAN restricted'**
+  String get networkFilterWifi;
+
+  /// No description provided for @networkSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search app names'**
+  String get networkSearchHint;
+
+  /// No description provided for @networkEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching apps'**
+  String get networkEmptyTitle;
+
+  /// No description provided for @networkEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another name or clear the filters'**
+  String get networkEmptyHint;
+
+  /// No description provided for @networkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'After you turn off a permission, the app cannot send or receive data on that network.'**
+  String get networkHint;
+
+  /// No description provided for @networkMobileData.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile data'**
+  String get networkMobileData;
+
+  /// No description provided for @networkMobileDataHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use cellular networks'**
+  String get networkMobileDataHint;
+
+  /// No description provided for @networkWifiHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use wireless networks'**
+  String get networkWifiHint;
+
+  /// No description provided for @networkBackgroundData.
+  ///
+  /// In en, this message translates to:
+  /// **'Background data'**
+  String get networkBackgroundData;
+
+  /// No description provided for @networkBackgroundDataHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow internet access in the background'**
+  String get networkBackgroundDataHint;
+
+  /// No description provided for @networkRoamingData.
+  ///
+  /// In en, this message translates to:
+  /// **'Roaming data'**
+  String get networkRoamingData;
+
+  /// No description provided for @networkRoamingDataHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow data while roaming abroad'**
+  String get networkRoamingDataHint;
+
+  /// No description provided for @networkRestoreDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore defaults'**
+  String get networkRestoreDefaults;
+
+  /// No description provided for @networkRestoredDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Default permissions restored'**
+  String get networkRestoredDefaults;
 
   /// No description provided for @networkSearch.
   ///
@@ -981,11 +1275,23 @@ abstract class AppLocalizations {
   /// **'Font'**
   String get novelFont;
 
+  /// No description provided for @novelFontDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get novelFontDefault;
+
   /// No description provided for @novelAppearance.
   ///
   /// In en, this message translates to:
   /// **'Appearance'**
   String get novelAppearance;
+
+  /// No description provided for @novelBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get novelBack;
 
   /// No description provided for @novelPageTurn.
   ///
@@ -1437,6 +1743,54 @@ abstract class AppLocalizations {
   /// **'Could not delete the record.'**
   String get phoneSmsDeleteFailed;
 
+  /// No description provided for @phoneSmsDeleteCallTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete call record'**
+  String get phoneSmsDeleteCallTitle;
+
+  /// No description provided for @phoneSmsDeleteCallConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this call record?'**
+  String get phoneSmsDeleteCallConfirm;
+
+  /// No description provided for @phoneSmsDeleteConversationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete conversation'**
+  String get phoneSmsDeleteConversationTitle;
+
+  /// No description provided for @phoneSmsDeleteConversationConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this conversation?'**
+  String get phoneSmsDeleteConversationConfirm;
+
+  /// No description provided for @phoneSmsDeleteMessageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete message'**
+  String get phoneSmsDeleteMessageTitle;
+
+  /// No description provided for @phoneSmsDeleteMessageConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this message?'**
+  String get phoneSmsDeleteMessageConfirm;
+
+  /// No description provided for @phoneSmsCopyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy message'**
+  String get phoneSmsCopyMessage;
+
+  /// No description provided for @phoneSmsMessageCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Message copied'**
+  String get phoneSmsMessageCopied;
+
   /// No description provided for @phoneSmsBlock.
   ///
   /// In en, this message translates to:
@@ -1736,12 +2090,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} contacts'**
   String contactsCountShort(Object count);
-
-  /// No description provided for @contactEditSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a name and number; it will be added to your contacts.'**
-  String get contactEditSubtitle;
 }
 
 class _AppLocalizationsDelegate

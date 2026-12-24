@@ -18,12 +18,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get theme => 'Theme';
 
   @override
-  String userWelcome(Object name) {
-    return 'Hello $name!';
-  }
+  String get languageSheetDesc =>
+      'Text and date formats update after switching';
 
   @override
-  String get selectLanguage => 'Select language';
+  String get languageZhMeta => 'Simplified';
+
+  @override
+  String languageSwitched(Object language) {
+    return 'Language switched to $language';
+  }
 
   @override
   String get cancel => 'Cancel';
@@ -50,14 +54,81 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeNight => 'Night';
 
   @override
-  String get themeAutoHint =>
-      'Follows the system dark mode to switch between day and night themes automatically.';
-
-  @override
   String get themeDayThemes => 'Day themes';
 
   @override
   String get themeNightThemes => 'Night themes';
+
+  @override
+  String themeActiveAutoSubtitle(Object mode) {
+    return 'All themes · Following system (active: $mode)';
+  }
+
+  @override
+  String get themeActiveDaySubtitle => 'Day theme · Active';
+
+  @override
+  String get themeActiveNightSubtitle => 'Night theme · Active';
+
+  @override
+  String themeApplied(Object group, Object name) {
+    return 'Applied “$name” · $group';
+  }
+
+  @override
+  String get themeModeAutoToast =>
+      'Showing all themes, following system appearance';
+
+  @override
+  String get themeModeDayToast => 'Showing day themes only';
+
+  @override
+  String get themeModeNightToast => 'Showing night themes only';
+
+  @override
+  String get themeResetDefaults => 'Restore defaults';
+
+  @override
+  String get themeResetDone => 'Default theme restored';
+
+  @override
+  String get themeTokenMain => 'Main';
+
+  @override
+  String get themeTokenAccent => 'Accent';
+
+  @override
+  String get themeTokenBg => 'Background';
+
+  @override
+  String get themeTokenText => 'Text';
+
+  @override
+  String themeHexCopied(Object hex) {
+    return 'Copied $hex';
+  }
+
+  @override
+  String get themeRatioBodyBg => 'Text/BG';
+
+  @override
+  String get themeRatioBodyCard => 'Text/Card';
+
+  @override
+  String get themeRatioOnMain => 'On main';
+
+  @override
+  String get themeContrastLow => 'Low';
+
+  @override
+  String get themeFootnote =>
+      'Themes only change colors and wallpaper, not layout, font size, or icon meaning; tap a color value to copy it.';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get settingsSheetHint => 'Language, theme and exit';
 
   @override
   String get exitApp => 'Exit';
@@ -212,6 +283,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callBlockerCityClear => 'Clear city rules';
 
   @override
+  String get callBlockerCityClearConfirm => 'Clear all selected city rules?';
+
+  @override
   String get callBlockerCityNoMatches => 'No matching cities.';
 
   @override
@@ -285,6 +359,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callBlockerRefresh => 'Refresh';
+
+  @override
+  String get callBlockerRemoveRuleTitle => 'Remove rule';
+
+  @override
+  String callBlockerRemoveRuleConfirm(Object value) {
+    return 'Remove “$value”?';
+  }
 
   @override
   String get callBlockerModeCall => 'Phone';
@@ -366,8 +448,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get close => 'Close';
 
   @override
-  String splashVersion(Object version) {
-    return 'Version $version';
+  String get greetingLateNight => 'It\'s late — time to rest';
+
+  @override
+  String greetingMorning(Object name) {
+    return 'Good morning, $name';
+  }
+
+  @override
+  String greetingNoon(Object name) {
+    return 'Good afternoon, $name';
+  }
+
+  @override
+  String greetingAfternoon(Object name) {
+    return 'Good afternoon, $name';
+  }
+
+  @override
+  String greetingEvening(Object name) {
+    return 'Good evening, $name';
+  }
+
+  @override
+  String splashDate(Object date, Object weekday) {
+    return '$weekday, $date';
+  }
+
+  @override
+  String splashDateLunar(Object date, Object lunar, Object weekday) {
+    return '$weekday, $date · Lunar $lunar';
+  }
+
+  @override
+  String get splashBlessingLabel => 'TODAY’S BLESSING';
+
+  @override
+  String splashDayPill(Object day, Object year) {
+    return 'Day $day of $year';
+  }
+
+  @override
+  String splashCountdown(Object days) {
+    return '$days day(s) to New Year';
   }
 
   @override
@@ -393,6 +516,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get networkWifi => 'WLAN';
+
+  @override
+  String networkAppsCount(Object count, Object restricted) {
+    return '$count apps · $restricted restricted';
+  }
+
+  @override
+  String get networkFilterData => 'Data restricted';
+
+  @override
+  String get networkFilterWifi => 'WLAN restricted';
+
+  @override
+  String get networkSearchHint => 'Search app names';
+
+  @override
+  String get networkEmptyTitle => 'No matching apps';
+
+  @override
+  String get networkEmptyHint => 'Try another name or clear the filters';
+
+  @override
+  String get networkHint =>
+      'After you turn off a permission, the app cannot send or receive data on that network.';
+
+  @override
+  String get networkMobileData => 'Mobile data';
+
+  @override
+  String get networkMobileDataHint => 'Use cellular networks';
+
+  @override
+  String get networkWifiHint => 'Use wireless networks';
+
+  @override
+  String get networkBackgroundData => 'Background data';
+
+  @override
+  String get networkBackgroundDataHint =>
+      'Allow internet access in the background';
+
+  @override
+  String get networkRoamingData => 'Roaming data';
+
+  @override
+  String get networkRoamingDataHint => 'Allow data while roaming abroad';
+
+  @override
+  String get networkRestoreDefaults => 'Restore defaults';
+
+  @override
+  String get networkRestoredDefaults => 'Default permissions restored';
 
   @override
   String get networkSearch => 'Search apps';
@@ -505,7 +680,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get novelFont => 'Font';
 
   @override
+  String get novelFontDefault => 'Default';
+
+  @override
   String get novelAppearance => 'Appearance';
+
+  @override
+  String get novelBack => 'Back';
 
   @override
   String get novelPageTurn => 'Page turn';
@@ -744,6 +925,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneSmsDeleteFailed => 'Could not delete the record.';
 
   @override
+  String get phoneSmsDeleteCallTitle => 'Delete call record';
+
+  @override
+  String get phoneSmsDeleteCallConfirm => 'Delete this call record?';
+
+  @override
+  String get phoneSmsDeleteConversationTitle => 'Delete conversation';
+
+  @override
+  String get phoneSmsDeleteConversationConfirm => 'Delete this conversation?';
+
+  @override
+  String get phoneSmsDeleteMessageTitle => 'Delete message';
+
+  @override
+  String get phoneSmsDeleteMessageConfirm => 'Delete this message?';
+
+  @override
+  String get phoneSmsCopyMessage => 'Copy message';
+
+  @override
+  String get phoneSmsMessageCopied => 'Message copied';
+
+  @override
   String get phoneSmsBlock => 'Block';
 
   @override
@@ -911,8 +1116,4 @@ class AppLocalizationsEn extends AppLocalizations {
   String contactsCountShort(Object count) {
     return '$count contacts';
   }
-
-  @override
-  String get contactEditSubtitle =>
-      'Enter a name and number; it will be added to your contacts.';
 }

@@ -1,24 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:intaroado/main.dart' as app;
 import 'package:intaroado/pages/mine_page.dart';
-import 'package:intaroado/pages/splash_screen.dart';
+import 'package:intaroado/services/greeting.dart';
+import 'package:intaroado/services/splash_blessings.dart';
 import 'package:intaroado/widgets/protruding_bottom_bar.dart';
 
 void main() {
-  testWidgets('Startup opens the home page after the splash screen', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const app.MyApp());
-    expect(find.byType(SplashScreen), findsOneWidget);
-    expect(find.text('通讯'), findsNothing);
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await SplashBlessings.load();
+  });
 
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+  testWidgets('Startup opens the home page directly', (tester) async {
+    await tester.pumpWidget(const app.MyApp());
     await tester.pump();
     expect(find.text('通讯'), findsOneWidget);
-    expect(find.byType(SplashScreen), findsNothing);
     expect(Navigator.of(tester.element(find.text('通讯'))).canPop(), isFalse);
   });
 
@@ -26,9 +24,6 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(const app.MyApp());
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
     await tester.pump();
 
     expect(find.byType(BottomNavigationBar), findsNothing);
@@ -98,13 +93,10 @@ void main() {
     expect(find.byType(MinePage), findsNothing);
   });
 
-  testWidgets('Mine tab shows the profile header and only three entries', (
+  testWidgets('Mine tab shows profile, daily blessing and settings drawer', (
     tester,
   ) async {
     await tester.pumpWidget(const app.MyApp());
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
     await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('nav-mine')));
@@ -117,43 +109,52 @@ void main() {
       find.ancestor(of: avatar, matching: find.byType(ClipPath)),
       findsOneWidget,
     );
-    expect(find.textContaining('王振磊'), findsOneWidget);
+    expect(
+      find.text(
+        greetingForHour(
+          DateTime.now().hour,
+          lookupAppLocalizations(const Locale('zh')),
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('今日祝福'), findsOneWidget);
+    expect(find.byKey(const ValueKey('mine-blessing')), findsOneWidget);
+    expect(find.textContaining('距元旦还有'), findsOneWidget);
     expect(find.text('销售总额'), findsNothing);
     expect(find.text('SAR 800,000.00'), findsNothing);
-    expect(find.byType(Card), findsOneWidget);
-    final card = find.byType(Card);
+    final card = find.byKey(const ValueKey('mine-card'));
+    expect(card, findsOneWidget);
     expect(
-      find.descendant(of: card, matching: find.textContaining('王振磊')),
-      findsNothing,
+      find.descendant(of: card, matching: find.text('设置')),
+      findsOneWidget,
     );
+    expect(find.text('语言'), findsNothing);
+    expect(find.text('主题'), findsNothing);
+    expect(find.text('退出'), findsNothing);
+
+    // 点击设置打开抽屉，语言、主题、退出位于抽屉内。
+    await tester.tap(find.byKey(const ValueKey('mine-settings')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final drawer = find.byKey(const ValueKey('mine-settings-drawer'));
+    expect(drawer, findsOneWidget);
     for (final entry in ['语言', '主题', '退出']) {
       expect(
-        find.descendant(of: card, matching: find.text(entry)),
+        find.descendant(of: drawer, matching: find.text(entry)),
         findsOneWidget,
       );
-    }
-    for (final removed in [
-      '个人资料',
-      '照片',
-      '聊天',
-      '404',
-      '一次性密码',
-      '产品详情',
-      '网页',
-      '视频',
-      'UI-GetWidget',
-    ]) {
-      expect(find.text(removed), findsNothing);
     }
 
     await tester.tap(find.text('退出'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('确认退出'), findsWidgets);
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('您确定要退出应用吗？'), findsOneWidget);
-    await tester.tap(find.text('取消'));
+    expect(find.byKey(const ValueKey('exit-cancel')), findsOneWidget);
+    expect(find.byKey(const ValueKey('exit-confirm')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('exit-cancel')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('您确定要退出应用吗？'), findsNothing);
   });
 }

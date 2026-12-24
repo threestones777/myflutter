@@ -35,6 +35,8 @@ void main() {
   late List<String> permissionKinds;
   late List<int> deletedCalls;
   late List<int> deletedThreads;
+  late List<int> deletedMessages;
+  late int nextMessageId;
   late Set<String> blockedNumbers;
   late List<Map<Object?, Object?>> savedBlockRules;
   late Map<int, int> unread;
@@ -68,9 +70,22 @@ void main() {
   ];
   final threads = {
     1: [
-      {'address': '10086', 'body': '欢迎使用中国移动', 'date': now - 60000, 'type': 2},
-      {'address': '10086', 'body': '您的套餐余额为 10 元', 'date': now, 'type': 1},
       {
+        'id': 101,
+        'address': '10086',
+        'body': '欢迎使用中国移动',
+        'date': now - 60000,
+        'type': 2,
+      },
+      {
+        'id': 102,
+        'address': '10086',
+        'body': '您的套餐余额为 10 元',
+        'date': now,
+        'type': 1,
+      },
+      {
+        'id': 103,
         'address': '10086',
         'body': '您的验证码为 234567，请于5分钟内填写。详情 https://u.10010.cn/uAapr',
         'date': now - 30000,
@@ -107,6 +122,8 @@ void main() {
     permissionKinds = [];
     deletedCalls = [];
     deletedThreads = [];
+    deletedMessages = [];
+    nextMessageId = 1001;
     blockedNumbers = {};
     savedBlockRules = [];
     unread = {1: 1, 2: 0};
@@ -237,9 +254,12 @@ void main() {
             case 'deleteConversation':
               deletedThreads.add((call.arguments as num).toInt());
               return null;
+            case 'deleteMessage':
+              deletedMessages.add((call.arguments as num).toInt());
+              return null;
             case 'sendSms':
               sent.add(Map<Object?, Object?>.from(call.arguments as Map));
-              return null;
+              return nextMessageId++;
             case 'dial':
               dialed.add(call.arguments as String);
               return 'call';
@@ -603,6 +623,97 @@ void main() {
     );
   });
 
+  testWidgets('long-press opens copy and delete actions on one message', (
+    tester,
+  ) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+
+    String? copied;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('phone-sms-mode-sms')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('10086'));
+    await tester.pumpAndSettle();
+
+    const copyKey = ValueKey('message-action-copy');
+    const deleteKey = ValueKey('message-action-delete');
+    expect(find.byKey(copyKey), findsNothing);
+    expect(find.byKey(deleteKey), findsNothing);
+
+    const received = '您的套餐余额为 10 元';
+    await tester.longPress(find.text(received));
+    await tester.pumpAndSettle();
+    expect(find.byKey(copyKey), findsOneWidget);
+    expect(find.byKey(deleteKey), findsOneWidget);
+
+    // 收到的短信：操作图标出现在气泡右边。
+    final receivedBubble = tester.getRect(find.text(received));
+    final receivedDelete = tester.getRect(find.byKey(deleteKey));
+    expect(receivedDelete.left, greaterThanOrEqualTo(receivedBubble.right));
+
+    await tester.tap(find.byKey(copyKey));
+    await tester.pumpAndSettle();
+    expect(copied, received);
+    expect(find.text('短信内容已复制'), findsOneWidget);
+    expect(find.byKey(copyKey), findsNothing);
+    expect(find.byKey(deleteKey), findsNothing);
+
+    // 自己发出的短信：操作图标出现在气泡左边。
+    const sentBody = '欢迎使用中国移动';
+    await tester.longPress(find.text(sentBody));
+    await tester.pumpAndSettle();
+    expect(find.byKey(copyKey), findsOneWidget);
+    final sentBubble = tester.getRect(find.text(sentBody));
+    final sentDelete = tester.getRect(find.byKey(deleteKey));
+    expect(sentDelete.right, lessThanOrEqualTo(sentBubble.left));
+
+    // 同一条短信再次长按可收起图标。
+    await tester.longPress(find.text(sentBody));
+    await tester.pumpAndSettle();
+    expect(find.byKey(copyKey), findsNothing);
+    expect(find.byKey(deleteKey), findsNothing);
+
+    // 删除前先弹出确认弹窗，取消不会删除。
+    await tester.longPress(find.text(received));
+    await tester.pumpAndSettle();
+    expect(find.byKey(deleteKey), findsOneWidget);
+    await tester.tap(find.byKey(deleteKey));
+    await tester.pumpAndSettle();
+    expect(find.text('确定删除这条短信吗？'), findsOneWidget);
+    expect(deletedMessages, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('message-delete-cancel')));
+    await tester.pumpAndSettle();
+    expect(deletedMessages, isEmpty);
+    expect(find.text(received), findsOneWidget);
+    expect(find.byKey(deleteKey), findsNothing);
+
+    await tester.longPress(find.text(received));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(deleteKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('message-delete-confirm')));
+    await tester.pumpAndSettle();
+    expect(deletedMessages, [102]);
+    expect(find.text(received), findsNothing);
+    expect(find.byKey(deleteKey), findsNothing);
+    expect(find.text(sentBody), findsOneWidget);
+  });
+
   testWidgets('expands call actions for calling back, adding or deleting', (
     tester,
   ) async {
@@ -655,15 +766,27 @@ void main() {
     expect(find.text('招商银行'), findsOneWidget);
     expect(find.textContaining('95555'), findsOneWidget);
 
-    // 已保存的号码不再显示「添加」，仍可回拨或删除。
+    // 已保存的号码不再显示「添加」和「骚扰拦截」，仍可回拨或删除。
     await tester.tap(find.text('招商银行'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('call-action-add-12')), findsNothing);
+    expect(find.byKey(const ValueKey('call-action-block-12')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('call-callback-12')));
     await tester.pumpAndSettle();
     expect(dialed, ['95555', '95555']);
 
     await tester.tap(find.byKey(const ValueKey('call-action-delete-12')));
+    await tester.pumpAndSettle();
+    expect(find.text('确定删除这条通话记录吗？'), findsOneWidget);
+    expect(deletedCalls, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('call-delete-cancel')));
+    await tester.pumpAndSettle();
+    expect(deletedCalls, isEmpty);
+    expect(find.text('招商银行'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('call-action-delete-12')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('call-delete-confirm')));
     await tester.pumpAndSettle();
     expect(deletedCalls, [12]);
     expect(find.text('招商银行'), findsNothing);
@@ -682,11 +805,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('call-action-add-12')), findsNothing);
     expect(find.byKey(const ValueKey('call-action-edit-12')), findsOneWidget);
+    expect(find.byKey(const ValueKey('call-action-block-12')), findsNothing);
     expect(find.byTooltip('编辑'), findsOneWidget);
-    expect(
-      tester.getCenter(find.byKey(const ValueKey('call-action-edit-12'))).dy,
-      tester.getCenter(find.byKey(const ValueKey('call-action-block-12'))).dy,
-    );
     expect(
       tester.getCenter(find.byKey(const ValueKey('call-action-edit-12'))).dy,
       tester.getCenter(find.byKey(const ValueKey('call-action-delete-12'))).dy,
@@ -742,6 +862,105 @@ void main() {
     expect(find.byTooltip('骚扰拦截'), findsOneWidget);
   });
 
+  testWidgets('expands conversation actions for adding contact and blocking', (
+    tester,
+  ) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('phone-sms-mode-sms')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('conversation-expand-1')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('conversation-action-add-1')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('conversation-action-block-1')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .getCenter(find.byKey(const ValueKey('conversation-action-add-1')))
+          .dy,
+      tester.getCenter(find.byKey(const ValueKey('conversation-delete-1'))).dy,
+    );
+
+    // 点击「骚扰拦截」加入黑名单，再次点击移出。
+    await tester.tap(find.byKey(const ValueKey('conversation-action-block-1')));
+    await tester.pumpAndSettle();
+    expect(savedBlockRules, hasLength(1));
+    expect(savedBlockRules.single['exactNumbers'], ['10086']);
+    expect(find.text('已将 10086 加入骚扰拦截'), findsOneWidget);
+    expect(find.byTooltip('移除拦截'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('conversation-action-block-1')));
+    await tester.pumpAndSettle();
+    expect(savedBlockRules, hasLength(2));
+    expect(savedBlockRules.last['exactNumbers'], isEmpty);
+    expect(find.text('已将 10086 移出骚扰拦截'), findsOneWidget);
+    expect(find.byTooltip('骚扰拦截'), findsOneWidget);
+
+    // 添加联系人后面板收起；已保存号码改为显示「编辑」，不再显示拦截。
+    await tester.tap(find.byKey(const ValueKey('conversation-action-add-1')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ContactEditPage), findsOneWidget);
+    expect(find.text('新建联系人'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ContactEditPage),
+        matching: find.text('10086'),
+      ),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('contact-name-input')),
+      '中国移动',
+    );
+    await tester.tap(find.byKey(const ValueKey('contact-save')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ContactEditPage), findsNothing);
+    expect(find.text('中国移动'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('conversation-action-add-1')),
+      findsNothing,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('conversation-expand-1')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('conversation-action-add-1')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('conversation-action-edit-1')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('conversation-action-block-1')),
+      findsNothing,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('conversation-action-edit-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('编辑联系人'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('contact-name-input')),
+      '中国移动通信',
+    );
+    await tester.tap(find.byKey(const ValueKey('contact-save')));
+    await tester.pumpAndSettle();
+    expect(savedContact?['id'], 9);
+    expect(savedContact?['name'], '中国移动通信');
+    expect(savedContact?['phones'], ['10086']);
+    expect(find.text('中国移动通信'), findsOneWidget);
+  });
+
   testWidgets('expands records open and deletes them', (tester) async {
     installHandler();
     addTearDown(resetHandler);
@@ -754,6 +973,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('call-action-delete-11')));
     await tester.pumpAndSettle();
+    expect(find.text('确定删除这条通话记录吗？'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('call-delete-confirm')));
+    await tester.pumpAndSettle();
     expect(deletedCalls, [11]);
     expect(find.text('10086'), findsNothing);
     expect(find.text('95555'), findsOneWidget);
@@ -763,6 +985,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('conversation-expand-1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('conversation-delete-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('确定删除这条短信会话吗？'), findsOneWidget);
+    expect(deletedThreads, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('conversation-delete-confirm')));
     await tester.pumpAndSettle();
     expect(deletedThreads, [1]);
     expect(find.text('您的套餐余额为 10 元'), findsNothing);

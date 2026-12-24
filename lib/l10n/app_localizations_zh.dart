@@ -18,12 +18,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get theme => '主题';
 
   @override
-  String userWelcome(Object name) {
-    return '你好$name！';
-  }
+  String get languageSheetDesc => '切换后界面文案与日期格式随之更新';
 
   @override
-  String get selectLanguage => '选择语言';
+  String get languageZhMeta => '简体';
+
+  @override
+  String languageSwitched(Object language) {
+    return '语言已切换为 $language';
+  }
 
   @override
   String get cancel => '取消';
@@ -50,13 +53,79 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeNight => '夜晚';
 
   @override
-  String get themeAutoHint => '跟随系统深色模式自动切换白天与夜晚主题。';
-
-  @override
   String get themeDayThemes => '白天主题';
 
   @override
   String get themeNightThemes => '夜晚主题';
+
+  @override
+  String themeActiveAutoSubtitle(Object mode) {
+    return '全部主题 · 跟随系统（当前生效：$mode）';
+  }
+
+  @override
+  String get themeActiveDaySubtitle => '白天主题 · 当前生效';
+
+  @override
+  String get themeActiveNightSubtitle => '夜晚主题 · 当前生效';
+
+  @override
+  String themeApplied(Object group, Object name) {
+    return '已应用「$name」· $group';
+  }
+
+  @override
+  String get themeModeAutoToast => '已显示全部主题，跟随系统外观';
+
+  @override
+  String get themeModeDayToast => '仅显示白天主题';
+
+  @override
+  String get themeModeNightToast => '仅显示夜晚主题';
+
+  @override
+  String get themeResetDefaults => '恢复默认';
+
+  @override
+  String get themeResetDone => '已恢复默认主题';
+
+  @override
+  String get themeTokenMain => '主色';
+
+  @override
+  String get themeTokenAccent => '辅色';
+
+  @override
+  String get themeTokenBg => '背景';
+
+  @override
+  String get themeTokenText => '正文';
+
+  @override
+  String themeHexCopied(Object hex) {
+    return '已复制 $hex';
+  }
+
+  @override
+  String get themeRatioBodyBg => '正文/背景';
+
+  @override
+  String get themeRatioBodyCard => '正文/卡片';
+
+  @override
+  String get themeRatioOnMain => '主色白字';
+
+  @override
+  String get themeContrastLow => '不足';
+
+  @override
+  String get themeFootnote => '主题只改变配色与壁纸，不改动布局、字号与图标语义；点击色值可复制';
+
+  @override
+  String get settings => '设置';
+
+  @override
+  String get settingsSheetHint => '语言、主题与退出';
 
   @override
   String get exitApp => '退出';
@@ -196,6 +265,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callBlockerCityClear => '清除城市规则';
 
   @override
+  String get callBlockerCityClearConfirm => '确定清除所有已选的城市规则吗？';
+
+  @override
   String get callBlockerCityNoMatches => '没有匹配的城市。';
 
   @override
@@ -269,6 +341,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callBlockerRefresh => '刷新';
 
   @override
+  String get callBlockerRemoveRuleTitle => '移除规则';
+
+  @override
+  String callBlockerRemoveRuleConfirm(Object value) {
+    return '确定移除「$value」吗？';
+  }
+
+  @override
   String get callBlockerModeCall => '电话';
 
   @override
@@ -339,8 +419,49 @@ class AppLocalizationsZh extends AppLocalizations {
   String get close => '关闭';
 
   @override
-  String splashVersion(Object version) {
-    return '版本 $version';
+  String get greetingLateNight => '夜深了，早点休息';
+
+  @override
+  String greetingMorning(Object name) {
+    return '早上好，$name';
+  }
+
+  @override
+  String greetingNoon(Object name) {
+    return '中午好，$name';
+  }
+
+  @override
+  String greetingAfternoon(Object name) {
+    return '下午好，$name';
+  }
+
+  @override
+  String greetingEvening(Object name) {
+    return '晚上好，$name';
+  }
+
+  @override
+  String splashDate(Object date, Object weekday) {
+    return '$date $weekday';
+  }
+
+  @override
+  String splashDateLunar(Object date, Object lunar, Object weekday) {
+    return '$date $weekday · 农历$lunar';
+  }
+
+  @override
+  String get splashBlessingLabel => '今日祝福';
+
+  @override
+  String splashDayPill(Object day, Object year) {
+    return '$year 第 $day 天';
+  }
+
+  @override
+  String splashCountdown(Object days) {
+    return '距元旦还有 $days 天';
   }
 
   @override
@@ -366,6 +487,56 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get networkWifi => 'WLAN';
+
+  @override
+  String networkAppsCount(Object count, Object restricted) {
+    return '$count 个应用 · $restricted 个受限';
+  }
+
+  @override
+  String get networkFilterData => '数据受限';
+
+  @override
+  String get networkFilterWifi => 'WLAN 受限';
+
+  @override
+  String get networkSearchHint => '搜索应用名称';
+
+  @override
+  String get networkEmptyTitle => '没有匹配的应用';
+
+  @override
+  String get networkEmptyHint => '换个名称或清除筛选条件试试';
+
+  @override
+  String get networkHint => '关闭某个应用的权限后，它将无法在对应网络下收发数据。';
+
+  @override
+  String get networkMobileData => '移动数据';
+
+  @override
+  String get networkMobileDataHint => '使用蜂窝网络访问';
+
+  @override
+  String get networkWifiHint => '使用无线网络访问';
+
+  @override
+  String get networkBackgroundData => '后台数据';
+
+  @override
+  String get networkBackgroundDataHint => '应用切到后台后仍可联网';
+
+  @override
+  String get networkRoamingData => '漫游数据';
+
+  @override
+  String get networkRoamingDataHint => '境外漫游时是否可用';
+
+  @override
+  String get networkRestoreDefaults => '恢复默认';
+
+  @override
+  String get networkRestoredDefaults => '已恢复默认权限';
 
   @override
   String get networkSearch => '搜索应用';
@@ -475,7 +646,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get novelFont => '字体';
 
   @override
+  String get novelFontDefault => '默认';
+
+  @override
   String get novelAppearance => '外观';
+
+  @override
+  String get novelBack => '返回';
 
   @override
   String get novelPageTurn => '翻页方式';
@@ -710,6 +887,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneSmsDeleteFailed => '删除失败。';
 
   @override
+  String get phoneSmsDeleteCallTitle => '删除通话记录';
+
+  @override
+  String get phoneSmsDeleteCallConfirm => '确定删除这条通话记录吗？';
+
+  @override
+  String get phoneSmsDeleteConversationTitle => '删除短信会话';
+
+  @override
+  String get phoneSmsDeleteConversationConfirm => '确定删除这条短信会话吗？';
+
+  @override
+  String get phoneSmsDeleteMessageTitle => '删除短信';
+
+  @override
+  String get phoneSmsDeleteMessageConfirm => '确定删除这条短信吗？';
+
+  @override
+  String get phoneSmsCopyMessage => '复制短信';
+
+  @override
+  String get phoneSmsMessageCopied => '短信内容已复制';
+
+  @override
   String get phoneSmsBlock => '骚扰拦截';
 
   @override
@@ -872,7 +1073,4 @@ class AppLocalizationsZh extends AppLocalizations {
   String contactsCountShort(Object count) {
     return '$count 位';
   }
-
-  @override
-  String get contactEditSubtitle => '填写姓名与号码，保存后会加入通讯录。';
 }
