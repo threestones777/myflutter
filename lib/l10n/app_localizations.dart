@@ -159,12 +159,6 @@ abstract class AppLocalizations {
   /// **'Display mode'**
   String get themeModeTitle;
 
-  /// No description provided for @themeAuto.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto'**
-  String get themeAuto;
-
   /// No description provided for @themeDay.
   ///
   /// In en, this message translates to:
@@ -189,12 +183,6 @@ abstract class AppLocalizations {
   /// **'Night themes'**
   String get themeNightThemes;
 
-  /// No description provided for @themeActiveAutoSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'All themes · Following system (active: {mode})'**
-  String themeActiveAutoSubtitle(Object mode);
-
   /// No description provided for @themeActiveDaySubtitle.
   ///
   /// In en, this message translates to:
@@ -212,12 +200,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Applied “{name}” · {group}'**
   String themeApplied(Object group, Object name);
-
-  /// No description provided for @themeModeAutoToast.
-  ///
-  /// In en, this message translates to:
-  /// **'Showing all themes, following system appearance'**
-  String get themeModeAutoToast;
 
   /// No description provided for @themeModeDayToast.
   ///
@@ -303,6 +285,468 @@ abstract class AppLocalizations {
   /// **'Themes only change colors and wallpaper, not layout, font size, or icon meaning; tap a color value to copy it.'**
   String get themeFootnote;
 
+  /// No description provided for @meituanBike.
+  ///
+  /// In en, this message translates to:
+  /// **'Meituan Bike'**
+  String get meituanBike;
+
+  /// No description provided for @helloBike.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello Bike'**
+  String get helloBike;
+
+  /// No description provided for @meituanBikeUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t open Meituan Bike. Install or update Meituan.'**
+  String get meituanBikeUnavailable;
+
+  /// No description provided for @helloBikeUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t open Hello Bike. Install or update Hello.'**
+  String get helloBikeUnavailable;
+
+  /// No description provided for @quickNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick notes'**
+  String get quickNotes;
+
+  /// No description provided for @notesCountShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}'**
+  String notesCountShort(Object count);
+
+  /// No description provided for @notesAll.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get notesAll;
+
+  /// No description provided for @notesQuickHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture an idea or task'**
+  String get notesQuickHint;
+
+  /// No description provided for @notesNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New note'**
+  String get notesNew;
+
+  /// No description provided for @notesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit note'**
+  String get notesEdit;
+
+  /// No description provided for @notesLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked note'**
+  String get notesLocked;
+
+  /// No description provided for @notesSetPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Set password'**
+  String get notesSetPassword;
+
+  /// No description provided for @notesChangePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Change password'**
+  String get notesChangePassword;
+
+  /// No description provided for @notesRemovePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove password'**
+  String get notesRemovePassword;
+
+  /// No description provided for @notesUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get notesUnlock;
+
+  /// No description provided for @notesUnlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock note'**
+  String get notesUnlockTitle;
+
+  /// No description provided for @notesLockNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock now'**
+  String get notesLockNow;
+
+  /// No description provided for @notesPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Note password'**
+  String get notesPassword;
+
+  /// No description provided for @notesPasswordCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get notesPasswordCurrent;
+
+  /// No description provided for @notesPasswordNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get notesPasswordNew;
+
+  /// No description provided for @notesPasswordRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a password'**
+  String get notesPasswordRequired;
+
+  /// No description provided for @notesPasswordIncorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect password or damaged note.'**
+  String get notesPasswordIncorrect;
+
+  /// No description provided for @notesPasswordNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The title stays visible. Use at least 8 characters. If you forget the password, the note’s contents can’t be recovered.'**
+  String get notesPasswordNotice;
+
+  /// No description provided for @notesRemovePasswordNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with access to this app will be able to read and edit this note.'**
+  String get notesRemovePasswordNotice;
+
+  /// No description provided for @notesUnlockFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not unlock this note. Try again.'**
+  String get notesUnlockFailed;
+
+  /// No description provided for @notesRestoreProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept locked notes on this device and skipped their older, unencrypted copies.'**
+  String get notesRestoreProtected;
+
+  /// No description provided for @notesActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get notesActive;
+
+  /// No description provided for @notesArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get notesArchive;
+
+  /// No description provided for @notesArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get notesArchived;
+
+  /// No description provided for @notesUnarchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Unarchive'**
+  String get notesUnarchive;
+
+  /// No description provided for @notesTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash'**
+  String get notesTrash;
+
+  /// No description provided for @notesToTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to trash'**
+  String get notesToTrash;
+
+  /// No description provided for @notesTrashed.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to trash'**
+  String get notesTrashed;
+
+  /// No description provided for @notesRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get notesRestore;
+
+  /// No description provided for @notesRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Note restored'**
+  String get notesRestored;
+
+  /// No description provided for @notesPurge.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete forever'**
+  String get notesPurge;
+
+  /// No description provided for @notesConfirmPurge.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this note forever?'**
+  String get notesConfirmPurge;
+
+  /// No description provided for @notesPurgeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This action cannot be undone.'**
+  String get notesPurgeHint;
+
+  /// No description provided for @notesPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get notesPin;
+
+  /// No description provided for @notesUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get notesUnpin;
+
+  /// No description provided for @notesColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color label'**
+  String get notesColor;
+
+  /// No description provided for @notesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No label'**
+  String get notesNone;
+
+  /// No description provided for @notesRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Coral'**
+  String get notesRed;
+
+  /// No description provided for @notesYellow.
+  ///
+  /// In en, this message translates to:
+  /// **'Amber'**
+  String get notesYellow;
+
+  /// No description provided for @notesGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Mint'**
+  String get notesGreen;
+
+  /// No description provided for @notesBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get notesBlue;
+
+  /// No description provided for @notesPurple.
+  ///
+  /// In en, this message translates to:
+  /// **'Lilac'**
+  String get notesPurple;
+
+  /// No description provided for @notesSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search titles or text'**
+  String get notesSearch;
+
+  /// No description provided for @notesNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching notes here'**
+  String get notesNoMatch;
+
+  /// No description provided for @notesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes yet'**
+  String get notesEmpty;
+
+  /// No description provided for @notesEmptyArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'No archived notes'**
+  String get notesEmptyArchive;
+
+  /// No description provided for @notesEmptyTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash is empty'**
+  String get notesEmptyTrash;
+
+  /// No description provided for @notesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get notesTitle;
+
+  /// No description provided for @notesUntitled.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled'**
+  String get notesUntitled;
+
+  /// No description provided for @notesText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get notesText;
+
+  /// No description provided for @notesChecklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Checklist'**
+  String get notesChecklist;
+
+  /// No description provided for @notesAddTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Add task'**
+  String get notesAddTask;
+
+  /// No description provided for @notesTaskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get notesTaskHint;
+
+  /// No description provided for @notesRemoveTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove task'**
+  String get notesRemoveTask;
+
+  /// No description provided for @notesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note…'**
+  String get notesHint;
+
+  /// No description provided for @notesMarkdownHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write in Markdown and tap Preview'**
+  String get notesMarkdownHint;
+
+  /// No description provided for @notesPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get notesPreview;
+
+  /// No description provided for @notesSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit source'**
+  String get notesSource;
+
+  /// No description provided for @notesDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Note details'**
+  String get notesDetails;
+
+  /// No description provided for @notesCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get notesCreated;
+
+  /// No description provided for @notesModified.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get notesModified;
+
+  /// No description provided for @notesAutoSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get notesAutoSaved;
+
+  /// No description provided for @notesSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get notesSaving;
+
+  /// No description provided for @notesSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Try again.'**
+  String get notesSaveFailed;
+
+  /// No description provided for @notesLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load notes'**
+  String get notesLoadFailed;
+
+  /// No description provided for @notesUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Some notes could not be read. The original files were kept.'**
+  String get notesUnreadable;
+
+  /// No description provided for @notesRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get notesRetry;
+
+  /// No description provided for @notesDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes'**
+  String get notesDiscard;
+
+  /// No description provided for @notesKeepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get notesKeepEditing;
+
+  /// No description provided for @notesUnsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaving now will discard unsaved changes.'**
+  String get notesUnsaved;
+
+  /// No description provided for @notesActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get notesActions;
+
+  /// No description provided for @notesDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get notesDone;
+
   /// No description provided for @settings.
   ///
   /// In en, this message translates to:
@@ -312,8 +756,14 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSheetHint.
   ///
   /// In en, this message translates to:
-  /// **'Language, theme and exit'**
+  /// **'Language, theme and backups'**
   String get settingsSheetHint;
+
+  /// No description provided for @backupMenuTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup & restore'**
+  String get backupMenuTitle;
 
   /// No description provided for @exitApp.
   ///
@@ -933,11 +1383,287 @@ abstract class AppLocalizations {
   /// **'Day {day} of {year}'**
   String splashDayPill(Object day, Object year);
 
-  /// No description provided for @splashCountdown.
+  /// No description provided for @dataSet.
   ///
   /// In en, this message translates to:
-  /// **'{days} day(s) to New Year'**
-  String splashCountdown(Object days);
+  /// **'Set data plan'**
+  String get dataSet;
+
+  /// No description provided for @dataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile data'**
+  String get dataTitle;
+
+  /// No description provided for @usageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily data usage'**
+  String get usageTitle;
+
+  /// No description provided for @usageMonthTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} used this month'**
+  String usageMonthTotal(String amount);
+
+  /// No description provided for @dataCalculated.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get dataCalculated;
+
+  /// No description provided for @dataGrantBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow usage access'**
+  String get dataGrantBalance;
+
+  /// No description provided for @usageToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get usageToday;
+
+  /// No description provided for @usageDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get usageDownload;
+
+  /// No description provided for @usageUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get usageUpload;
+
+  /// No description provided for @usageSource.
+  ///
+  /// In en, this message translates to:
+  /// **'All SIMs on this device · Wi-Fi excluded'**
+  String get usageSource;
+
+  /// No description provided for @usageGrantInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow usage access for this app to see daily mobile data use this month.'**
+  String get usageGrantInfo;
+
+  /// No description provided for @usageGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get usageGrant;
+
+  /// No description provided for @usageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily data usage is unavailable on this device.'**
+  String get usageUnavailable;
+
+  /// No description provided for @usageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load mobile data usage.'**
+  String get usageFailed;
+
+  /// No description provided for @usageRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get usageRetry;
+
+  /// No description provided for @usageSettingsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open settings. Search for Usage access in system settings.'**
+  String get usageSettingsFailed;
+
+  /// No description provided for @dataTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total data'**
+  String get dataTotal;
+
+  /// No description provided for @dataLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Data left'**
+  String get dataLeft;
+
+  /// No description provided for @dataRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} GB left'**
+  String dataRemaining(String amount);
+
+  /// No description provided for @dataInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive total and a balance between zero and the total, with up to three decimal places.'**
+  String get dataInvalid;
+
+  /// No description provided for @dataSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get dataSave;
+
+  /// No description provided for @dataClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear data'**
+  String get dataClear;
+
+  /// No description provided for @dataSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update data. Please try again.'**
+  String get dataSaveFailed;
+
+  /// No description provided for @holidayNewYear.
+  ///
+  /// In en, this message translates to:
+  /// **'New Year'**
+  String get holidayNewYear;
+
+  /// No description provided for @holidaySpringFestival.
+  ///
+  /// In en, this message translates to:
+  /// **'Spring Festival'**
+  String get holidaySpringFestival;
+
+  /// No description provided for @holidayQingming.
+  ///
+  /// In en, this message translates to:
+  /// **'Qingming'**
+  String get holidayQingming;
+
+  /// No description provided for @holidayLabourDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Labour Day'**
+  String get holidayLabourDay;
+
+  /// No description provided for @holidayDragonBoat.
+  ///
+  /// In en, this message translates to:
+  /// **'Dragon Boat Festival'**
+  String get holidayDragonBoat;
+
+  /// No description provided for @holidayMidAutumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Mid-Autumn Festival'**
+  String get holidayMidAutumn;
+
+  /// No description provided for @holidayNationalDay.
+  ///
+  /// In en, this message translates to:
+  /// **'National Day'**
+  String get holidayNationalDay;
+
+  /// No description provided for @holidayCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day to {holiday}} other{{days} days to {holiday}}}'**
+  String holidayCountdown(int days, String holiday);
+
+  /// No description provided for @holidayToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today is {holiday}'**
+  String holidayToday(Object holiday);
+
+  /// No description provided for @holidayUnderway.
+  ///
+  /// In en, this message translates to:
+  /// **'{holiday} holiday'**
+  String holidayUnderway(Object holiday);
+
+  /// No description provided for @holidayCombined.
+  ///
+  /// In en, this message translates to:
+  /// **'Mid-Autumn & National Day'**
+  String get holidayCombined;
+
+  /// No description provided for @holidayListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Public holidays'**
+  String get holidayListTitle;
+
+  /// No description provided for @holidayYear.
+  ///
+  /// In en, this message translates to:
+  /// **'{year}'**
+  String holidayYear(int year);
+
+  /// No description provided for @holidayPreviousYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous year'**
+  String get holidayPreviousYear;
+
+  /// No description provided for @holidayNextYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Next year'**
+  String get holidayNextYear;
+
+  /// No description provided for @holidayCurrentYear.
+  ///
+  /// In en, this message translates to:
+  /// **'This year'**
+  String get holidayCurrentYear;
+
+  /// No description provided for @holidayDaysUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{In 1 day} other{In {days} days}}'**
+  String holidayDaysUntil(int days);
+
+  /// No description provided for @holidayDaysPast.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day ago} other{{days} days ago}}'**
+  String holidayDaysPast(int days);
+
+  /// No description provided for @holidayOngoing.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get holidayOngoing;
+
+  /// No description provided for @holidayIsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get holidayIsToday;
+
+  /// No description provided for @holidayBreakLength.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day off} other{{days} days off}}'**
+  String holidayBreakLength(int days);
+
+  /// No description provided for @holidayMakeup.
+  ///
+  /// In en, this message translates to:
+  /// **'Work on {dates}'**
+  String holidayMakeup(String dates);
+
+  /// No description provided for @holidayNoMakeup.
+  ///
+  /// In en, this message translates to:
+  /// **'No make-up workdays'**
+  String get holidayNoMakeup;
+
+  /// No description provided for @holidayDatesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Festival dates only. Schedule unavailable for this year.'**
+  String get holidayDatesOnly;
 
   /// No description provided for @networkControl.
   ///
@@ -1164,8 +1890,74 @@ abstract class AppLocalizations {
   /// No description provided for @novelShelfEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No imported txt novels yet. Tap the button below to import one.'**
+  /// **'Import TXT, EPUB, PDF or DOCX files from your device.'**
   String get novelShelfEmpty;
+
+  /// No description provided for @novelExpandImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom image'**
+  String get novelExpandImage;
+
+  /// No description provided for @novelExpandTable.
+  ///
+  /// In en, this message translates to:
+  /// **'View full table'**
+  String get novelExpandTable;
+
+  /// No description provided for @novelPdfOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get novelPdfOriginal;
+
+  /// No description provided for @novelPdfReflow.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading mode'**
+  String get novelPdfReflow;
+
+  /// No description provided for @novelPdfPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page}'**
+  String novelPdfPage(int page);
+
+  /// No description provided for @novelPdfNoText.
+  ///
+  /// In en, this message translates to:
+  /// **'No extractable text on this page. Switch to the original to view it.'**
+  String get novelPdfNoText;
+
+  /// No description provided for @novelPdfPrev.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get novelPdfPrev;
+
+  /// No description provided for @novelPdfNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get novelPdfNext;
+
+  /// No description provided for @novelPdfSlider.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to change page'**
+  String get novelPdfSlider;
+
+  /// No description provided for @novelInvalidFile.
+  ///
+  /// In en, this message translates to:
+  /// **'This file has an invalid format, is encrypted or is damaged.'**
+  String get novelInvalidFile;
+
+  /// No description provided for @novelImportPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} books. Could not read {failed} files.'**
+  String novelImportPartial(Object count, Object failed);
 
   /// No description provided for @novelStartReading.
   ///
@@ -1278,8 +2070,26 @@ abstract class AppLocalizations {
   /// No description provided for @novelFontDefault.
   ///
   /// In en, this message translates to:
-  /// **'Default'**
+  /// **'System default'**
   String get novelFontDefault;
+
+  /// No description provided for @novelFontImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import font'**
+  String get novelFontImport;
+
+  /// No description provided for @novelFontInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a Chinese font in TTF, OTF or TTC format (up to 64 MB).'**
+  String get novelFontInvalid;
+
+  /// No description provided for @novelFontUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load this font. Choose another font.'**
+  String get novelFontUnavailable;
 
   /// No description provided for @novelAppearance.
   ///
@@ -1502,6 +2312,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recents'**
   String get phoneSmsCallLog;
+
+  /// No description provided for @phoneSmsCallFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter calls'**
+  String get phoneSmsCallFilter;
+
+  /// No description provided for @phoneSmsAllCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get phoneSmsAllCalls;
+
+  /// No description provided for @phoneSmsNoMissedCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'No missed calls.'**
+  String get phoneSmsNoMissedCalls;
 
   /// No description provided for @phoneSmsCallBack.
   ///
@@ -1893,6 +2721,66 @@ abstract class AppLocalizations {
   /// **'Verification code copied'**
   String get phoneSmsCodeCopied;
 
+  /// No description provided for @phoneSmsVerificationMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification message'**
+  String get phoneSmsVerificationMessage;
+
+  /// No description provided for @phoneSmsVerificationCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code'**
+  String get phoneSmsVerificationCode;
+
+  /// No description provided for @phoneSmsCopyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get phoneSmsCopyCode;
+
+  /// No description provided for @phoneSmsShowOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Show original'**
+  String get phoneSmsShowOriginal;
+
+  /// No description provided for @phoneSmsShowCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Show card'**
+  String get phoneSmsShowCard;
+
+  /// No description provided for @phoneSmsUpdateContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to existing contact'**
+  String get phoneSmsUpdateContact;
+
+  /// No description provided for @phoneSmsAddToBlacklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to blocklist'**
+  String get phoneSmsAddToBlacklist;
+
+  /// No description provided for @phoneSmsRemoveFromBlacklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from blocklist'**
+  String get phoneSmsRemoveFromBlacklist;
+
+  /// No description provided for @phoneSmsBlockInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to the blocklist. Turn on SMS blocking in spam settings.'**
+  String get phoneSmsBlockInactive;
+
+  /// No description provided for @phoneSmsDeleteThreadWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all messages with {address}? This cannot be undone.'**
+  String phoneSmsDeleteThreadWarning(String address);
+
   /// No description provided for @phoneSmsCopyNumber.
   ///
   /// In en, this message translates to:
@@ -2090,6 +2978,534 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} contacts'**
   String contactsCountShort(Object count);
+
+  /// No description provided for @backupSecurityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup security'**
+  String get backupSecurityTitle;
+
+  /// No description provided for @backupSecurityNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'You’ll need your password on a new device or after reinstalling. Keep it safe. Encrypted backups can’t be recovered without it.'**
+  String get backupSecurityNotice;
+
+  /// No description provided for @backupSecurityEncryption.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypt backup files'**
+  String get backupSecurityEncryption;
+
+  /// No description provided for @backupSecurityRemember.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember backup password on this device'**
+  String get backupSecurityRemember;
+
+  /// No description provided for @backupSecurityRemembered.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get backupSecurityRemembered;
+
+  /// No description provided for @backupSecurityNotRemembered.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved'**
+  String get backupSecurityNotRemembered;
+
+  /// No description provided for @backupSecuritySet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set backup password'**
+  String get backupSecuritySet;
+
+  /// No description provided for @backupSecurityChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change backup password'**
+  String get backupSecurityChange;
+
+  /// No description provided for @backupSecurityChangeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The new password applies only to future backups. Keep your old password to restore earlier backups.'**
+  String get backupSecurityChangeNotice;
+
+  /// No description provided for @backupSecurityForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget saved password'**
+  String get backupSecurityForget;
+
+  /// No description provided for @backupSecurityForgetNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'You’ll need to enter the original password to restore encrypted backups. Make sure you have it saved elsewhere.'**
+  String get backupSecurityForgetNotice;
+
+  /// No description provided for @backupSecurityDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off backup encryption'**
+  String get backupSecurityDisable;
+
+  /// No description provided for @backupSecurityDisableNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with the exported file will be able to read its contents. Only encrypted files can be uploaded to Nutstore.'**
+  String get backupSecurityDisableNotice;
+
+  /// No description provided for @backupSecurityUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock backup'**
+  String get backupSecurityUnlock;
+
+  /// No description provided for @backupSecurityUnlockNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the password you used to create this backup.'**
+  String get backupSecurityUnlockNotice;
+
+  /// No description provided for @backupSecurityPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup password'**
+  String get backupSecurityPassword;
+
+  /// No description provided for @backupSecurityRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm password'**
+  String get backupSecurityRepeat;
+
+  /// No description provided for @backupSecurityMinLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 8 characters'**
+  String get backupSecurityMinLength;
+
+  /// No description provided for @backupSecurityMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords don’t match'**
+  String get backupSecurityMismatch;
+
+  /// No description provided for @backupSecurityRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your backup password'**
+  String get backupSecurityRequired;
+
+  /// No description provided for @backupSecurityIncorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'The password is incorrect or the backup is damaged. Try again.'**
+  String get backupSecurityIncorrect;
+
+  /// No description provided for @backupSecurityShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get backupSecurityShow;
+
+  /// No description provided for @backupSecurityHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get backupSecurityHide;
+
+  /// No description provided for @backupExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get backupExport;
+
+  /// No description provided for @backupImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get backupImport;
+
+  /// No description provided for @backupExportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents/inTaroAdo\nEncrypted, including trash'**
+  String get backupExportHint;
+
+  /// No description provided for @backupPlainHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents/inTaroAdo\nUnencrypted, including trash'**
+  String get backupPlainHint;
+
+  /// No description provided for @backupEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted'**
+  String get backupEncrypted;
+
+  /// No description provided for @backupUnencrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Unencrypted'**
+  String get backupUnencrypted;
+
+  /// No description provided for @backupProtectionOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get backupProtectionOn;
+
+  /// No description provided for @backupProtectionOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off · Local plaintext only'**
+  String get backupProtectionOff;
+
+  /// No description provided for @backupSecuritySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup security settings updated'**
+  String get backupSecuritySaved;
+
+  /// No description provided for @backupKeyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save or remove the password. Check your device security settings.'**
+  String get backupKeyFailed;
+
+  /// No description provided for @backupKeyNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Done, but this device could not remember the password. Keep it safe.'**
+  String get backupKeyNotSaved;
+
+  /// No description provided for @backupRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid, damaged or unsupported backup'**
+  String get backupRejected;
+
+  /// No description provided for @backupTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup contents exceed 64 MiB'**
+  String get backupTooLarge;
+
+  /// No description provided for @backupPickFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a backup file'**
+  String get backupPickFile;
+
+  /// No description provided for @backupConverting.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypting backup…'**
+  String get backupConverting;
+
+  /// No description provided for @backupConvert.
+  ///
+  /// In en, this message translates to:
+  /// **'Save encrypted copy'**
+  String get backupConvert;
+
+  /// No description provided for @backupConverted.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted copy saved. The original is still unencrypted.'**
+  String get backupConverted;
+
+  /// No description provided for @backupConvertUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'The latest backup is unencrypted. Save and sync an encrypted copy to Nutstore? The original will be kept.'**
+  String get backupConvertUpload;
+
+  /// No description provided for @backupEncryptedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved locally without encryption. Nothing uploaded to Nutstore.'**
+  String get backupEncryptedOnly;
+
+  /// No description provided for @backupSyncedCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted copy synced. The original is still unencrypted.'**
+  String get backupSyncedCopy;
+
+  /// No description provided for @backupCloudSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed. Check your Nutstore settings and connection.'**
+  String get backupCloudSyncFailed;
+
+  /// No description provided for @backupNoRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved backups'**
+  String get backupNoRecords;
+
+  /// No description provided for @backupLatestRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest: {time}'**
+  String backupLatestRecord(String time);
+
+  /// No description provided for @backupImportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a saved backup to restore'**
+  String get backupImportHint;
+
+  /// No description provided for @backupLatestBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest'**
+  String get backupLatestBadge;
+
+  /// No description provided for @backupExporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Exporting…'**
+  String get backupExporting;
+
+  /// No description provided for @backupExportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported: {name}'**
+  String backupExportSuccess(String name);
+
+  /// No description provided for @backupExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String backupExportFailed(String error);
+
+  /// No description provided for @backupImporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring…'**
+  String get backupImporting;
+
+  /// No description provided for @backupImportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored: {name}'**
+  String backupImportSuccess(String name);
+
+  /// No description provided for @backupNotesRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored'**
+  String get backupNotesRestored;
+
+  /// No description provided for @backupImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed: {error}'**
+  String backupImportFailed(String error);
+
+  /// No description provided for @backupRestoreConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the backup from {time}? This replaces your settings and matching notes with the saved versions. Other local notes are kept.'**
+  String backupRestoreConfirm(String time);
+
+  /// No description provided for @backupConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get backupConfirm;
+
+  /// No description provided for @backupPartialWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Some data could not be restored; check permissions.'**
+  String get backupPartialWarning;
+
+  /// No description provided for @backupStorageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup storage is unavailable on this device'**
+  String get backupStorageUnavailable;
+
+  /// No description provided for @cloudSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Nutstore'**
+  String get cloudSync;
+
+  /// No description provided for @cloudNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Not configured'**
+  String get cloudNotConfigured;
+
+  /// No description provided for @cloudConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected: {user}'**
+  String cloudConfigured(String user);
+
+  /// No description provided for @cloudAutoUploadOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-upload on'**
+  String get cloudAutoUploadOn;
+
+  /// No description provided for @cloudAutoUploadOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-upload off'**
+  String get cloudAutoUploadOff;
+
+  /// No description provided for @cloudServerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL'**
+  String get cloudServerLabel;
+
+  /// No description provided for @cloudDirLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote folder'**
+  String get cloudDirLabel;
+
+  /// No description provided for @cloudUserLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Account (email)'**
+  String get cloudUserLabel;
+
+  /// No description provided for @cloudPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'App password'**
+  String get cloudPasswordLabel;
+
+  /// No description provided for @cloudPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate in Nutstore Account → Security → Third-party apps, not your login password'**
+  String get cloudPasswordHint;
+
+  /// No description provided for @cloudAutoUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-upload to Nutstore after export'**
+  String get cloudAutoUpload;
+
+  /// No description provided for @cloudTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get cloudTest;
+
+  /// No description provided for @cloudTesting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get cloudTesting;
+
+  /// No description provided for @cloudTestOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Nutstore connection OK'**
+  String get cloudTestOk;
+
+  /// No description provided for @cloudSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Nutstore settings saved'**
+  String get cloudSaved;
+
+  /// No description provided for @cloudSyncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync latest backup to Nutstore'**
+  String get cloudSyncNow;
+
+  /// No description provided for @cloudSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest backup synced to Nutstore'**
+  String get cloudSynced;
+
+  /// No description provided for @cloudNoLocalBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'No local backup yet; export first'**
+  String get cloudNoLocalBackup;
+
+  /// No description provided for @cloudTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed; check URL, account and app password'**
+  String get cloudTestFailed;
+
+  /// No description provided for @cloudSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get cloudSave;
+
+  /// No description provided for @cloudClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get cloudClear;
+
+  /// No description provided for @cloudCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Nutstore config cleared'**
+  String get cloudCleared;
+
+  /// No description provided for @cloudPrivacyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only encrypted backups are uploaded. They include notes, trash, contacts and settings. Keep the original backup password for recovery.'**
+  String get cloudPrivacyNote;
+
+  /// No description provided for @cloudExportedAndUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported and synced to Nutstore'**
+  String get cloudExportedAndUploaded;
+
+  /// No description provided for @cloudUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported, but Nutstore sync failed'**
+  String get cloudUploadFailed;
+
+  /// No description provided for @cloudOnlyBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
+  String get cloudOnlyBadge;
+
+  /// No description provided for @cloudRequiredFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter account and app password'**
+  String get cloudRequiredFields;
+
+  /// No description provided for @backupDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get backupDelete;
+
+  /// No description provided for @backupDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete failed: {error}'**
+  String backupDeleteFailed(String error);
 }
 
 class _AppLocalizationsDelegate

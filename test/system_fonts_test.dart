@@ -74,6 +74,20 @@ void main() {
     expect(extractTtcFace(Uint8List(0), 0), isNull);
   });
 
+  test('独立 OTF 保留原始切片，非字体和目录越界均拒绝加载', () {
+    final font = _face([
+      ('CFF ', [1, 2, 3, 4]),
+    ])..setRange(0, 4, 'OTTO'.codeUnits);
+    final buffer = Uint8List.fromList([1, 2, 3, ...font]);
+    final slice = Uint8List.sublistView(buffer, 3);
+    expect(extractTtcFace(slice, 0), same(slice));
+    expect(extractTtcFace(slice, 1), isNull);
+    expect(extractTtcFace(Uint8List.sublistView(slice, 0, 23), 0), isNull);
+    expect(extractTtcFace(Uint8List.sublistView(slice, 0, 31), 0), isNull);
+    slice.setRange(0, 4, 'oops'.codeUnits);
+    expect(extractTtcFace(slice, 0), isNull);
+  });
+
   test('从 TTC 中拆出指定 face 的独立字体', () {
     final collection = _ttc([
       [
@@ -100,6 +114,8 @@ void main() {
     expect(out.sublist(52, 57), [40, 41, 42, 43, 44]);
     expect(view.getUint32(12 + 8), 44);
     expect(view.getUint32(28 + 8), 52);
+    expect(view.getUint32(28 + 4), 0x01020304);
+    expect(view.getUint32(28 + 12), 5);
     expect(out.length, 60);
 
     final first = extractTtcFace(collection, 0);
@@ -109,6 +125,73 @@ void main() {
 
     expect(extractTtcFace(collection, 2), isNull);
     expect(extractTtcFace(collection, -1), isNull);
+  });
+
+  test('TTC 2.0 非零起点切片提取后，独立字体的校验和及末表长度正确', () {
+    final header = [
+      ...'ttcf'.codeUnits,
+      ..._u32(0x00020000),
+      ..._u32(1),
+      ..._u32(28),
+      ...List.filled(12, 0),
+    ];
+    final face = _face([
+      ('cmap', [1, 2, 3, 4]),
+      ('head', [..._u32(1), ..._u32(2), ..._u32(1234), ...List.filled(42, 0)]),
+    ], base: header.length);
+    final file = Uint8List.fromList([7, 8, ...header, ...face, 9]);
+    final slice = Uint8List.sublistView(file, 2, file.length - 1);
+    final original = Uint8List.fromList(slice);
+    final result = extractTtcFace(slice, 0)!;
+    final view = ByteData.sublistView(result);
+    expect(view.getUint32(28 + 4), 3);
+    expect(view.getUint32(28 + 12), 54);
+    var sum = 0;
+    for (var i = 0; i < result.length; i += 4) {
+      sum += view.getUint32(i);
+    }
+    expect(sum & 0xFFFFFFFF, 0xB1B0AFBA);
+    expect(slice, original);
+  });
+
+  test('共享前一个字体的表时按集合绝对位置读取', () {
+    final data = _ttc([
+      [
+        ('cmap', [1, 2, 3, 4]),
+      ],
+      [
+        ('cmap', [5, 6, 7, 8]),
+      ],
+    ]);
+    final view = ByteData.sublistView(data);
+    final first = view.getUint32(12);
+    final second = view.getUint32(16);
+    view.setUint32(second + 20, view.getUint32(first + 20));
+    final out = extractTtcFace(data, 1)!;
+    expect(out.sublist(28), [1, 2, 3, 4]);
+    expect(ByteData.sublistView(out).getUint32(24), 4);
+  });
+
+  test('TTC 目录缺失、计数错误或表引用膨胀时返回空', () {
+    final data = _ttc([
+      [
+        ('cmap', [1, 2, 3, 4]),
+        ('name', [5, 6, 7, 8]),
+      ],
+    ]);
+    expect(extractTtcFace(Uint8List.sublistView(data, 0, 12), 0), isNull);
+    final view = ByteData.sublistView(data);
+    view.setUint32(8, 0xFFFFFFFF);
+    expect(extractTtcFace(data, 0), isNull);
+    view.setUint32(8, 1);
+    final face = view.getUint32(12);
+    for (final record in [face + 12, face + 28]) {
+      view.setUint32(record + 8, 0);
+      view.setUint32(record + 12, data.length);
+    }
+    expect(extractTtcFace(data, 0), isNull);
+    view.setUint32(12, 0xFFFFFFFF);
+    expect(extractTtcFace(data, 0), isNull);
   });
 
   test('TTC 中表数据越界时拒绝提取', () {

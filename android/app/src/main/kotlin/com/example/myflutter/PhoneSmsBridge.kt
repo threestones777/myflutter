@@ -48,7 +48,12 @@ internal object PhoneSmsBridge {
     private fun granted(context: Context, permission: String): Boolean =
         context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    fun callLogPage(context: Context, offset: Int, limit: Int): Map<String, Any> {
+    fun callLogPage(
+        context: Context,
+        offset: Int,
+        limit: Int,
+        missedOnly: Boolean,
+    ): Map<String, Any> {
         val entries = mutableListOf<Map<String, Any?>>()
         var total = 0
         val cursor = try {
@@ -63,14 +68,20 @@ internal object PhoneSmsBridge {
                 ),
                 null,
                 null,
-                "${CallLog.Calls.DATE} DESC",
+                "${CallLog.Calls.DATE} DESC, ${CallLog.Calls._ID} DESC",
             )
         } catch (error: Exception) {
             Log.w(TAG, "Could not query the call log", error)
+            if (missedOnly) throw error
             null
         }
         cursor?.use { rows ->
             while (rows.moveToNext()) {
+                // 在统计、分页前逐条判断，不依赖厂商通话记录提供程序支持筛选。
+                val type = rows.getInt(4)
+                if (missedOnly && type != CallLog.Calls.MISSED_TYPE &&
+                    type != CallLog.Calls.REJECTED_TYPE && type != CallLog.Calls.BLOCKED_TYPE
+                ) continue
                 val number = rows.getString(1)?.trim().orEmpty()
                 if (number.isEmpty()) continue
                 val index = total
@@ -82,12 +93,13 @@ internal object PhoneSmsBridge {
                         "number" to number,
                         "date" to rows.getLong(2),
                         "duration" to rows.getLong(3),
-                        "type" to rows.getInt(4),
+                        "type" to type,
                     ),
                 )
             }
         }
         return mapOf(
+            "missedOnly" to missedOnly,
             "entries" to entries,
             "hasMore" to (offset + entries.size < total),
             "total" to total,
@@ -104,13 +116,17 @@ internal object PhoneSmsBridge {
 
     fun deleteConversation(context: Context, threadId: Long) {
         val addresses = threadAddresses(context, threadId)
-        context.contentResolver.delete(
+        val removed = context.contentResolver.delete(
             Telephony.Sms.CONTENT_URI,
             "${Telephony.Sms.THREAD_ID} = ?",
             arrayOf(threadId.toString()),
         )
+        check(removed > 0) { "No SMS removed" }
         addresses.forEach { SmsNotifications.cancelForAddress(context, it) }
     }
+
+    fun messageThreadId(context: Context, id: Long): Long? =
+        messageTarget(context, id)?.second
 
     fun deleteMessage(context: Context, id: Long) {
         val target = messageTarget(context, id)

@@ -8,12 +8,14 @@ class SheetFrame extends StatelessWidget {
   const SheetFrame({
     super.key,
     required this.title,
-    required this.description,
+    this.description,
+    this.trailing,
     required this.child,
   });
 
   final String title;
-  final String description;
+  final String? description;
+  final Widget? trailing;
   final Widget child;
 
   @override
@@ -67,25 +69,36 @@ class SheetFrame extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Text(
-                            title,
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.2,
-                              color: palette.text,
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  title,
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.2,
+                                    color: palette.text,
+                                  ),
+                                ),
+                              ),
+                              ?trailing,
+                            ],
                           ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2, bottom: 12),
-                            child: Text(
-                              description,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: palette.mutedText,
+                          if (description case final text?)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: 2,
+                                bottom: 12,
+                              ),
+                              child: Text(
+                                text,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: palette.mutedText,
+                                ),
                               ),
                             ),
-                          ),
                         ],
                       ),
                     ),

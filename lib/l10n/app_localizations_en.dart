@@ -45,9 +45,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeModeTitle => 'Display mode';
 
   @override
-  String get themeAuto => 'Auto';
-
-  @override
   String get themeDay => 'Day';
 
   @override
@@ -60,11 +57,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeNightThemes => 'Night themes';
 
   @override
-  String themeActiveAutoSubtitle(Object mode) {
-    return 'All themes · Following system (active: $mode)';
-  }
-
-  @override
   String get themeActiveDaySubtitle => 'Day theme · Active';
 
   @override
@@ -74,10 +66,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String themeApplied(Object group, Object name) {
     return 'Applied “$name” · $group';
   }
-
-  @override
-  String get themeModeAutoToast =>
-      'Showing all themes, following system appearance';
 
   @override
   String get themeModeDayToast => 'Showing day themes only';
@@ -125,10 +113,252 @@ class AppLocalizationsEn extends AppLocalizations {
       'Themes only change colors and wallpaper, not layout, font size, or icon meaning; tap a color value to copy it.';
 
   @override
+  String get meituanBike => 'Meituan Bike';
+
+  @override
+  String get helloBike => 'Hello Bike';
+
+  @override
+  String get meituanBikeUnavailable =>
+      'Can’t open Meituan Bike. Install or update Meituan.';
+
+  @override
+  String get helloBikeUnavailable =>
+      'Can’t open Hello Bike. Install or update Hello.';
+
+  @override
+  String get quickNotes => 'Quick notes';
+
+  @override
+  String notesCountShort(Object count) {
+    return '$count';
+  }
+
+  @override
+  String get notesAll => 'View all';
+
+  @override
+  String get notesQuickHint => 'Capture an idea or task';
+
+  @override
+  String get notesNew => 'New note';
+
+  @override
+  String get notesEdit => 'Edit note';
+
+  @override
+  String get notesLocked => 'Locked note';
+
+  @override
+  String get notesSetPassword => 'Set password';
+
+  @override
+  String get notesChangePassword => 'Change password';
+
+  @override
+  String get notesRemovePassword => 'Remove password';
+
+  @override
+  String get notesUnlock => 'Unlock';
+
+  @override
+  String get notesUnlockTitle => 'Unlock note';
+
+  @override
+  String get notesLockNow => 'Lock now';
+
+  @override
+  String get notesPassword => 'Note password';
+
+  @override
+  String get notesPasswordCurrent => 'Current password';
+
+  @override
+  String get notesPasswordNew => 'New password';
+
+  @override
+  String get notesPasswordRequired => 'Enter a password';
+
+  @override
+  String get notesPasswordIncorrect => 'Incorrect password or damaged note.';
+
+  @override
+  String get notesPasswordNotice =>
+      'The title stays visible. Use at least 8 characters. If you forget the password, the note’s contents can’t be recovered.';
+
+  @override
+  String get notesRemovePasswordNotice =>
+      'Anyone with access to this app will be able to read and edit this note.';
+
+  @override
+  String get notesUnlockFailed => 'Could not unlock this note. Try again.';
+
+  @override
+  String get notesRestoreProtected =>
+      'Kept locked notes on this device and skipped their older, unencrypted copies.';
+
+  @override
+  String get notesActive => 'Notes';
+
+  @override
+  String get notesArchive => 'Archive';
+
+  @override
+  String get notesArchived => 'Archived';
+
+  @override
+  String get notesUnarchive => 'Unarchive';
+
+  @override
+  String get notesTrash => 'Trash';
+
+  @override
+  String get notesToTrash => 'Move to trash';
+
+  @override
+  String get notesTrashed => 'Moved to trash';
+
+  @override
+  String get notesRestore => 'Restore';
+
+  @override
+  String get notesRestored => 'Note restored';
+
+  @override
+  String get notesPurge => 'Delete forever';
+
+  @override
+  String get notesConfirmPurge => 'Delete this note forever?';
+
+  @override
+  String get notesPurgeHint => 'This action cannot be undone.';
+
+  @override
+  String get notesPin => 'Pin';
+
+  @override
+  String get notesUnpin => 'Unpin';
+
+  @override
+  String get notesColor => 'Color label';
+
+  @override
+  String get notesNone => 'No label';
+
+  @override
+  String get notesRed => 'Coral';
+
+  @override
+  String get notesYellow => 'Amber';
+
+  @override
+  String get notesGreen => 'Mint';
+
+  @override
+  String get notesBlue => 'Blue';
+
+  @override
+  String get notesPurple => 'Lilac';
+
+  @override
+  String get notesSearch => 'Search titles or text';
+
+  @override
+  String get notesNoMatch => 'No matching notes here';
+
+  @override
+  String get notesEmpty => 'No notes yet';
+
+  @override
+  String get notesEmptyArchive => 'No archived notes';
+
+  @override
+  String get notesEmptyTrash => 'Trash is empty';
+
+  @override
+  String get notesTitle => 'Title';
+
+  @override
+  String get notesUntitled => 'Untitled';
+
+  @override
+  String get notesText => 'Text';
+
+  @override
+  String get notesChecklist => 'Checklist';
+
+  @override
+  String get notesAddTask => 'Add task';
+
+  @override
+  String get notesTaskHint => 'Task';
+
+  @override
+  String get notesRemoveTask => 'Remove task';
+
+  @override
+  String get notesHint => 'Write a note…';
+
+  @override
+  String get notesMarkdownHint => 'Write in Markdown and tap Preview';
+
+  @override
+  String get notesPreview => 'Preview';
+
+  @override
+  String get notesSource => 'Edit source';
+
+  @override
+  String get notesDetails => 'Note details';
+
+  @override
+  String get notesCreated => 'Created';
+
+  @override
+  String get notesModified => 'Modified';
+
+  @override
+  String get notesAutoSaved => 'Saved';
+
+  @override
+  String get notesSaving => 'Saving…';
+
+  @override
+  String get notesSaveFailed => 'Could not save. Try again.';
+
+  @override
+  String get notesLoadFailed => 'Could not load notes';
+
+  @override
+  String get notesUnreadable =>
+      'Some notes could not be read. The original files were kept.';
+
+  @override
+  String get notesRetry => 'Retry';
+
+  @override
+  String get notesDiscard => 'Discard changes';
+
+  @override
+  String get notesKeepEditing => 'Keep editing';
+
+  @override
+  String get notesUnsaved => 'Leaving now will discard unsaved changes.';
+
+  @override
+  String get notesActions => 'More actions';
+
+  @override
+  String get notesDone => 'Done';
+
+  @override
   String get settings => 'Settings';
 
   @override
-  String get settingsSheetHint => 'Language, theme and exit';
+  String get settingsSheetHint => 'Language, theme and backups';
+
+  @override
+  String get backupMenuTitle => 'Backup & restore';
 
   @override
   String get exitApp => 'Exit';
@@ -489,9 +719,194 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String splashCountdown(Object days) {
-    return '$days day(s) to New Year';
+  String get dataSet => 'Set data plan';
+
+  @override
+  String get dataTitle => 'Mobile data';
+
+  @override
+  String get usageTitle => 'Daily data usage';
+
+  @override
+  String usageMonthTotal(String amount) {
+    return '$amount used this month';
   }
+
+  @override
+  String get dataCalculated => 'Automatic';
+
+  @override
+  String get dataGrantBalance => 'Allow usage access';
+
+  @override
+  String get usageToday => 'Today';
+
+  @override
+  String get usageDownload => 'Download';
+
+  @override
+  String get usageUpload => 'Upload';
+
+  @override
+  String get usageSource => 'All SIMs on this device · Wi-Fi excluded';
+
+  @override
+  String get usageGrantInfo =>
+      'Allow usage access for this app to see daily mobile data use this month.';
+
+  @override
+  String get usageGrant => 'Open settings';
+
+  @override
+  String get usageUnavailable =>
+      'Daily data usage is unavailable on this device.';
+
+  @override
+  String get usageFailed => 'Could not load mobile data usage.';
+
+  @override
+  String get usageRetry => 'Retry';
+
+  @override
+  String get usageSettingsFailed =>
+      'Could not open settings. Search for Usage access in system settings.';
+
+  @override
+  String get dataTotal => 'Total data';
+
+  @override
+  String get dataLeft => 'Data left';
+
+  @override
+  String dataRemaining(String amount) {
+    return '$amount GB left';
+  }
+
+  @override
+  String get dataInvalid =>
+      'Enter a positive total and a balance between zero and the total, with up to three decimal places.';
+
+  @override
+  String get dataSave => 'Save';
+
+  @override
+  String get dataClear => 'Clear data';
+
+  @override
+  String get dataSaveFailed => 'Could not update data. Please try again.';
+
+  @override
+  String get holidayNewYear => 'New Year';
+
+  @override
+  String get holidaySpringFestival => 'Spring Festival';
+
+  @override
+  String get holidayQingming => 'Qingming';
+
+  @override
+  String get holidayLabourDay => 'Labour Day';
+
+  @override
+  String get holidayDragonBoat => 'Dragon Boat Festival';
+
+  @override
+  String get holidayMidAutumn => 'Mid-Autumn Festival';
+
+  @override
+  String get holidayNationalDay => 'National Day';
+
+  @override
+  String holidayCountdown(int days, String holiday) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days to $holiday',
+      one: '1 day to $holiday',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String holidayToday(Object holiday) {
+    return 'Today is $holiday';
+  }
+
+  @override
+  String holidayUnderway(Object holiday) {
+    return '$holiday holiday';
+  }
+
+  @override
+  String get holidayCombined => 'Mid-Autumn & National Day';
+
+  @override
+  String get holidayListTitle => 'Public holidays';
+
+  @override
+  String holidayYear(int year) {
+    return '$year';
+  }
+
+  @override
+  String get holidayPreviousYear => 'Previous year';
+
+  @override
+  String get holidayNextYear => 'Next year';
+
+  @override
+  String get holidayCurrentYear => 'This year';
+
+  @override
+  String holidayDaysUntil(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'In $days days',
+      one: 'In 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String holidayDaysPast(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days ago',
+      one: '1 day ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get holidayOngoing => 'In progress';
+
+  @override
+  String get holidayIsToday => 'Today';
+
+  @override
+  String holidayBreakLength(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days off',
+      one: '1 day off',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String holidayMakeup(String dates) {
+    return 'Work on $dates';
+  }
+
+  @override
+  String get holidayNoMakeup => 'No make-up workdays';
+
+  @override
+  String get holidayDatesOnly =>
+      'Festival dates only. Schedule unavailable for this year.';
 
   @override
   String get networkControl => 'Network control';
@@ -613,7 +1028,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get novelShelfEmpty =>
-      'No imported txt novels yet. Tap the button below to import one.';
+      'Import TXT, EPUB, PDF or DOCX files from your device.';
+
+  @override
+  String get novelExpandImage => 'Zoom image';
+
+  @override
+  String get novelExpandTable => 'View full table';
+
+  @override
+  String get novelPdfOriginal => 'Original';
+
+  @override
+  String get novelPdfReflow => 'Reading mode';
+
+  @override
+  String novelPdfPage(int page) {
+    return 'Page $page';
+  }
+
+  @override
+  String get novelPdfNoText =>
+      'No extractable text on this page. Switch to the original to view it.';
+
+  @override
+  String get novelPdfPrev => 'Previous page';
+
+  @override
+  String get novelPdfNext => 'Next page';
+
+  @override
+  String get novelPdfSlider => 'Drag to change page';
+
+  @override
+  String get novelInvalidFile =>
+      'This file has an invalid format, is encrypted or is damaged.';
+
+  @override
+  String novelImportPartial(Object count, Object failed) {
+    return 'Imported $count books. Could not read $failed files.';
+  }
 
   @override
   String get novelStartReading => 'Start reading';
@@ -680,7 +1134,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get novelFont => 'Font';
 
   @override
-  String get novelFontDefault => 'Default';
+  String get novelFontDefault => 'System default';
+
+  @override
+  String get novelFontImport => 'Import font';
+
+  @override
+  String get novelFontInvalid =>
+      'Choose a Chinese font in TTF, OTF or TTC format (up to 64 MB).';
+
+  @override
+  String get novelFontUnavailable =>
+      'Unable to load this font. Choose another font.';
 
   @override
   String get novelAppearance => 'Appearance';
@@ -798,6 +1263,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSmsCallLog => 'Recents';
+
+  @override
+  String get phoneSmsCallFilter => 'Filter calls';
+
+  @override
+  String get phoneSmsAllCalls => 'All';
+
+  @override
+  String get phoneSmsNoMissedCalls => 'No missed calls.';
 
   @override
   String get phoneSmsCallBack => 'Call back';
@@ -1013,6 +1487,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneSmsCodeCopied => 'Verification code copied';
 
   @override
+  String get phoneSmsVerificationMessage => 'Verification message';
+
+  @override
+  String get phoneSmsVerificationCode => 'Verification code';
+
+  @override
+  String get phoneSmsCopyCode => 'Copy code';
+
+  @override
+  String get phoneSmsShowOriginal => 'Show original';
+
+  @override
+  String get phoneSmsShowCard => 'Show card';
+
+  @override
+  String get phoneSmsUpdateContact => 'Add to existing contact';
+
+  @override
+  String get phoneSmsAddToBlacklist => 'Add to blocklist';
+
+  @override
+  String get phoneSmsRemoveFromBlacklist => 'Remove from blocklist';
+
+  @override
+  String get phoneSmsBlockInactive =>
+      'Added to the blocklist. Turn on SMS blocking in spam settings.';
+
+  @override
+  String phoneSmsDeleteThreadWarning(String address) {
+    return 'Delete all messages with $address? This cannot be undone.';
+  }
+
+  @override
   String get phoneSmsCopyNumber => 'Copy number';
 
   @override
@@ -1115,5 +1622,306 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String contactsCountShort(Object count) {
     return '$count contacts';
+  }
+
+  @override
+  String get backupSecurityTitle => 'Backup security';
+
+  @override
+  String get backupSecurityNotice =>
+      'You’ll need your password on a new device or after reinstalling. Keep it safe. Encrypted backups can’t be recovered without it.';
+
+  @override
+  String get backupSecurityEncryption => 'Encrypt backup files';
+
+  @override
+  String get backupSecurityRemember =>
+      'Remember backup password on this device';
+
+  @override
+  String get backupSecurityRemembered => 'Saved';
+
+  @override
+  String get backupSecurityNotRemembered => 'Not saved';
+
+  @override
+  String get backupSecuritySet => 'Set backup password';
+
+  @override
+  String get backupSecurityChange => 'Change backup password';
+
+  @override
+  String get backupSecurityChangeNotice =>
+      'The new password applies only to future backups. Keep your old password to restore earlier backups.';
+
+  @override
+  String get backupSecurityForget => 'Forget saved password';
+
+  @override
+  String get backupSecurityForgetNotice =>
+      'You’ll need to enter the original password to restore encrypted backups. Make sure you have it saved elsewhere.';
+
+  @override
+  String get backupSecurityDisable => 'Turn off backup encryption';
+
+  @override
+  String get backupSecurityDisableNotice =>
+      'Anyone with the exported file will be able to read its contents. Only encrypted files can be uploaded to Nutstore.';
+
+  @override
+  String get backupSecurityUnlock => 'Unlock backup';
+
+  @override
+  String get backupSecurityUnlockNotice =>
+      'Enter the password you used to create this backup.';
+
+  @override
+  String get backupSecurityPassword => 'Backup password';
+
+  @override
+  String get backupSecurityRepeat => 'Confirm password';
+
+  @override
+  String get backupSecurityMinLength => 'Use at least 8 characters';
+
+  @override
+  String get backupSecurityMismatch => 'Passwords don’t match';
+
+  @override
+  String get backupSecurityRequired => 'Enter your backup password';
+
+  @override
+  String get backupSecurityIncorrect =>
+      'The password is incorrect or the backup is damaged. Try again.';
+
+  @override
+  String get backupSecurityShow => 'Show password';
+
+  @override
+  String get backupSecurityHide => 'Hide password';
+
+  @override
+  String get backupExport => 'Export';
+
+  @override
+  String get backupImport => 'Import';
+
+  @override
+  String get backupExportHint =>
+      'Documents/inTaroAdo\nEncrypted, including trash';
+
+  @override
+  String get backupPlainHint =>
+      'Documents/inTaroAdo\nUnencrypted, including trash';
+
+  @override
+  String get backupEncrypted => 'Encrypted';
+
+  @override
+  String get backupUnencrypted => 'Unencrypted';
+
+  @override
+  String get backupProtectionOn => 'On';
+
+  @override
+  String get backupProtectionOff => 'Off · Local plaintext only';
+
+  @override
+  String get backupSecuritySaved => 'Backup security settings updated';
+
+  @override
+  String get backupKeyFailed =>
+      'Could not save or remove the password. Check your device security settings.';
+
+  @override
+  String get backupKeyNotSaved =>
+      'Done, but this device could not remember the password. Keep it safe.';
+
+  @override
+  String get backupRejected => 'Invalid, damaged or unsupported backup';
+
+  @override
+  String get backupTooLarge => 'Backup contents exceed 64 MiB';
+
+  @override
+  String get backupPickFile => 'Choose a backup file';
+
+  @override
+  String get backupConverting => 'Encrypting backup…';
+
+  @override
+  String get backupConvert => 'Save encrypted copy';
+
+  @override
+  String get backupConverted =>
+      'Encrypted copy saved. The original is still unencrypted.';
+
+  @override
+  String get backupConvertUpload =>
+      'The latest backup is unencrypted. Save and sync an encrypted copy to Nutstore? The original will be kept.';
+
+  @override
+  String get backupEncryptedOnly =>
+      'Saved locally without encryption. Nothing uploaded to Nutstore.';
+
+  @override
+  String get backupSyncedCopy =>
+      'Encrypted copy synced. The original is still unencrypted.';
+
+  @override
+  String get backupCloudSyncFailed =>
+      'Sync failed. Check your Nutstore settings and connection.';
+
+  @override
+  String get backupNoRecords => 'No saved backups';
+
+  @override
+  String backupLatestRecord(String time) {
+    return 'Latest: $time';
+  }
+
+  @override
+  String get backupImportHint => 'Select a saved backup to restore';
+
+  @override
+  String get backupLatestBadge => 'Latest';
+
+  @override
+  String get backupExporting => 'Exporting…';
+
+  @override
+  String backupExportSuccess(String name) {
+    return 'Exported: $name';
+  }
+
+  @override
+  String backupExportFailed(String error) {
+    return 'Export failed: $error';
+  }
+
+  @override
+  String get backupImporting => 'Restoring…';
+
+  @override
+  String backupImportSuccess(String name) {
+    return 'Restored: $name';
+  }
+
+  @override
+  String get backupNotesRestored => 'Backup restored';
+
+  @override
+  String backupImportFailed(String error) {
+    return 'Import failed: $error';
+  }
+
+  @override
+  String backupRestoreConfirm(String time) {
+    return 'Restore the backup from $time? This replaces your settings and matching notes with the saved versions. Other local notes are kept.';
+  }
+
+  @override
+  String get backupConfirm => 'Restore';
+
+  @override
+  String get backupPartialWarning =>
+      'Some data could not be restored; check permissions.';
+
+  @override
+  String get backupStorageUnavailable =>
+      'Backup storage is unavailable on this device';
+
+  @override
+  String get cloudSync => 'Nutstore';
+
+  @override
+  String get cloudNotConfigured => 'Not configured';
+
+  @override
+  String cloudConfigured(String user) {
+    return 'Connected: $user';
+  }
+
+  @override
+  String get cloudAutoUploadOn => 'Auto-upload on';
+
+  @override
+  String get cloudAutoUploadOff => 'Auto-upload off';
+
+  @override
+  String get cloudServerLabel => 'Server URL';
+
+  @override
+  String get cloudDirLabel => 'Remote folder';
+
+  @override
+  String get cloudUserLabel => 'Account (email)';
+
+  @override
+  String get cloudPasswordLabel => 'App password';
+
+  @override
+  String get cloudPasswordHint =>
+      'Generate in Nutstore Account → Security → Third-party apps, not your login password';
+
+  @override
+  String get cloudAutoUpload => 'Auto-upload to Nutstore after export';
+
+  @override
+  String get cloudTest => 'Test connection';
+
+  @override
+  String get cloudTesting => 'Connecting…';
+
+  @override
+  String get cloudTestOk => 'Nutstore connection OK';
+
+  @override
+  String get cloudSaved => 'Nutstore settings saved';
+
+  @override
+  String get cloudSyncNow => 'Sync latest backup to Nutstore';
+
+  @override
+  String get cloudSynced => 'Latest backup synced to Nutstore';
+
+  @override
+  String get cloudNoLocalBackup => 'No local backup yet; export first';
+
+  @override
+  String get cloudTestFailed =>
+      'Connection failed; check URL, account and app password';
+
+  @override
+  String get cloudSave => 'Save';
+
+  @override
+  String get cloudClear => 'Clear';
+
+  @override
+  String get cloudCleared => 'Nutstore config cleared';
+
+  @override
+  String get cloudPrivacyNote =>
+      'Only encrypted backups are uploaded. They include notes, trash, contacts and settings. Keep the original backup password for recovery.';
+
+  @override
+  String get cloudExportedAndUploaded => 'Exported and synced to Nutstore';
+
+  @override
+  String get cloudUploadFailed => 'Exported, but Nutstore sync failed';
+
+  @override
+  String get cloudOnlyBadge => 'Cloud';
+
+  @override
+  String get cloudRequiredFields => 'Enter account and app password';
+
+  @override
+  String get backupDelete => 'Delete';
+
+  @override
+  String backupDeleteFailed(String error) {
+    return 'Delete failed: $error';
   }
 }

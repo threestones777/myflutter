@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +12,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass.dart';
+import '../widgets/sms_verification_card.dart';
+import 'sms_thread_actions.dart';
 
 class SmsThreadPage extends StatefulWidget {
   const SmsThreadPage({
@@ -20,11 +21,13 @@ class SmsThreadPage extends StatefulWidget {
     this.threadId,
     required this.address,
     this.contactName,
+    this.autofocus = false,
   });
 
   final int? threadId;
   final String address;
   final String? contactName;
+  final bool autofocus;
 
   @override
   State<SmsThreadPage> createState() => _SmsThreadPageState();
@@ -35,18 +38,32 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
 
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  Key _toolbarKey = UniqueKey();
   List<SmsMessage> _messages = [];
   String? _contactName;
+  bool _loadingContact = false;
   PhoneAttribution? _attribution;
   bool _loading = false;
   bool _sending = false;
+  bool _deletingThread = false;
+  final _originals = <SmsMessage>{};
   int? _selectedIndex;
+
+  @override
+  void reassemble() {
+    super.reassemble();
+    // 热重载时单独重建顶栏，避免旧的操作区残留并阻断点击，保留正文和输入框。
+    _toolbarKey = UniqueKey();
+  }
 
   @override
   void initState() {
     super.initState();
     _contactName = widget.contactName;
-    unawaited(_loadContactName());
+    if (widget.address.isNotEmpty) {
+      _loadingContact = true;
+      unawaited(_loadContactName());
+    }
     unawaited(_loadAttribution());
     final threadId = widget.threadId;
     if (threadId != null) {
@@ -55,18 +72,22 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
     }
   }
 
-  Future<void> _loadContactName() async {
-    if (widget.address.isEmpty) return;
+  Future<void> _loadContactName({bool afterSave = false}) async {
+    String? name = _contactName;
     try {
       final names = await _service.getContactNames([widget.address]);
-      final name = names[widget.address];
-      if (!mounted || name == null || name == _contactName) return;
-      setState(() => _contactName = name);
+      // 初次查询可沿用入口传来的姓名。编辑后原号码可能已从联系人移除。
+      name = names[widget.address] ?? (afterSave ? null : widget.contactName);
     } on PlatformException {
-      // Keep showing the number.
+      // 保留已有标题。
     } on MissingPluginException {
-      // Keep showing the number.
+      // 当前平台没有通讯录服务。
     }
+    if (!mounted) return;
+    setState(() {
+      _contactName = name;
+      _loadingContact = false;
+    });
   }
 
   Future<void> _loadAttribution() async {
@@ -122,7 +143,7 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
 
   Future<void> _send() async {
     final text = _input.text.trim();
-    if (text.isEmpty || _sending) return;
+    if (text.isEmpty || _sending || _deletingThread) return;
     final l10n = AppLocalizations.of(context);
     setState(() => _sending = true);
     try {
@@ -160,47 +181,54 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
     _showSnack(l10n.phoneSmsMessageCopied);
   }
 
+  Future<void> _deleteThread() async {
+    if (_deletingThread || _sending || _messages.isEmpty) return;
+    final saved = _messages.where((m) => m.id >= 0).lastOrNull;
+    if (widget.threadId == null && saved == null) return;
+    final confirmed = await confirmSmsDeletion(
+      context,
+      conversation: true,
+      address: widget.address,
+    );
+    if (!confirmed || !mounted) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _deletingThread = true);
+    try {
+      // 新建会话没有 threadId，只通过已保存的短信 ID 获取，避免按号码猜测。
+      final threadId =
+          widget.threadId ?? await _service.getMessageThreadId(saved!.id);
+      if (!mounted) return;
+      if (threadId == null || threadId < 0) {
+        _showSnack(l10n.phoneSmsDeleteFailed);
+        return;
+      }
+      await _service.deleteConversation(threadId);
+      if (!mounted) return;
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+      if (Navigator.canPop(context)) {
+        Navigator.of(context).pop();
+      } else {
+        setState(() {
+          _messages.clear();
+          _originals.clear();
+          _selectedIndex = null;
+        });
+      }
+    } on PlatformException {
+      if (mounted) _showSnack(l10n.phoneSmsDeleteFailed);
+    } on MissingPluginException {
+      if (mounted) _showSnack(l10n.phoneSmsDeleteFailed);
+    } finally {
+      if (mounted) setState(() => _deletingThread = false);
+    }
+  }
+
   Future<void> _deleteMessage(int index) async {
     if (index < 0 || index >= _messages.length) return;
     final l10n = AppLocalizations.of(context);
-    final palette = AppPalette.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: palette.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(
-          l10n.phoneSmsDeleteMessageTitle,
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: palette.text,
-          ),
-        ),
-        content: Text(
-          l10n.phoneSmsDeleteMessageConfirm,
-          style: TextStyle(fontSize: 15, color: palette.text),
-        ),
-        actions: [
-          TextButton(
-            key: const ValueKey('message-delete-cancel'),
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            key: const ValueKey('message-delete-confirm'),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: palette.solidDanger,
-              foregroundColor: Colors.white,
-            ),
-            child: Text(l10n.phoneSmsDelete),
-          ),
-        ],
-      ),
-    );
+    final confirmed = await confirmSmsDeletion(context, conversation: false);
     if (!mounted) return;
-    if (confirmed != true) {
+    if (!confirmed) {
       setState(() => _selectedIndex = null);
       return;
     }
@@ -214,7 +242,7 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
       await _service.deleteMessage(message.id);
       if (!mounted) return;
       setState(() {
-        _messages.removeAt(index);
+        _originals.remove(_messages.removeAt(index));
         _selectedIndex = null;
       });
     } on PlatformException {
@@ -228,113 +256,176 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
     AppToast.show(context, message);
   }
 
+  void _goBack() {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent || route.isFirst) return;
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: palette.onBackdrop,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        titleSpacing: 8,
-        leading: BackButton(color: palette.onBackdrop),
-        flexibleSpace: ClipRect(
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [palette.glassHighlight, palette.glassFill],
-                ),
+    final name = _contactName?.trim() ?? '';
+    final number = widget.address;
+    final location = _attribution?.label.trim() ?? '';
+    final showNumber = name.isNotEmpty && number.isNotEmpty && name != number;
+    final hasDetails = showNumber || location.isNotEmpty;
+    final textScale = MediaQuery.textScalerOf(context);
+    final titleHeight =
+        textScale.scale(19) * 1.2 +
+        (hasDetails ? textScale.scale(13) * 1.25 + 4 : 0);
+    final lightMain =
+        ThemeData.estimateBrightnessForColor(palette.main) == Brightness.light;
+    final header = palette.isDark
+        ? palette.heroEnd
+        : Color.lerp(palette.surface, palette.main, lightMain ? 0.72 : 0.3)!;
+    final ink = palette.isDark
+        ? palette.onMain
+        : Color.lerp(palette.main, Colors.black, 0.74)!;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        GlassBackdrop(palette: palette),
+        Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            key: _toolbarKey,
+            systemOverlayStyle: AppPalette.overlayFor(header),
+            backgroundColor: Colors.transparent,
+            foregroundColor: ink,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            toolbarHeight: (titleHeight + 24).clamp(64.0, double.infinity),
+            centerTitle: false,
+            titleSpacing: 4,
+            actions: [
+              SmsThreadActions(
+                address: number,
+                contactName: name,
+                loadingContact: _loadingContact,
+                onContactSaved: () => _loadContactName(afterSave: true),
+                onDelete:
+                    !_sending &&
+                        !_deletingThread &&
+                        _messages.isNotEmpty &&
+                        (widget.threadId != null ||
+                            _messages.any((m) => m.id >= 0))
+                    ? _deleteThread
+                    : null,
               ),
-            ),
-          ),
-        ),
-        title: _buildHeaderTitle(l10n, palette),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: palette.glassBorder),
-        ),
-      ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          GlassBackdrop(palette: palette),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: EdgeInsets.only(
-                top: MediaQuery.paddingOf(context).top + kToolbarHeight + 1,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: Column(
-                    children: [
-                      Expanded(child: _buildMessages(l10n)),
-                      _buildComposer(l10n),
-                    ],
+            ],
+            leadingWidth: 64,
+            // 保持圆形底色大小，整个左侧区域都能点击返回。
+            leading: Stack(
+              fit: StackFit.expand,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(
+                        alpha: palette.isDark ? 0.10 : 0.36,
+                      ),
+                    ),
                   ),
                 ),
+                BackButton(
+                  key: const ValueKey('thread-back'),
+                  onPressed: _goBack,
+                  color: ink,
+                  style: IconButton.styleFrom(iconSize: 21),
+                ),
+              ],
+            ),
+            flexibleSpace: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(24),
+                ),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [header, Color.lerp(header, palette.surface, 0.38)!],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: palette.glassShadow.withValues(alpha: 0.12),
+                    blurRadius: 16,
+                    offset: const Offset(0, 5),
+                    spreadRadius: -5,
+                  ),
+                ],
+              ),
+              child: const SizedBox.expand(),
+            ),
+            title: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    name.isNotEmpty
+                        ? name
+                        : number.isEmpty
+                        ? '—'
+                        : number,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                      color: ink,
+                    ),
+                  ),
+                ),
+                if (hasDetails) ...[
+                  const SizedBox(height: 4),
+                  DefaultTextStyle(
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      height: 1.25,
+                      color: ink.withValues(alpha: 0.82),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (showNumber) Text(number),
+                          if (showNumber && location.isNotEmpty)
+                            const Text('  ·  '),
+                          if (location.isNotEmpty) Text(location),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          body: SafeArea(
+            top: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  children: [
+                    Expanded(child: _buildMessages(l10n)),
+                    _buildComposer(l10n),
+                  ],
+                ),
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeaderTitle(AppLocalizations l10n, AppPalette palette) {
-    final name = _contactName;
-    final address = widget.address;
-    final title = name ?? (address.isEmpty ? '—' : address);
-    final numberStyle = TextStyle(
-      fontSize: 11.5,
-      height: 1.2,
-      color: palette.onBackdrop.withValues(alpha: 0.76),
-    );
-    final attribution = _attribution;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Flexible(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.2,
-              fontWeight: FontWeight.w600,
-              color: palette.onBackdrop,
-            ),
-          ),
         ),
-        if (name != null && address.isNotEmpty) ...[
-          const SizedBox(width: 6),
-          Text(address, maxLines: 1, style: numberStyle),
-        ],
-        if (attribution != null && attribution.label.isNotEmpty) ...[
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              attribution.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: numberStyle,
-            ),
-          ),
-        ],
       ],
     );
   }
@@ -386,6 +477,11 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
                 ),
               _MessageBubble(
                 message: message,
+                showOriginal: _originals.contains(message),
+                onToggleOriginal: () => setState(() {
+                  if (!_originals.remove(message)) _originals.add(message);
+                  _selectedIndex = null;
+                }),
                 selected: _selectedIndex == index,
                 onLongPress: () => setState(() {
                   _selectedIndex = _selectedIndex == index ? null : index;
@@ -421,131 +517,77 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
 
   Widget _buildComposer(AppLocalizations l10n) {
     final palette = AppPalette.of(context);
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                palette.glassHighlight.withValues(
-                  alpha: palette.isDark ? 0.82 : 0.86,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+      child: GlassSurface(
+        key: const ValueKey('thread-composer'),
+        borderRadius: 28,
+        padding: const EdgeInsets.fromLTRB(18, 4, 4, 4),
+        borderColor: palette.main.withValues(
+          alpha: palette.isDark ? 0.55 : 0.30,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: TextField(
+                key: const ValueKey('thread-input'),
+                controller: _input,
+                autofocus: widget.autofocus,
+                minLines: 1,
+                maxLines: 4,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _send(),
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.4,
+                  color: palette.text,
                 ),
-                palette.glassFill,
-              ],
+                decoration: InputDecoration(
+                  hintText: l10n.phoneSmsMessageHint,
+                  hintStyle: TextStyle(color: palette.mutedText),
+                  border: InputBorder.none,
+                  filled: false,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 13),
+                ),
+              ),
             ),
-            border: Border(top: BorderSide(color: palette.glassBorder)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: GlassSurface(
-                    borderRadius: 22,
-                    blur: 0,
-                    shadow: false,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: TextField(
-                      key: const ValueKey('thread-input'),
-                      controller: _input,
-                      minLines: 1,
-                      maxLines: 4,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      style: TextStyle(fontSize: 14.5, color: palette.text),
-                      decoration: InputDecoration(
-                        hintText: l10n.phoneSmsMessageHint,
-                        hintStyle: TextStyle(
-                          fontSize: 14,
-                          color: palette.mutedText,
-                        ),
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 12,
-                        ),
-                      ),
+            const SizedBox(width: 8),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _input,
+              builder: (context, value, _) {
+                final ready =
+                    value.text.trim().isNotEmpty &&
+                    !_sending &&
+                    !_deletingThread;
+                return IconButton(
+                  key: const ValueKey('thread-send'),
+                  tooltip: l10n.phoneSmsSend,
+                  onPressed: ready ? _send : null,
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size.square(42),
+                    backgroundColor: palette.main,
+                    foregroundColor: palette.onMain,
+                    disabledBackgroundColor: palette.main.withValues(
+                      alpha: 0.16,
                     ),
+                    disabledForegroundColor: palette.textSecondary,
+                    shape: const CircleBorder(),
                   ),
-                ),
-                const SizedBox(width: 10),
-                ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: _input,
-                  builder: (context, value, _) {
-                    final ready = value.text.trim().isNotEmpty && !_sending;
-                    return Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: ready
-                            ? LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Color.lerp(
-                                    palette.accent,
-                                    Colors.white,
-                                    0.28,
-                                  )!,
-                                  palette.accent,
-                                ],
-                              )
-                            : null,
-                        color: ready ? null : palette.tint,
-                        border: Border.all(
-                          color: ready
-                              ? Colors.white.withValues(
-                                  alpha: palette.isDark ? 0.28 : 0.5,
-                                )
-                              : palette.glassBorder,
-                        ),
-                        boxShadow: ready
-                            ? [
-                                BoxShadow(
-                                  color: palette.glassShadow,
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ]
-                            : null,
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: InkWell(
-                          key: const ValueKey('thread-send'),
-                          customBorder: const CircleBorder(),
-                          onTap: _sending ? null : _send,
-                          child: SizedBox(
-                            width: 40,
-                            height: 40,
-                            child: _sending
-                                ? Padding(
-                                    padding: const EdgeInsets.all(11),
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.2,
-                                      color: palette.textSecondary,
-                                    ),
-                                  )
-                                : Icon(
-                                    Icons.send_outlined,
-                                    size: 20,
-                                    color: ready
-                                        ? palette.onAccent
-                                        : palette.textSecondary,
-                                  ),
+                  icon: _sending
+                      ? SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: palette.textSecondary,
                           ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
+                        )
+                      : const Icon(Icons.send_rounded, size: 20),
+                );
+              },
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -555,6 +597,8 @@ class _SmsThreadPageState extends State<SmsThreadPage> {
 class _MessageBubble extends StatefulWidget {
   const _MessageBubble({
     required this.message,
+    required this.showOriginal,
+    required this.onToggleOriginal,
     required this.selected,
     required this.onLongPress,
     required this.onCopy,
@@ -562,6 +606,8 @@ class _MessageBubble extends StatefulWidget {
   });
 
   final SmsMessage message;
+  final bool showOriginal;
+  final VoidCallback onToggleOriginal;
   final bool selected;
   final VoidCallback onLongPress;
   final VoidCallback onCopy;
@@ -622,81 +668,20 @@ class _MessageBubbleState extends State<_MessageBubble> {
     final palette = AppPalette.of(context);
     final message = widget.message;
     final mine = message.type == SmsMessage.typeSent;
-    final bodyStyle = TextStyle(
-      fontSize: 14.5,
-      height: 1.4,
-      color: mine ? palette.onMain : palette.text,
-    );
-    final linkColor = mine ? palette.onMain : palette.accent;
-    final linkStyle = bodyStyle.copyWith(
-      color: linkColor,
-      decoration: TextDecoration.underline,
-      decorationColor: linkColor,
-    );
-    final codeStyle = bodyStyle.copyWith(
-      fontWeight: FontWeight.w700,
-      color: linkColor,
-      decoration: TextDecoration.underline,
-      decorationColor: linkColor,
-      decorationStyle: TextDecorationStyle.dotted,
-    );
-    final spans = <InlineSpan>[];
-    for (final segment in parseSmsBody(message.body)) {
-      switch (segment.kind) {
-        case SmsBodySegmentKind.text:
-          spans.add(TextSpan(text: segment.text, style: bodyStyle));
-        case SmsBodySegmentKind.link:
-          spans.add(
-            TextSpan(
-              text: segment.text,
-              style: linkStyle,
-              recognizer: _tap(() => _openLink(segment.text)),
-            ),
-          );
-        case SmsBodySegmentKind.code:
-          spans.add(
-            TextSpan(
-              text: segment.text,
-              style: codeStyle,
-              recognizer: _tap(() => _copyCode(segment.text)),
-            ),
-          );
-      }
-    }
-    // 长短信要占满整行，短短信仍按内容收缩；可用宽度与列表内边距对齐。
+    final segments = parseSmsBody(message.body);
+    final codes = segments
+        .where((part) => part.kind == SmsBodySegmentKind.code)
+        .map((part) => part.text)
+        .toSet();
+    final canShowCard =
+        message.type == SmsMessage.typeInbox && codes.length == 1;
+    final showCard = canShowCard && !widget.showOriginal;
     final availableWidth =
         MediaQuery.sizeOf(context).width.clamp(0.0, 640.0) - 32;
-    final bubble = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onLongPress: widget.onLongPress,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: availableWidth * 0.78),
-        child: GlassSurface(
-          blur: 0,
-          shadow: false,
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9.5),
-          radiusOverride: BorderRadius.only(
-            topLeft: const Radius.circular(18),
-            topRight: const Radius.circular(18),
-            bottomLeft: Radius.circular(mine ? 18 : 6),
-            bottomRight: Radius.circular(mine ? 6 : 18),
-          ),
-          fillColor: mine
-              ? palette.main.withValues(alpha: 0.84)
-              : palette.glassFill,
-          highlightColor: mine
-              ? Color.lerp(
-                  palette.main,
-                  Colors.white,
-                  0.16,
-                )!.withValues(alpha: 0.78)
-              : palette.glassHighlight,
-          borderColor: mine
-              ? palette.onMain.withValues(alpha: 0.22)
-              : palette.glassBorder,
-          child: Text.rich(TextSpan(children: spans, style: bodyStyle)),
-        ),
-      ),
+    final cardWidth = (availableWidth * 0.9).clamp(0.0, 360.0);
+    final clock = Text(
+      _clock(message.date),
+      style: TextStyle(fontSize: 11, height: 1.2, color: palette.mutedText),
     );
     final actions = AnimatedSize(
       duration: const Duration(milliseconds: 240),
@@ -740,30 +725,147 @@ class _MessageBubbleState extends State<_MessageBubble> {
             ? CrossAxisAlignment.end
             : CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: mine
-                ? MainAxisAlignment.end
-                : MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (mine) actions,
-              Flexible(child: bubble),
-              if (!mine) actions,
-            ],
-          ),
-          const SizedBox(height: 3),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
-              _clock(message.date),
-              style: TextStyle(
-                fontSize: 10,
-                height: 1.2,
-                color: palette.mutedText,
+          if (showCard) ...[
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onLongPress: widget.onLongPress,
+              child: SizedBox(
+                width: cardWidth,
+                child: SmsVerificationCard(
+                  code: codes.single,
+                  body: message.body,
+                  onCopy: () => _copyCode(codes.single),
+                ),
               ),
             ),
-          ),
+            if (widget.selected) actions,
+          ] else
+            Row(
+              mainAxisAlignment: mine
+                  ? MainAxisAlignment.end
+                  : MainAxisAlignment.start,
+              children: [
+                if (mine) actions,
+                Flexible(child: _originalBubble(segments, availableWidth)),
+                if (!mine) actions,
+              ],
+            ),
+          if (canShowCard)
+            SizedBox(
+              width: cardWidth,
+              child: Row(
+                children: [
+                  const SizedBox(width: 4),
+                  clock,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: widget.onToggleOriginal,
+                        style: TextButton.styleFrom(
+                          foregroundColor: palette.link,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          textStyle: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        child: Text(
+                          showCard
+                              ? l10n.phoneSmsShowOriginal
+                              : l10n.phoneSmsShowCard,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 3, 4, 0),
+              child: clock,
+            ),
         ],
+      ),
+    );
+  }
+
+  Widget _originalBubble(List<SmsBodySegment> segments, double availableWidth) {
+    final palette = AppPalette.of(context);
+    final mine = widget.message.type == SmsMessage.typeSent;
+    final bodyStyle = TextStyle(
+      fontSize: 14.5,
+      height: 1.4,
+      color: mine ? palette.onMain : palette.text,
+    );
+    final linkColor = mine ? palette.onMain : palette.accent;
+    final linkStyle = bodyStyle.copyWith(
+      color: linkColor,
+      decoration: TextDecoration.underline,
+      decorationColor: linkColor,
+    );
+    final codeStyle = bodyStyle.copyWith(
+      fontWeight: FontWeight.w700,
+      color: linkColor,
+      decoration: TextDecoration.underline,
+      decorationColor: linkColor,
+      decorationStyle: TextDecorationStyle.dotted,
+    );
+    final spans = <InlineSpan>[];
+    for (final segment in segments) {
+      switch (segment.kind) {
+        case SmsBodySegmentKind.text:
+          spans.add(TextSpan(text: segment.text, style: bodyStyle));
+        case SmsBodySegmentKind.link:
+          spans.add(
+            TextSpan(
+              text: segment.text,
+              style: linkStyle,
+              recognizer: _tap(() => _openLink(segment.text)),
+            ),
+          );
+        case SmsBodySegmentKind.code:
+          spans.add(
+            TextSpan(
+              text: segment.text,
+              style: codeStyle,
+              recognizer: _tap(() => _copyCode(segment.text)),
+            ),
+          );
+      }
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPress: widget.onLongPress,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: availableWidth * 0.78),
+        child: GlassSurface(
+          blur: 0,
+          shadow: false,
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9.5),
+          radiusOverride: BorderRadius.only(
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(mine ? 18 : 6),
+            bottomRight: Radius.circular(mine ? 6 : 18),
+          ),
+          fillColor: mine
+              ? palette.main.withValues(alpha: 0.84)
+              : palette.glassFill,
+          highlightColor: mine
+              ? Color.lerp(
+                  palette.main,
+                  Colors.white,
+                  0.16,
+                )!.withValues(alpha: 0.78)
+              : palette.glassHighlight,
+          borderColor: mine
+              ? palette.onMain.withValues(alpha: 0.22)
+              : palette.glassBorder,
+          child: Text.rich(TextSpan(children: spans, style: bodyStyle)),
+        ),
       ),
     );
   }

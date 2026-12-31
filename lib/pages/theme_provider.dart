@@ -29,13 +29,11 @@ class ThemeProvider extends ChangeNotifier {
   AppPalette get nightPalette =>
       AppPalettes.byId(_nightId) ?? AppPalettes.night.first;
 
-  bool get isAuto => _mode == ThemeMode.system;
+  static ThemeMode _parseMode(String? value) =>
+      value == 'dark' ? ThemeMode.dark : ThemeMode.light;
 
-  static ThemeMode _parseMode(String? value) => switch (value) {
-    'light' => ThemeMode.light,
-    'dark' => ThemeMode.dark,
-    _ => ThemeMode.system,
-  };
+  static String _modeValue(ThemeMode mode) =>
+      mode == ThemeMode.dark ? 'dark' : 'light';
 
   static const _legacyDayIds = {'maldives': 'spring'};
 
@@ -45,16 +43,32 @@ class ThemeProvider extends ChangeNotifier {
     return options.first.id;
   }
 
-  Future<void> setMode(ThemeMode value) async {
-    if (_mode == value) return;
-    _mode = value;
+  /// 从备份恢复主题设置并同步内存状态。
+  Future<void> restore({
+    required String mode,
+    String? dayThemeId,
+    String? nightThemeId,
+  }) async {
+    _mode = _parseMode(mode);
+    _dayId = _parseId(dayThemeId, AppPalettes.day);
+    _nightId = _parseId(nightThemeId, AppPalettes.night);
     notifyListeners();
     try {
-      await _preferences?.setString(_modeKey, switch (value) {
-        ThemeMode.light => 'light',
-        ThemeMode.dark => 'dark',
-        ThemeMode.system => 'system',
-      });
+      await _preferences?.setString(_modeKey, _modeValue(_mode));
+      await _preferences?.setString(_dayKey, _dayId);
+      await _preferences?.setString(_nightKey, _nightId);
+    } on Exception catch (error) {
+      debugPrint('Could not restore the theme: $error');
+    }
+  }
+
+  Future<void> setMode(ThemeMode value) async {
+    final next = value == ThemeMode.dark ? ThemeMode.dark : ThemeMode.light;
+    if (_mode == next) return;
+    _mode = next;
+    notifyListeners();
+    try {
+      await _preferences?.setString(_modeKey, _modeValue(next));
     } on Exception catch (error) {
       debugPrint('Could not save the theme mode: $error');
     }
@@ -63,15 +77,15 @@ class ThemeProvider extends ChangeNotifier {
   Future<void> resetDefaults() async {
     final dayId = AppPalettes.day.first.id;
     final nightId = AppPalettes.night.first.id;
-    if (_mode == ThemeMode.system && _dayId == dayId && _nightId == nightId) {
+    if (_mode == ThemeMode.light && _dayId == dayId && _nightId == nightId) {
       return;
     }
-    _mode = ThemeMode.system;
+    _mode = ThemeMode.light;
     _dayId = dayId;
     _nightId = nightId;
     notifyListeners();
     try {
-      await _preferences?.setString(_modeKey, 'system');
+      await _preferences?.setString(_modeKey, 'light');
       await _preferences?.setString(_dayKey, dayId);
       await _preferences?.setString(_nightKey, nightId);
     } on Exception catch (error) {
@@ -82,16 +96,15 @@ class ThemeProvider extends ChangeNotifier {
   Future<void> selectDayPalette(String id) async {
     final palette = AppPalettes.byId(id);
     if (palette == null || !AppPalettes.day.contains(palette)) return;
-    final changed = _dayId != palette.id || _mode == ThemeMode.dark;
+    final changed = _dayId != palette.id || _mode != ThemeMode.light;
     if (!changed) return;
     _dayId = palette.id;
-    if (_mode == ThemeMode.dark) _mode = ThemeMode.light;
+    // 选择白天主题时直接进入白天模式，避免自动模式下系统为深色时看不到切换效果。
+    _mode = ThemeMode.light;
     notifyListeners();
     try {
       await _preferences?.setString(_dayKey, palette.id);
-      if (_mode == ThemeMode.light) {
-        await _preferences?.setString(_modeKey, 'light');
-      }
+      await _preferences?.setString(_modeKey, 'light');
     } on Exception catch (error) {
       debugPrint('Could not save the day theme: $error');
     }
@@ -100,16 +113,15 @@ class ThemeProvider extends ChangeNotifier {
   Future<void> selectNightPalette(String id) async {
     final palette = AppPalettes.byId(id);
     if (palette == null || !AppPalettes.night.contains(palette)) return;
-    final changed = _nightId != palette.id || _mode == ThemeMode.light;
+    final changed = _nightId != palette.id || _mode != ThemeMode.dark;
     if (!changed) return;
     _nightId = palette.id;
-    if (_mode == ThemeMode.light) _mode = ThemeMode.dark;
+    // 选择夜晚主题时直接进入夜晚模式，与白天主题行为保持一致。
+    _mode = ThemeMode.dark;
     notifyListeners();
     try {
       await _preferences?.setString(_nightKey, palette.id);
-      if (_mode == ThemeMode.dark) {
-        await _preferences?.setString(_modeKey, 'dark');
-      }
+      await _preferences?.setString(_modeKey, 'dark');
     } on Exception catch (error) {
       debugPrint('Could not save the night theme: $error');
     }

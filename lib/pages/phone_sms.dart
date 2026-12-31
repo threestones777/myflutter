@@ -16,6 +16,7 @@ import './contacts.dart';
 import './dial_pad.dart';
 import './network_control.dart';
 import './sms_thread.dart';
+import './sms_thread_actions.dart';
 
 enum _Mode { call, sms }
 
@@ -39,6 +40,9 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
   bool _busyRole = false;
   bool _hasMoreCalls = false;
   bool _loadingMoreCalls = false;
+  bool _missedOnly = false;
+  int _callRevision = 0;
+  int _openRevision = 0;
   bool _selecting = false;
   bool _deletingSelected = false;
   int? _expandedCallId;
@@ -160,12 +164,13 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     if (target.kind == ContactOpenTarget.kindEdit) {
       final id = target.id;
       if (id != null && id > 0) {
-        await _showContactEditor(ContactEditPage(contactId: id));
+        await showContactEditor(context, ContactEditPage(contactId: id));
         if (mounted) unawaited(_refresh());
         return;
       }
     } else if (target.kind == ContactOpenTarget.kindInsert) {
-      await _showContactEditor(
+      await showContactEditor(
+        context,
         ContactEditPage(initialName: target.name, initialPhone: target.phone),
       );
       if (mounted) unawaited(_refresh());
@@ -181,17 +186,8 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     if (mounted) unawaited(_refresh());
   }
 
-  Future<bool?> _showContactEditor(Widget editor) {
-    return showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.42),
-      builder: (_) => editor,
-    );
-  }
-
   Future<void> _openTarget(PhoneSmsOpenTarget target) async {
+    final revision = ++_openRevision;
     final route = ModalRoute.of(context);
     if (route != null && !route.isCurrent) {
       // A pushed page (thread, dial pad, settings…) is on top; return to the
@@ -211,7 +207,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     if (address.isEmpty) return;
     final threadId = target.threadId;
     if (threadId != null && threadId >= 0) {
-      await _openThreadById(threadId: threadId, address: address);
+      await _showThread(threadId: threadId, address: address);
       return;
     }
     var conversations = _conversations;
@@ -224,29 +220,26 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
         // Fall back to the cached list.
       }
     }
-    if (!mounted) return;
+    // 号码查找期间可能又收到新的打开请求，旧结果不能重复打开会话。
+    if (!mounted || revision != _openRevision) return;
     for (final conversation in conversations) {
       if (conversation.address == address) {
         await _openThread(conversation);
         return;
       }
     }
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SmsThreadPage(
-          address: address,
-          contactName: _contactNames[address],
-        ),
-      ),
-    );
-    if (mounted) unawaited(_refresh());
+    await _showThread(address: address);
   }
 
   Future<void> _load() async {
+    final revision = ++_callRevision;
     try {
       final state = await _service.getState();
       final callPage = state.callLogGranted
-          ? await _service.getCallLog(limit: _callPageSize)
+          ? await _service.getCallLog(
+              limit: _callPageSize,
+              missedOnly: _missedOnly,
+            )
           : const CallLogPage(entries: [], hasMore: false, total: 0);
       final calls = callPage.entries;
       final conversations = state.smsGranted
@@ -269,7 +262,9 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
       if (state.contactsGranted) {
         final contactNames = await _fetchContactNames(calls, conversations);
         if (!mounted) return;
-        setState(() => _contactNames = contactNames);
+        if (revision == _callRevision) {
+          setState(() => _contactNames = contactNames);
+        }
       }
       // The splash screen briefly hosts this page under another route and then
       // replaces the whole stack. Only consume pending targets once this
@@ -321,24 +316,41 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     unawaited(_load());
   }
 
-  Future<void> _refresh() async {
-    if (_refreshing || !mounted) return;
-    setState(() => _refreshing = true);
+  Future<void> _refresh({bool? missedOnly}) async {
+    final filter = missedOnly ?? _missedOnly;
+    final switching = filter != _missedOnly;
+    if (!mounted || _loading || (_refreshing && !switching)) return;
+    // 切换分类或刷新后，旧分类的分页结果不能再追加到当前列表。
+    final revision = ++_callRevision;
+    setState(() {
+      _refreshing = true;
+      _loadingMoreCalls = false;
+    });
     try {
-      final state = await _service.getState();
-      final callLimit = _calls.length > _callPageSize
+      final state = switching ? _state : await _service.getState();
+      final callLimit = !switching && _calls.length > _callPageSize
           ? _calls.length
           : _callPageSize;
       final callPage = state.callLogGranted
-          ? await _service.getCallLog(limit: callLimit)
+          ? await _service.getCallLog(limit: callLimit, missedOnly: filter)
           : const CallLogPage(entries: [], hasMore: false, total: 0);
       final calls = callPage.entries;
-      final conversations = state.smsGranted
-          ? await _service.getConversations()
-          : <SmsConversation>[];
+      var conversations = _conversations;
+      if (!switching) {
+        conversations = state.smsGranted
+            ? await _service.getConversations()
+            : <SmsConversation>[];
+      }
       final attributions = await _fetchAttributions(calls);
-      if (!mounted) return;
+      if (!mounted || revision != _callRevision || (switching && _selecting)) {
+        return;
+      }
       setState(() {
+        if (switching) {
+          _missedOnly = filter;
+          _expandedCallId = null;
+          _selectedCallIds.clear();
+        }
         _state = state;
         _calls = calls;
         _callTotal = callPage.total;
@@ -348,20 +360,20 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
         _attributions = attributions;
         if (!state.contactsGranted) _contactNames = const {};
       });
-      unawaited(_loadBlockedNumbers());
+      if (!switching) unawaited(_loadBlockedNumbers());
       if (state.contactsGranted) {
         final contactNames = await _fetchContactNames(calls, conversations);
-        if (!mounted) return;
+        if (!mounted || revision != _callRevision) return;
         setState(() => _contactNames = contactNames);
       }
-    } on PlatformException {
-      // Keep the last known data.
-    } on MissingPluginException {
-      // Keep the last known data.
     } catch (_) {
-      // Keep the last known data.
+      if (mounted && switching && revision == _callRevision) {
+        _showSnack(AppLocalizations.of(context).phoneSmsRefreshFailed);
+      }
     } finally {
-      if (mounted) setState(() => _refreshing = false);
+      if (mounted && revision == _callRevision) {
+        setState(() => _refreshing = false);
+      }
     }
   }
 
@@ -382,12 +394,14 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
       return;
     }
     setState(() => _loadingMoreCalls = true);
+    final revision = _callRevision;
     try {
       final page = await _service.getCallLog(
         offset: _calls.length,
         limit: _callPageSize,
+        missedOnly: _missedOnly,
       );
-      if (!mounted) return;
+      if (!mounted || revision != _callRevision) return;
       final existingIds = _calls.map((item) => item.id).toSet();
       final fresh = page.entries
           .where((entry) => !existingIds.contains(entry.id))
@@ -396,7 +410,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
       final contactNames = _state.contactsGranted
           ? await _fetchContactNames(fresh, const <SmsConversation>[])
           : const <String, String>{};
-      if (!mounted) return;
+      if (!mounted || revision != _callRevision) return;
       setState(() {
         if (fresh.isNotEmpty) {
           _calls = [..._calls, ...fresh];
@@ -411,7 +425,9 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     } on MissingPluginException {
       // Keep the loaded page; retry on the next scroll.
     } finally {
-      if (mounted) setState(() => _loadingMoreCalls = false);
+      if (mounted && revision == _callRevision) {
+        setState(() => _loadingMoreCalls = false);
+      }
     }
   }
 
@@ -725,6 +741,9 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
       _selectedThreadIds.clear();
       _selecting = false;
     });
+    if (callMode && deleted > 0 && _calls.length < _callPageSize) {
+      unawaited(_loadMoreCalls());
+    }
     if (deleted > 0) {
       _showSnack(l10n.phoneSmsDeletedSelected(deleted));
     } else {
@@ -777,13 +796,14 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     try {
       if (!_state.callGranted) {
         final state = await _service.requestPermissions('call');
-        if (mounted) setState(() => _state = state);
+        if (!mounted) return;
+        setState(() => _state = state);
       }
       await _service.dial(number);
     } on PlatformException {
-      if (mounted) _showSnack(l10n.phoneSmsLoadFailed);
+      _showSnack(l10n.contactCallFailed);
     } on MissingPluginException {
-      if (mounted) _showSnack(l10n.phoneSmsLoadFailed);
+      _showSnack(l10n.contactCallFailed);
     }
   }
 
@@ -802,7 +822,8 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
   }
 
   Future<void> _saveContactForNumber(String number) async {
-    final saved = await _showContactEditor(
+    final saved = await showContactEditor(
+      context,
       ContactEditPage(initialPhone: number),
     );
     if (saved == true && mounted) {
@@ -815,31 +836,12 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
   }
 
   Future<void> _editContactForNumber(String rawNumber) async {
-    final l10n = AppLocalizations.of(context);
-    try {
-      final contacts = await _contactsService.listContacts();
-      final number = normalizePhoneNumber(rawNumber) ?? rawNumber.trim();
-      ContactEntry? contact;
-      for (final item in contacts) {
-        if (item.phones.any((phone) => normalizePhoneNumber(phone) == number)) {
-          contact = item;
-          break;
-        }
-      }
-      if (contact == null) {
-        if (mounted) _showSnack(l10n.contactsMissing);
-        return;
-      }
-      if (!mounted) return;
-      final saved = await _showContactEditor(
-        ContactEditPage(contactId: contact.id),
-      );
-      if (saved == true && mounted) unawaited(_refresh());
-    } on PlatformException {
-      if (mounted) _showSnack(l10n.contactsMissing);
-    } on MissingPluginException {
-      if (mounted) _showSnack(l10n.contactsMissing);
-    }
+    final saved = await showEditContactForNumber(
+      context,
+      rawNumber,
+      contactName: _contactNames[rawNumber],
+    );
+    if (saved && mounted) unawaited(_refresh());
   }
 
   Future<void> _deleteCall(CallLogEntry entry) async {
@@ -936,27 +938,13 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
       return;
     }
     try {
-      final state = await _callBlockerService.getState();
-      final blocked = state.exactNumbers.contains(number);
-      final exactNumbers = state.exactNumbers.toList();
-      if (blocked) {
-        exactNumbers.remove(number);
-      } else {
-        exactNumbers.add(number);
-      }
-      exactNumbers.sort();
-      await _callBlockerService.saveRules(
-        prefixes: state.prefixes,
-        exactNumbers: exactNumbers,
-        whitelist: blocked
-            ? state.whitelist.toList()
-            : state.whitelist.where((item) => item != number).toList(),
-        citiesMobile: state.citiesMobile,
-        citiesLandline: state.citiesLandline,
-        keywords: state.keywords,
+      final blocked = _isBlocked(rawNumber);
+      final saved = await _callBlockerService.setNumberBlocked(
+        number,
+        blocked: !blocked,
       );
       if (!mounted) return;
-      setState(() => _blockedNumbers = exactNumbers.toSet());
+      setState(() => _blockedNumbers = saved.exactNumbers);
       _showSnack(
         blocked ? l10n.phoneSmsUnblocked(number) : l10n.phoneSmsBlocked(number),
       );
@@ -975,43 +963,8 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
 
   Future<void> _deleteConversation(SmsConversation conversation) async {
     final l10n = AppLocalizations.of(context);
-    final palette = AppPalette.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: palette.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(
-          l10n.phoneSmsDeleteConversationTitle,
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: palette.text,
-          ),
-        ),
-        content: Text(
-          l10n.phoneSmsDeleteConversationConfirm,
-          style: TextStyle(fontSize: 15, color: palette.text),
-        ),
-        actions: [
-          TextButton(
-            key: const ValueKey('conversation-delete-cancel'),
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            key: const ValueKey('conversation-delete-confirm'),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: palette.solidDanger,
-              foregroundColor: Colors.white,
-            ),
-            child: Text(l10n.phoneSmsDelete),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+    final confirmed = await confirmSmsDeletion(context, conversation: true);
+    if (!confirmed || !mounted) return;
     try {
       await _service.deleteConversation(conversation.threadId);
       if (mounted) {
@@ -1056,23 +1009,55 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     if (mounted) unawaited(_refresh());
   }
 
+  Future<void> _messageFromCall(String number) async {
+    final address = number.trim().replaceAll(RegExp(r'[() -]'), '');
+    final key = _smsAddressKey(address);
+    if (key == null) return;
+    if (!_state.smsGranted) {
+      await _grant('sms');
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      if (!_state.smsGranted) {
+        _showSnack(AppLocalizations.of(context).phoneSmsPermSmsTitle);
+        return;
+      }
+    }
+
+    // Prefer an exact match, then allow equivalent forms such as +86 and 0086.
+    final threads = _conversations.where((item) => item.threadId >= 0);
+    final match =
+        threads.where((item) => item.address == address).firstOrNull ??
+        threads
+            .where((item) => _smsAddressKey(item.address) == key)
+            .firstOrNull;
+    await _showThread(
+      threadId: match?.threadId,
+      address: address,
+      contactName: _contactNames[number] ?? _contactNames[match?.address],
+      autofocus: true,
+    );
+  }
+
   Future<void> _openThread(SmsConversation conversation) {
-    return _openThreadById(
+    return _showThread(
       threadId: conversation.threadId,
       address: conversation.address,
     );
   }
 
-  Future<void> _openThreadById({
-    required int threadId,
+  Future<void> _showThread({
+    int? threadId,
     required String address,
+    String? contactName,
+    bool autofocus = false,
   }) async {
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SmsThreadPage(
           threadId: threadId,
           address: address,
-          contactName: _contactNames[address],
+          contactName: contactName ?? _contactNames[address],
+          autofocus: autofocus,
         ),
       ),
     );
@@ -1085,13 +1070,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
       builder: (_) => const _RecipientDialog(),
     );
     if (number == null || !mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            SmsThreadPage(address: number, contactName: _contactNames[number]),
-      ),
-    );
-    if (mounted) unawaited(_refresh());
+    await _showThread(address: number);
   }
 
   @override
@@ -1130,17 +1109,11 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     }
     final view = View.of(context);
     final statusBar = view.padding.top / view.devicePixelRatio;
-    final onHero = palette.main.computeLuminance() > 0.45
-        ? Brightness.dark
-        : Brightness.light;
+    // 列表在玻璃底栏后方滚动，只在末尾为底栏和悬浮按钮留出空间。
+    final listPadding = EdgeInsets.fromLTRB(16, 8, 16, navInset + 104);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       sized: false,
-      value: SystemUiOverlayStyle(
-        statusBarIconBrightness: onHero,
-        statusBarBrightness: onHero == Brightness.dark
-            ? Brightness.light
-            : Brightness.dark,
-      ),
+      value: AppPalette.overlayFor(palette.main),
       child: ColoredBox(
         color: Colors.transparent,
         child: Center(
@@ -1172,8 +1145,8 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
                                       ? const NeverScrollableScrollPhysics()
                                       : const PageScrollPhysics(),
                                   children: [
-                                    _buildCallTab(l10n),
-                                    _buildSmsTab(l10n),
+                                    _buildCallTab(l10n, listPadding),
+                                    _buildSmsTab(l10n, listPadding),
                                   ],
                                 ),
                               ),
@@ -1457,12 +1430,12 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     );
   }
 
-  Widget _buildCallTab(AppLocalizations l10n) {
+  Widget _buildCallTab(AppLocalizations l10n, EdgeInsets listPadding) {
     final palette = AppPalette.of(context);
     if (_loading) return const SizedBox.shrink();
     return ListView(
       controller: _callScroll,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
+      padding: listPadding,
       children: [
         if (!_state.phoneDefault) ...[
           _RoleNotice(
@@ -1494,15 +1467,15 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
             ),
             const SizedBox(height: 12),
           ],
+          _buildCallListHeader(l10n),
           if (_calls.isEmpty)
-            _SectionCard(
-              icon: Icons.history,
-              title: l10n.phoneSmsCallLog,
-              trailing: _buildCardDeleteButton(l10n, _callCardDeleteKey),
-              child: Text(l10n.phoneSmsNoCalls, style: palette.hintStyle),
+            _Surface(
+              child: Text(
+                _missedOnly ? l10n.phoneSmsNoMissedCalls : l10n.phoneSmsNoCalls,
+                style: palette.hintStyle,
+              ),
             )
-          else ...[
-            _buildCallListHeader(l10n),
+          else
             for (final group in _callDayGroups) ...[
               _DaySection(
                 title: _callDayLabel(group.day, l10n),
@@ -1536,6 +1509,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
                         onToggle: () => _toggleCallExpanded(entry.id),
                         onCallBack: () => _callNumber(entry.number),
                         onCopy: () => _copyNumber(entry.number),
+                        onSms: () => _messageFromCall(entry.number),
                         onAddContact: () => _saveContactForNumber(entry.number),
                         onEditContact: () =>
                             _editContactForNumber(entry.number),
@@ -1548,7 +1522,6 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
               ),
               const SizedBox(height: 18),
             ],
-          ],
         ],
       ],
     );
@@ -1561,6 +1534,60 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
       title: l10n.phoneSmsCallLog,
       total: total,
       deleteKey: _callCardDeleteKey,
+      filter: _selecting ? null : _buildCallFilter(l10n),
+    );
+  }
+
+  Widget _buildCallFilter(AppLocalizations l10n) {
+    final palette = AppPalette.of(context);
+    final color = _missedOnly ? palette.danger : palette.textSecondary;
+    final radius = BorderRadius.circular(10);
+    return PopupMenuButton<bool>(
+      key: const ValueKey('call-log-filter'),
+      tooltip: l10n.phoneSmsCallFilter,
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 4),
+      borderRadius: radius,
+      color: palette.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      onSelected: (missed) => unawaited(_refresh(missedOnly: missed)),
+      itemBuilder: (_) => [
+        for (final missed in [false, true])
+          CheckedPopupMenuItem<bool>(
+            key: ValueKey(
+              missed ? 'call-log-filter-missed' : 'call-log-filter-all',
+            ),
+            value: missed,
+            checked: missed == _missedOnly,
+            child: Text(
+              missed ? l10n.phoneSmsMissed : l10n.phoneSmsAllCalls,
+              style: TextStyle(fontSize: 14, color: palette.text),
+            ),
+          ),
+      ],
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 36),
+        padding: const EdgeInsets.only(left: 11, right: 6),
+        decoration: BoxDecoration(
+          color: _missedOnly ? palette.dangerTint : palette.tint,
+          borderRadius: radius,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _missedOnly ? l10n.phoneSmsMissed : l10n.phoneSmsAllCalls,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+            const SizedBox(width: 2),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: color),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1569,6 +1596,7 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     required String title,
     required int total,
     required GlobalKey deleteKey,
+    Widget? filter,
   }) {
     final palette = AppPalette.of(context);
     final deleteButton = _buildCardDeleteButton(l10n, deleteKey);
@@ -1599,6 +1627,8 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
               ],
             ),
           ),
+          ?filter,
+          if (filter != null && deleteButton != null) const SizedBox(width: 8),
           ?deleteButton,
         ],
       ),
@@ -1638,12 +1668,12 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
     return formatPhoneSmsTime(day.millisecondsSinceEpoch);
   }
 
-  Widget _buildSmsTab(AppLocalizations l10n) {
+  Widget _buildSmsTab(AppLocalizations l10n, EdgeInsets listPadding) {
     final palette = AppPalette.of(context);
     if (_loading) return const SizedBox.shrink();
     return ListView(
       controller: _smsScroll,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
+      padding: listPadding,
       children: [
         if (!_state.smsDefault) ...[
           _RoleNotice(
@@ -1718,14 +1748,13 @@ class _PhoneSmsPageState extends State<PhoneSmsPage>
                         expanded: _expandedThreadId == conversation.threadId,
                         onToggle: () =>
                             _toggleThreadExpanded(conversation.threadId),
+                        onCopy: () => _copyNumber(conversation.address.trim()),
+                        onCall: () => _callNumber(conversation.address.trim()),
                         onAddContact: () =>
                             _saveContactForNumber(conversation.address),
                         onEditContact: () =>
                             _editContactForNumber(conversation.address),
-                        onBlock:
-                            normalizePhoneNumber(conversation.address) == null
-                            ? null
-                            : () => _toggleBlock(conversation.address),
+                        onBlock: () => _toggleBlock(conversation.address),
                         blocked: _isBlocked(conversation.address),
                         onDelete: () => _deleteConversation(conversation),
                         onTap: () => _openThread(conversation),
@@ -1941,66 +1970,6 @@ class _PermissionCard extends StatelessWidget {
   }
 }
 
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({
-    required this.icon,
-    required this.title,
-    this.trailing,
-    required this.child,
-  });
-
-  final IconData icon;
-  final String title;
-  final Widget? trailing;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    return _Surface(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: palette.tint,
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(icon, size: 18, color: palette.accent),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: palette.text,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-            ],
-          ),
-          const SizedBox(height: 14),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
 class _SelectCircle extends StatelessWidget {
   const _SelectCircle({super.key, required this.selected});
 
@@ -2020,6 +1989,16 @@ class _SelectCircle extends StatelessWidget {
   }
 }
 
+String? _smsAddressKey(String address) {
+  final normalized = normalizeSmsSender(address);
+  if (normalized == null) return null;
+  final trimmed = address.trimLeft();
+  if (trimmed.startsWith('+') && !trimmed.startsWith('+86')) {
+    return '+$normalized';
+  }
+  return normalized;
+}
+
 class _CallLogRow extends StatelessWidget {
   const _CallLogRow({
     super.key,
@@ -2029,6 +2008,7 @@ class _CallLogRow extends StatelessWidget {
     required this.onToggle,
     required this.onCallBack,
     required this.onCopy,
+    this.onSms,
     required this.onAddContact,
     required this.onEditContact,
     required this.onBlock,
@@ -2046,6 +2026,7 @@ class _CallLogRow extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback onCallBack;
   final VoidCallback onCopy;
+  final VoidCallback? onSms;
   final VoidCallback onAddContact;
   final VoidCallback onEditContact;
   final VoidCallback onBlock;
@@ -2067,10 +2048,7 @@ class _CallLogRow extends StatelessWidget {
       CallLogEntry.typeBlocked => (Icons.block, l10n.phoneSmsMissed),
       _ => (Icons.call_received, l10n.phoneSmsIncoming),
     };
-    final missed =
-        entry.type == CallLogEntry.typeMissed ||
-        entry.type == CallLogEntry.typeRejected ||
-        entry.type == CallLogEntry.typeBlocked;
+    final missed = entry.isMissed;
     final name = contactName ?? entry.number;
     final parts = <String>[label, _formatClock(entry.date)];
     if (attribution != null && attribution!.label.isNotEmpty) {
@@ -2214,8 +2192,10 @@ class _CallLogRow extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 _CallActionIcon(
                   key: ValueKey('call-action-copy-${entry.id}'),
@@ -2224,7 +2204,14 @@ class _CallLogRow extends StatelessWidget {
                   color: palette.accent,
                   onPressed: onCopy,
                 ),
-                const SizedBox(width: 8),
+                if (onSms != null && _smsAddressKey(entry.number) != null)
+                  _CallActionIcon(
+                    key: ValueKey('call-action-sms-${entry.id}'),
+                    icon: Icons.sms_outlined,
+                    tooltip: l10n.phoneSmsSendSms,
+                    color: palette.link,
+                    onPressed: onSms!,
+                  ),
                 contactName == null
                     ? _CallActionIcon(
                         key: ValueKey('call-action-add-${entry.id}'),
@@ -2240,8 +2227,7 @@ class _CallLogRow extends StatelessWidget {
                         color: palette.accent,
                         onPressed: onEditContact,
                       ),
-                if (contactName == null) ...[
-                  const SizedBox(width: 8),
+                if (contactName == null)
                   _CallActionIcon(
                     key: ValueKey('call-action-block-${entry.id}'),
                     icon: blocked ? Icons.remove_circle_outline : Icons.block,
@@ -2251,8 +2237,6 @@ class _CallLogRow extends StatelessWidget {
                     color: blocked ? palette.mutedText : palette.accent,
                     onPressed: onBlock,
                   ),
-                ],
-                const SizedBox(width: 8),
                 _CallActionIcon(
                   key: ValueKey('call-action-delete-${entry.id}'),
                   icon: Icons.delete_outline,
@@ -2484,6 +2468,8 @@ class _ConversationRow extends StatelessWidget {
     required this.onTap,
     this.expanded = false,
     this.onToggle,
+    this.onCopy,
+    this.onCall,
     this.onAddContact,
     this.onEditContact,
     this.onBlock,
@@ -2499,6 +2485,8 @@ class _ConversationRow extends StatelessWidget {
   final VoidCallback onTap;
   final bool expanded;
   final VoidCallback? onToggle;
+  final VoidCallback? onCopy;
+  final VoidCallback? onCall;
   final VoidCallback? onAddContact;
   final VoidCallback? onEditContact;
   final VoidCallback? onBlock;
@@ -2513,6 +2501,8 @@ class _ConversationRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
     final unread = conversation.unread > 0;
+    final hasNumber =
+        expanded && normalizeSmsSender(conversation.address) != null;
     final name =
         contactName ??
         (conversation.address.isEmpty ? '—' : conversation.address);
@@ -2626,9 +2616,31 @@ class _ConversationRow extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
+                if (hasNumber) ...[
+                  _CallActionIcon(
+                    key: ValueKey(
+                      'conversation-action-copy-${conversation.threadId}',
+                    ),
+                    icon: Icons.copy_outlined,
+                    tooltip: l10n.phoneSmsCopyNumber,
+                    color: palette.accent,
+                    onPressed: onCopy!,
+                  ),
+                  _CallActionIcon(
+                    key: ValueKey(
+                      'conversation-action-call-${conversation.threadId}',
+                    ),
+                    icon: Icons.call,
+                    tooltip: l10n.contactCall,
+                    color: palette.link,
+                    onPressed: onCall!,
+                  ),
+                ],
                 contactName == null
                     ? _CallActionIcon(
                         key: ValueKey(
@@ -2648,8 +2660,7 @@ class _ConversationRow extends StatelessWidget {
                         color: palette.accent,
                         onPressed: onEditContact!,
                       ),
-                if (contactName == null && onBlock != null) ...[
-                  const SizedBox(width: 8),
+                if (contactName == null && hasNumber)
                   _CallActionIcon(
                     key: ValueKey(
                       'conversation-action-block-${conversation.threadId}',
@@ -2661,8 +2672,6 @@ class _ConversationRow extends StatelessWidget {
                     color: blocked ? palette.mutedText : palette.accent,
                     onPressed: onBlock!,
                   ),
-                ],
-                const SizedBox(width: 8),
                 _CallActionIcon(
                   key: ValueKey('conversation-delete-${conversation.threadId}'),
                   icon: Icons.delete_outline,

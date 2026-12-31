@@ -12,7 +12,9 @@ import '../widgets/glass.dart';
 enum _BlockerMode { call, sms }
 
 class CallBlockerPage extends StatefulWidget {
-  const CallBlockerPage({super.key});
+  const CallBlockerPage({super.key, this.initialSms = false});
+
+  final bool initialSms;
 
   @override
   State<CallBlockerPage> createState() => _CallBlockerPageState();
@@ -32,7 +34,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
   bool _enabled = false;
   bool _roleHeld = false;
   bool _smsDefault = false;
-  _BlockerMode _mode = _BlockerMode.call;
+  late _BlockerMode _mode;
   List<String> _prefixes = [];
   List<String> _exact = [];
   List<String> _whitelist = [];
@@ -51,6 +53,7 @@ class _CallBlockerPageState extends State<CallBlockerPage>
   @override
   void initState() {
     super.initState();
+    _mode = widget.initialSms ? _BlockerMode.sms : _BlockerMode.call;
     if (CallBlockerService.isSupportedPlatform) {
       WidgetsBinding.instance.addObserver(this);
       _service.setEventHandler(_onNativeCall);
@@ -620,7 +623,10 @@ class _CallBlockerPageState extends State<CallBlockerPage>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          GlassBackdrop(palette: palette),
+          AnnotatedRegion<SystemUiOverlayStyle>(
+            value: palette.backdropOverlay,
+            child: GlassBackdrop(palette: palette),
+          ),
           _buildBody(context),
         ],
       ),
@@ -672,17 +678,9 @@ class _CallBlockerPageState extends State<CallBlockerPage>
     }
     final view = View.of(context);
     final statusBar = view.padding.top / view.devicePixelRatio;
-    final onHero = palette.main.computeLuminance() > 0.45
-        ? Brightness.dark
-        : Brightness.light;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       sized: false,
-      value: SystemUiOverlayStyle(
-        statusBarIconBrightness: onHero,
-        statusBarBrightness: onHero == Brightness.dark
-            ? Brightness.light
-            : Brightness.dark,
-      ),
+      value: AppPalette.overlayFor(palette.main),
       child: SafeArea(
         bottom: true,
         child: Center(

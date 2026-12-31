@@ -1,16 +1,26 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/app_theme.dart';
 import '../services/novel_service.dart';
 import '../services/system_fonts.dart';
+import 'app_toast.dart';
 
 /// 阅读时隐藏系统栏，切到后台先保存进度，回到书架再恢复系统栏。
 class ReaderLifecycle extends AppLifecycleListener {
-  ReaderLifecycle({required VoidCallback saveProgress})
-    : super(onInactive: saveProgress, onPause: saveProgress, onResume: _enter) {
+  ReaderLifecycle({required VoidCallback saveProgress, VoidCallback? onResume})
+    : super(
+        onInactive: saveProgress,
+        onPause: saveProgress,
+        onResume: () {
+          _enter();
+          onResume?.call();
+        },
+      ) {
     _enter();
   }
 
@@ -38,6 +48,23 @@ class ReaderTheme {
   final Color text;
   final Color surface;
   final Color accent;
+}
+
+/// 阅读纸色独立于应用主题。系统栏出现时，避免正文或放大的图片铺到图标下方。
+class ReaderScaffold extends StatelessWidget {
+  const ReaderScaffold({super.key, required this.theme, required this.body});
+
+  final ReaderTheme theme;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: AppPalette.overlayFor(theme.background),
+    child: Scaffold(
+      backgroundColor: theme.background,
+      body: SafeArea(left: false, right: false, bottom: false, child: body),
+    ),
+  );
 }
 
 const List<ReaderTheme> readerThemes = [
@@ -90,7 +117,7 @@ class ReaderSettings {
   final bool firstLineIndent;
   final int themeIndex;
 
-  /// 系统字体标识；`system` 表示内置默认字体。
+  /// `system` 跟随系统当前实际使用的中文字体。
   final String fontFamilyId;
 
   ReaderTheme get theme => readerThemes[themeIndex];
@@ -159,6 +186,7 @@ Future<void> showReaderSettings(
   required ReaderSettingsSection section,
   required ReaderSettings settings,
   required ValueChanged<ReaderSettings> onChanged,
+  VoidCallback? onFontReplaced,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -169,6 +197,7 @@ Future<void> showReaderSettings(
       section: section,
       settings: settings,
       onChanged: onChanged,
+      onFontReplaced: onFontReplaced,
     ),
   );
 }
@@ -178,38 +207,111 @@ class _ReaderSettingsSheet extends StatefulWidget {
     required this.section,
     required this.settings,
     required this.onChanged,
+    required this.onFontReplaced,
   });
 
   final ReaderSettingsSection section;
   final ReaderSettings settings;
   final ValueChanged<ReaderSettings> onChanged;
+  final VoidCallback? onFontReplaced;
 
   @override
   State<_ReaderSettingsSheet> createState() => _ReaderSettingsSheetState();
 }
 
-class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
+class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet>
+    with WidgetsBindingObserver {
   late ReaderSettings _settings = widget.settings;
   List<SystemFont> _fonts = const [];
-  final Set<String> _previewReady = {};
+  final Map<String, String> _previews = {};
+  int _scan = 0;
+  int _selection = 0;
+  bool _importing = false;
   ReaderTheme get _theme => _settings.theme;
 
   @override
   void initState() {
     super.initState();
     if (widget.section != ReaderSettingsSection.appearance) {
+      WidgetsBinding.instance.addObserver(this);
+      unawaited(_loadFonts(refresh: false));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_importing) {
       unawaited(_loadFonts());
     }
   }
 
-  Future<void> _loadFonts() async {
-    final fonts = await SystemFontsService.list();
-    if (!mounted) return;
-    if (fonts.isNotEmpty) setState(() => _fonts = fonts);
-    for (final font in fonts) {
-      final family = await SystemFontsService.familyForId(font.id);
+  Future<void> _loadFonts({bool refresh = true}) async {
+    final scan = ++_scan;
+    final fonts = await SystemFontsService.list(refresh: refresh);
+    if (!mounted || scan != _scan) return;
+    final visible = fonts.where((f) => !f.activeOnly).toList();
+    setState(() {
+      _fonts = visible;
+      _previews.clear();
+    });
+    for (final id in [
+      SystemFontsService.defaultFontId,
+      for (final font in visible) font.id,
+    ]) {
+      final family = await SystemFontsService.familyForId(id);
+      if (!mounted || scan != _scan) return;
+      if (family != null) {
+        setState(() => _previews[id] = family);
+      } else if (id != SystemFontsService.defaultFontId) {
+        setState(() => _fonts.removeWhere((font) => font.id == id));
+      }
+    }
+  }
+
+  Future<void> _selectFont(String id, {bool imported = false}) async {
+    final request = ++_selection;
+    if (id != SystemFontsService.defaultFontId) {
+      final family = await SystemFontsService.familyForId(id);
+      if (!mounted || request != _selection) return;
+      if (family == null) {
+        AppToast.show(
+          context,
+          AppLocalizations.of(context).novelFontUnavailable,
+        );
+        return;
+      }
+    }
+    if (imported && _settings.fontFamilyId == id) {
+      // 同路径重新导入时，字体文件已替换，偏好中的 id 不变。
+      widget.onFontReplaced?.call();
+    } else {
+      _update(_settings.copyWith(fontFamilyId: id));
+    }
+  }
+
+  Future<void> _importFont() async {
+    if (_importing) return;
+    final l = AppLocalizations.of(context);
+    setState(() => _importing = true);
+    try {
+      // 自定义扩展名在部分系统文件选择器中没有对应的 MIME 类型。
+      final file = await FilePicker.pickFile(dialogTitle: l.novelFontImport);
+      if (file == null || !mounted) return;
+      final id = await SystemFontsService.importFont(file.uri, file.name);
       if (!mounted) return;
-      if (family != null) setState(() => _previewReady.add(font.id));
+      if (id == null) throw const FormatException();
+      unawaited(_loadFonts(refresh: false));
+      await _selectFont(id, imported: true);
+    } on Exception {
+      if (mounted) AppToast.show(context, l.novelFontInvalid);
+    } finally {
+      if (mounted) setState(() => _importing = false);
     }
   }
 
@@ -254,16 +356,43 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: _theme.text,
-                ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: _theme.text,
+                      ),
+                    ),
+                  ),
+                  if (section != ReaderSettingsSection.appearance &&
+                      SystemFontsService.supported)
+                    TextButton.icon(
+                      key: const ValueKey('reader-font-import'),
+                      onPressed: _importing ? null : _importFont,
+                      style: TextButton.styleFrom(
+                        foregroundColor: _theme.accent,
+                      ),
+                      icon: _importing
+                          ? SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: _theme.accent,
+                              ),
+                            )
+                          : const Icon(Icons.add_rounded, size: 18),
+                      label: Text(l10n.novelFontImport),
+                    )
+                  else
+                    const SizedBox(height: 42),
+                ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 8),
               if (section != ReaderSettingsSection.appearance) ...[
                 if (section == ReaderSettingsSection.all) ...[
                   _label(l10n.novelFont),
@@ -315,7 +444,12 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    onPressed: () => _update(const ReaderSettings()),
+                    onPressed: _importing
+                        ? null
+                        : () {
+                            _selection++;
+                            _update(const ReaderSettings());
+                          },
                     icon: Icon(Icons.restart_alt, color: _theme.text),
                     label: Text(
                       l10n.novelResetDefaults,
@@ -348,6 +482,9 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
   }
 
   Widget _fontChoices(AppLocalizations l10n) {
+    final selected = _fonts.any((f) => f.id == _settings.fontFamilyId)
+        ? _settings.fontFamilyId
+        : SystemFontsService.defaultFontId;
     final entries = <(String, String)>[
       (SystemFontsService.defaultFontId, l10n.novelFontDefault),
       for (final font in _fonts) (font.id, font.name),
@@ -366,7 +503,7 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
                 child: _fontOption(
                   id: id,
                   label: label,
-                  selected: _settings.fontFamilyId == id,
+                  selected: selected == id,
                 ),
               ),
           ],
@@ -381,17 +518,17 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
     required bool selected,
   }) {
     final color = selected ? _theme.accent : _theme.text;
-    final preview =
-        id != SystemFontsService.defaultFontId && _previewReady.contains(id);
+    final family = _previews[id];
     return Semantics(
       selected: selected,
       button: true,
       child: InkWell(
         key: ValueKey('reader-font-$id'),
-        onTap: () => _update(_settings.copyWith(fontFamilyId: id)),
+        onTap: _importing ? null : () => _selectFont(id),
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             color: selected
                 ? _theme.accent.withValues(alpha: 0.12)
@@ -412,9 +549,9 @@ class _ReaderSettingsSheetState extends State<_ReaderSettingsSheet> {
                 maxLines: 1,
                 softWrap: false,
                 style: TextStyle(
-                  fontFamily: preview ? id : null,
+                  fontFamily: family,
                   fontSize: 16,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  fontWeight: FontWeight.normal,
                   color: color,
                 ),
               ),

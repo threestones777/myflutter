@@ -6,9 +6,20 @@ class NovelFileStore {
 
   static Future<List<String>> listFiles() async => const <String>[];
 
-  static Future<String> importBytes(Uint8List bytes, String fileName) async {
+  static Future<String> importStream(
+    Stream<List<int>> data,
+    String fileName,
+  ) async {
     throw UnsupportedError('当前平台不支持导入本地文件');
   }
+
+  static Future<Uint8List?> readCache(String path, String key) async => null;
+
+  static Future<void> writeCache(
+    String path,
+    String key,
+    Uint8List bytes,
+  ) async {}
 
   static Future<Uint8List> readBytes(String path) async {
     throw UnsupportedError('当前平台不支持读取本地文件');

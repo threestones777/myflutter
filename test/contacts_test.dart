@@ -237,6 +237,72 @@ void main() {
     expect(find.byKey(const ValueKey('contacts-add')), findsOneWidget);
   });
 
+  testWidgets('从短信按姓名选联系人，确认后追加号码并保留已有电话', (tester) async {
+    installMocks();
+    addTearDown(resetMocks);
+    sizeView(tester);
+    tester.view.physicalSize = const Size(360, 800);
+    readGranted = false;
+    writeGranted = false;
+    contacts[1]!['phones'] = ['17012345678', '010-12345678,9'];
+    await tester.pumpWidget(localizedApp(const Text('会话')));
+    final saved = showAddToExistingContact(
+      tester.element(find.text('会话')),
+      ' 13600000000 ',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('更新已有联系人'), findsOneWidget);
+    expect(find.text('张三'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('contacts-permission-grant')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('contacts-add')), findsNothing);
+    await tester.enterText(find.byKey(const ValueKey('contacts-search')), '张');
+    await tester.pumpAndSettle();
+    expect(find.text('李四'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('contact-row-1')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ContactEditPage), findsOneWidget);
+    expect(find.text('13600000000'), findsOneWidget);
+    expect(saveCalls, 0);
+    expect(permissionKinds, ['read']);
+
+    await tester.tap(find.byKey(const ValueKey('contact-save')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ContactsPage), findsNothing);
+    expect(await saved, isTrue);
+    expect(permissionKinds, ['read', 'write']);
+    expect(saveCalls, 1);
+    expect(contacts[1], {
+      'id': 1,
+      'name': '张三',
+      'phones': ['17012345678', '010-12345678,9', '13600000000'],
+    });
+    expect(contacts.length, 2);
+  });
+
+  testWidgets('更新已有联系人时忽略区号和空格造成的重复，取消不写入', (tester) async {
+    installMocks();
+    addTearDown(resetMocks);
+    sizeView(tester);
+    await tester.pumpWidget(localizedApp(const Text('会话')));
+    final saved = showAddToExistingContact(
+      tester.element(find.text('会话')),
+      '+86 138 0013 8000',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('contact-row-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('13800138000'), findsOneWidget);
+    expect(find.byKey(const ValueKey('contact-phone-input-2')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('contact-cancel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('contacts-back')));
+    await tester.pumpAndSettle();
+    expect(await saved, isFalse);
+    expect(saveCalls, 0);
+    expect(permissionKinds, isEmpty);
+  });
+
   testWidgets('creates, edits and deletes contacts', (tester) async {
     installMocks();
     addTearDown(resetMocks);

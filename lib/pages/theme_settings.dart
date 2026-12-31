@@ -36,14 +36,9 @@ class _ThemeSheetBody extends StatelessWidget {
     final provider = context.watch<ThemeProvider>();
     final languageCode = Localizations.localeOf(context).languageCode;
     final showDay = provider.mode != ThemeMode.dark;
-    final showNight = provider.mode != ThemeMode.light;
-    final activeSubtitle = switch (provider.mode) {
-      ThemeMode.system => l10n.themeActiveAutoSubtitle(
-        palette.isDark ? l10n.themeNightThemes : l10n.themeDayThemes,
-      ),
-      ThemeMode.light => l10n.themeActiveDaySubtitle,
-      ThemeMode.dark => l10n.themeActiveNightSubtitle,
-    };
+    final activeSubtitle = showDay
+        ? l10n.themeActiveDaySubtitle
+        : l10n.themeActiveNightSubtitle;
     final segmentedBg = palette.isDark
         ? Color.lerp(palette.bg, Colors.white, 0.07)!
         : Color.lerp(palette.bg, palette.main, 0.14)!;
@@ -68,17 +63,6 @@ class _ThemeSheetBody extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    _ModeOption(
-                      key: const ValueKey('theme-mode-auto'),
-                      icon: Icons.brightness_auto,
-                      label: l10n.themeAuto,
-                      selected: provider.mode == ThemeMode.system,
-                      onTap: () => _selectMode(
-                        context,
-                        ThemeMode.system,
-                        l10n.themeModeAutoToast,
-                      ),
-                    ),
                     _ModeOption(
                       key: const ValueKey('theme-mode-day'),
                       icon: Icons.light_mode_outlined,
@@ -113,8 +97,7 @@ class _ThemeSheetBody extends StatelessWidget {
                 onSelect: (item) =>
                     _applyPalette(context, item, l10n.themeDayThemes),
               ),
-            ],
-            if (showNight) ...[
+            ] else ...[
               _SectionLabel(l10n.themeNightThemes),
               _ThemeGrid(
                 palettes: AppPalettes.night,
@@ -618,10 +601,8 @@ class _TokensCard extends StatelessWidget {
                       color: palette.main.withValues(alpha: 0.34),
                     ),
                   ),
-                  textStyle: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  textStyle: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 child: Text(l10n.themeResetDefaults),
               ),

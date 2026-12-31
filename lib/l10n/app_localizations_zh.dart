@@ -44,9 +44,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeModeTitle => '显示模式';
 
   @override
-  String get themeAuto => '自动';
-
-  @override
   String get themeDay => '白天';
 
   @override
@@ -59,11 +56,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeNightThemes => '夜晚主题';
 
   @override
-  String themeActiveAutoSubtitle(Object mode) {
-    return '全部主题 · 跟随系统（当前生效：$mode）';
-  }
-
-  @override
   String get themeActiveDaySubtitle => '白天主题 · 当前生效';
 
   @override
@@ -73,9 +65,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String themeApplied(Object group, Object name) {
     return '已应用「$name」· $group';
   }
-
-  @override
-  String get themeModeAutoToast => '已显示全部主题，跟随系统外观';
 
   @override
   String get themeModeDayToast => '仅显示白天主题';
@@ -122,10 +111,246 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeFootnote => '主题只改变配色与壁纸，不改动布局、字号与图标语义；点击色值可复制';
 
   @override
+  String get meituanBike => '美团单车';
+
+  @override
+  String get helloBike => '哈啰骑行';
+
+  @override
+  String get meituanBikeUnavailable => '无法打开美团单车，请安装或更新美团';
+
+  @override
+  String get helloBikeUnavailable => '无法打开哈啰骑行，请安装或更新哈啰';
+
+  @override
+  String get quickNotes => '快速便签';
+
+  @override
+  String notesCountShort(Object count) {
+    return '$count 条';
+  }
+
+  @override
+  String get notesAll => '全部';
+
+  @override
+  String get notesQuickHint => '随手记下想法和待办';
+
+  @override
+  String get notesNew => '新建便签';
+
+  @override
+  String get notesEdit => '编辑便签';
+
+  @override
+  String get notesLocked => '已加密便签';
+
+  @override
+  String get notesSetPassword => '设置密码';
+
+  @override
+  String get notesChangePassword => '修改密码';
+
+  @override
+  String get notesRemovePassword => '移除密码';
+
+  @override
+  String get notesUnlock => '解锁';
+
+  @override
+  String get notesUnlockTitle => '解锁便签';
+
+  @override
+  String get notesLockNow => '立即锁定';
+
+  @override
+  String get notesPassword => '便签密码';
+
+  @override
+  String get notesPasswordCurrent => '原密码';
+
+  @override
+  String get notesPasswordNew => '新密码';
+
+  @override
+  String get notesPasswordRequired => '请输入密码';
+
+  @override
+  String get notesPasswordIncorrect => '密码错误或便签已损坏';
+
+  @override
+  String get notesPasswordNotice => '加密后标题仍可见。密码至少 8 个字符，忘记密码将无法找回正文。';
+
+  @override
+  String get notesRemovePasswordNotice => '移除后，打开应用即可查看和编辑这条便签。';
+
+  @override
+  String get notesUnlockFailed => '解锁失败，请重试';
+
+  @override
+  String get notesRestoreProtected => '已保留本机加密便签，跳过对应的未加密旧版本。';
+
+  @override
+  String get notesActive => '便签';
+
+  @override
+  String get notesArchive => '归档';
+
+  @override
+  String get notesArchived => '已归档';
+
+  @override
+  String get notesUnarchive => '取消归档';
+
+  @override
+  String get notesTrash => '回收站';
+
+  @override
+  String get notesToTrash => '移入回收站';
+
+  @override
+  String get notesTrashed => '已移入回收站';
+
+  @override
+  String get notesRestore => '恢复';
+
+  @override
+  String get notesRestored => '便签已恢复';
+
+  @override
+  String get notesPurge => '永久删除';
+
+  @override
+  String get notesConfirmPurge => '永久删除这条便签？';
+
+  @override
+  String get notesPurgeHint => '删除后无法恢复便签内容。';
+
+  @override
+  String get notesPin => '置顶';
+
+  @override
+  String get notesUnpin => '取消置顶';
+
+  @override
+  String get notesColor => '颜色标签';
+
+  @override
+  String get notesNone => '无标签';
+
+  @override
+  String get notesRed => '珊瑚红';
+
+  @override
+  String get notesYellow => '琥珀黄';
+
+  @override
+  String get notesGreen => '薄荷绿';
+
+  @override
+  String get notesBlue => '湖水蓝';
+
+  @override
+  String get notesPurple => '丁香紫';
+
+  @override
+  String get notesSearch => '搜索标题或正文';
+
+  @override
+  String get notesNoMatch => '此处没有匹配的便签';
+
+  @override
+  String get notesEmpty => '还没有便签';
+
+  @override
+  String get notesEmptyArchive => '还没有归档的便签';
+
+  @override
+  String get notesEmptyTrash => '回收站为空';
+
+  @override
+  String get notesTitle => '标题';
+
+  @override
+  String get notesUntitled => '无标题';
+
+  @override
+  String get notesText => '纯文本';
+
+  @override
+  String get notesChecklist => '待办清单';
+
+  @override
+  String get notesAddTask => '添加待办';
+
+  @override
+  String get notesTaskHint => '待办事项';
+
+  @override
+  String get notesRemoveTask => '删除待办';
+
+  @override
+  String get notesHint => '写点什么…';
+
+  @override
+  String get notesMarkdownHint => '用 Markdown 写作，点预览查看效果';
+
+  @override
+  String get notesPreview => '预览';
+
+  @override
+  String get notesSource => '编辑源码';
+
+  @override
+  String get notesDetails => '便签信息';
+
+  @override
+  String get notesCreated => '创建时间';
+
+  @override
+  String get notesModified => '修改时间';
+
+  @override
+  String get notesAutoSaved => '已自动保存';
+
+  @override
+  String get notesSaving => '正在保存…';
+
+  @override
+  String get notesSaveFailed => '保存失败，请重试';
+
+  @override
+  String get notesLoadFailed => '无法读取便签';
+
+  @override
+  String get notesUnreadable => '部分便签无法读取，原文件已保留。';
+
+  @override
+  String get notesRetry => '重试';
+
+  @override
+  String get notesDiscard => '放弃更改';
+
+  @override
+  String get notesKeepEditing => '继续编辑';
+
+  @override
+  String get notesUnsaved => '更改尚未保存，退出会丢失这些更改。';
+
+  @override
+  String get notesActions => '更多操作';
+
+  @override
+  String get notesDone => '完成';
+
+  @override
   String get settings => '设置';
 
   @override
-  String get settingsSheetHint => '语言、主题与退出';
+  String get settingsSheetHint => '语言、主题、备份与恢复';
+
+  @override
+  String get backupMenuTitle => '备份与恢复';
 
   @override
   String get exitApp => '退出';
@@ -460,9 +685,165 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String splashCountdown(Object days) {
-    return '距元旦还有 $days 天';
+  String get dataSet => '设置流量';
+
+  @override
+  String get dataTitle => '流量设置';
+
+  @override
+  String get usageTitle => '每日流量';
+
+  @override
+  String usageMonthTotal(String amount) {
+    return '本月已用 $amount';
   }
+
+  @override
+  String get dataCalculated => '自动计算';
+
+  @override
+  String get dataGrantBalance => '授权查看余量';
+
+  @override
+  String get usageToday => '今天';
+
+  @override
+  String get usageDownload => '下载';
+
+  @override
+  String get usageUpload => '上传';
+
+  @override
+  String get usageSource => '本机所有 SIM 卡 · 不含 Wi-Fi';
+
+  @override
+  String get usageGrantInfo => '请为本应用开启「使用情况访问权限」，以查看本月每天的移动流量。';
+
+  @override
+  String get usageGrant => '去授权';
+
+  @override
+  String get usageUnavailable => '此设备暂不支持查看每日流量。';
+
+  @override
+  String get usageFailed => '暂时无法读取移动流量。';
+
+  @override
+  String get usageRetry => '重试';
+
+  @override
+  String get usageSettingsFailed => '无法打开系统设置，请在系统设置中搜索「使用情况访问权限」。';
+
+  @override
+  String get dataTotal => '总流量';
+
+  @override
+  String get dataLeft => '剩余流量';
+
+  @override
+  String dataRemaining(String amount) {
+    return '剩余 $amount GB';
+  }
+
+  @override
+  String get dataInvalid => '总流量须大于 0，剩余流量须在 0 和总流量之间，最多保留三位小数。';
+
+  @override
+  String get dataSave => '保存';
+
+  @override
+  String get dataClear => '清除数据';
+
+  @override
+  String get dataSaveFailed => '更新流量失败，请重试。';
+
+  @override
+  String get holidayNewYear => '元旦';
+
+  @override
+  String get holidaySpringFestival => '春节';
+
+  @override
+  String get holidayQingming => '清明节';
+
+  @override
+  String get holidayLabourDay => '劳动节';
+
+  @override
+  String get holidayDragonBoat => '端午节';
+
+  @override
+  String get holidayMidAutumn => '中秋节';
+
+  @override
+  String get holidayNationalDay => '国庆节';
+
+  @override
+  String holidayCountdown(int days, String holiday) {
+    return '距$holiday还有 $days 天';
+  }
+
+  @override
+  String holidayToday(Object holiday) {
+    return '今天是$holiday';
+  }
+
+  @override
+  String holidayUnderway(Object holiday) {
+    return '$holiday假期中';
+  }
+
+  @override
+  String get holidayCombined => '中秋国庆';
+
+  @override
+  String get holidayListTitle => '法定节假日';
+
+  @override
+  String holidayYear(int year) {
+    return '$year年';
+  }
+
+  @override
+  String get holidayPreviousYear => '上一年';
+
+  @override
+  String get holidayNextYear => '下一年';
+
+  @override
+  String get holidayCurrentYear => '回到今年';
+
+  @override
+  String holidayDaysUntil(int days) {
+    return '还有 $days 天';
+  }
+
+  @override
+  String holidayDaysPast(int days) {
+    return '已过 $days 天';
+  }
+
+  @override
+  String get holidayOngoing => '假期中';
+
+  @override
+  String get holidayIsToday => '今天';
+
+  @override
+  String holidayBreakLength(int days) {
+    return '放假 $days 天';
+  }
+
+  @override
+  String holidayMakeup(String dates) {
+    return '补班 $dates';
+  }
+
+  @override
+  String get holidayNoMakeup => '无需补班';
+
+  @override
+  String get holidayDatesOnly => '仅显示节日日期，暂未收录该年调休安排';
 
   @override
   String get networkControl => '联网控制';
@@ -579,7 +960,44 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mine => '我的';
 
   @override
-  String get novelShelfEmpty => '还没有导入小说，点击下方按钮导入 txt 文件。';
+  String get novelShelfEmpty => '可从本地导入 TXT、EPUB、PDF 和 DOCX 文件。';
+
+  @override
+  String get novelExpandImage => '放大图片';
+
+  @override
+  String get novelExpandTable => '查看完整表格';
+
+  @override
+  String get novelPdfOriginal => '原版';
+
+  @override
+  String get novelPdfReflow => '阅读模式';
+
+  @override
+  String novelPdfPage(int page) {
+    return '第 $page 页';
+  }
+
+  @override
+  String get novelPdfNoText => '该页没有可提取的文字，请切换到原版查看。';
+
+  @override
+  String get novelPdfPrev => '上一页';
+
+  @override
+  String get novelPdfNext => '下一页';
+
+  @override
+  String get novelPdfSlider => '拖动切换页码';
+
+  @override
+  String get novelInvalidFile => '文件格式不正确、已加密或内容损坏。';
+
+  @override
+  String novelImportPartial(Object count, Object failed) {
+    return '成功导入 $count 本，$failed 本无法读取。';
+  }
 
   @override
   String get novelStartReading => '开始阅读';
@@ -646,7 +1064,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get novelFont => '字体';
 
   @override
-  String get novelFontDefault => '默认';
+  String get novelFontDefault => '跟随系统';
+
+  @override
+  String get novelFontImport => '导入字体';
+
+  @override
+  String get novelFontInvalid => '请选择可用的中文字体文件（TTF、OTF 或 TTC，最大 64 MB）。';
+
+  @override
+  String get novelFontUnavailable => '无法加载该字体，请重新选择。';
 
   @override
   String get novelAppearance => '外观';
@@ -764,6 +1191,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get phoneSmsCallLog => '通话记录';
+
+  @override
+  String get phoneSmsCallFilter => '筛选通话记录';
+
+  @override
+  String get phoneSmsAllCalls => '全部';
+
+  @override
+  String get phoneSmsNoMissedCalls => '还没有未接来电。';
 
   @override
   String get phoneSmsCallBack => '回拨';
@@ -972,6 +1408,38 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneSmsCodeCopied => '验证码已复制';
 
   @override
+  String get phoneSmsVerificationMessage => '验证消息';
+
+  @override
+  String get phoneSmsVerificationCode => '验证码';
+
+  @override
+  String get phoneSmsCopyCode => '复制验证码';
+
+  @override
+  String get phoneSmsShowOriginal => '显示原文';
+
+  @override
+  String get phoneSmsShowCard => '显示卡片';
+
+  @override
+  String get phoneSmsUpdateContact => '更新已有联系人';
+
+  @override
+  String get phoneSmsAddToBlacklist => '添加到黑名单';
+
+  @override
+  String get phoneSmsRemoveFromBlacklist => '移出黑名单';
+
+  @override
+  String get phoneSmsBlockInactive => '已加入黑名单。请在骚扰拦截中开启短信拦截。';
+
+  @override
+  String phoneSmsDeleteThreadWarning(String address) {
+    return '确定删除与 $address 的全部短信吗？删除后无法恢复。';
+  }
+
+  @override
   String get phoneSmsCopyNumber => '复制号码';
 
   @override
@@ -1072,5 +1540,286 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String contactsCountShort(Object count) {
     return '$count 位';
+  }
+
+  @override
+  String get backupSecurityTitle => '备份安全';
+
+  @override
+  String get backupSecurityNotice => '换机或重新安装后，需要输入备份密码。请妥善保管，忘记密码将无法恢复加密备份。';
+
+  @override
+  String get backupSecurityEncryption => '备份文件加密';
+
+  @override
+  String get backupSecurityRemember => '在此设备记住备份密码';
+
+  @override
+  String get backupSecurityRemembered => '已记住';
+
+  @override
+  String get backupSecurityNotRemembered => '未记住';
+
+  @override
+  String get backupSecuritySet => '设置备份密码';
+
+  @override
+  String get backupSecurityChange => '修改备份密码';
+
+  @override
+  String get backupSecurityChangeNotice => '新密码仅用于之后的备份。恢复历史备份仍需原密码，忘记密码将无法恢复。';
+
+  @override
+  String get backupSecurityForget => '清除已记住的密码';
+
+  @override
+  String get backupSecurityForgetNotice => '清除后，恢复加密备份需手动输入原密码。请先确认已妥善保存密码。';
+
+  @override
+  String get backupSecurityDisable => '关闭备份加密';
+
+  @override
+  String get backupSecurityDisableNotice =>
+      '本地导出将是明文，任何拿到文件的人都能读取其中的数据。坚果云仅允许加密文件。';
+
+  @override
+  String get backupSecurityUnlock => '解密备份';
+
+  @override
+  String get backupSecurityUnlockNotice => '请输入导出这份备份时使用的密码。';
+
+  @override
+  String get backupSecurityPassword => '备份密码';
+
+  @override
+  String get backupSecurityRepeat => '确认密码';
+
+  @override
+  String get backupSecurityMinLength => '密码至少需要 8 个字符';
+
+  @override
+  String get backupSecurityMismatch => '两次输入的密码不一致';
+
+  @override
+  String get backupSecurityRequired => '请输入备份密码';
+
+  @override
+  String get backupSecurityIncorrect => '密码错误或备份文件已损坏，请重试。';
+
+  @override
+  String get backupSecurityShow => '显示密码';
+
+  @override
+  String get backupSecurityHide => '隐藏密码';
+
+  @override
+  String get backupExport => '导出';
+
+  @override
+  String get backupImport => '导入';
+
+  @override
+  String get backupExportHint => 'Documents/inTaroAdo\n加密保存，含便签和回收站';
+
+  @override
+  String get backupPlainHint => 'Documents/inTaroAdo\n明文保存，含便签和回收站';
+
+  @override
+  String get backupEncrypted => '已加密';
+
+  @override
+  String get backupUnencrypted => '未加密';
+
+  @override
+  String get backupProtectionOn => '已开启';
+
+  @override
+  String get backupProtectionOff => '已关闭，仅本地明文导出';
+
+  @override
+  String get backupSecuritySaved => '备份安全设置已更新';
+
+  @override
+  String get backupKeyFailed => '无法在本机保存或清除密码，请检查设备安全设置。';
+
+  @override
+  String get backupKeyNotSaved => '操作已完成，但本机未能记住密码，请妥善保管。';
+
+  @override
+  String get backupRejected => '备份格式无效、文件损坏或版本不支持';
+
+  @override
+  String get backupTooLarge => '备份内容超过 64 MiB，无法处理';
+
+  @override
+  String get backupPickFile => '从设备选择备份文件';
+
+  @override
+  String get backupConverting => '正在加密备份…';
+
+  @override
+  String get backupConvert => '另存为加密备份';
+
+  @override
+  String get backupConverted => '已保存加密副本，原明文文件仍保留';
+
+  @override
+  String get backupConvertUpload => '最新备份未加密。要先生成加密副本并同步到坚果云吗？原明文文件会保留。';
+
+  @override
+  String get backupEncryptedOnly => '明文备份仅保存在本机，未上传坚果云';
+
+  @override
+  String get backupSyncedCopy => '加密副本已同步，原明文文件仍保留';
+
+  @override
+  String get backupCloudSyncFailed => '同步失败，请检查坚果云配置或网络。';
+
+  @override
+  String get backupNoRecords => '暂无保存记录';
+
+  @override
+  String backupLatestRecord(String time) {
+    return '最近：$time';
+  }
+
+  @override
+  String get backupImportHint => '选择一条保存记录进行恢复';
+
+  @override
+  String get backupLatestBadge => '最新';
+
+  @override
+  String get backupExporting => '正在导出…';
+
+  @override
+  String backupExportSuccess(String name) {
+    return '已导出：$name';
+  }
+
+  @override
+  String backupExportFailed(String error) {
+    return '导出失败：$error';
+  }
+
+  @override
+  String get backupImporting => '正在恢复…';
+
+  @override
+  String backupImportSuccess(String name) {
+    return '已恢复：$name';
+  }
+
+  @override
+  String get backupNotesRestored => '已恢复备份';
+
+  @override
+  String backupImportFailed(String error) {
+    return '导入失败：$error';
+  }
+
+  @override
+  String backupRestoreConfirm(String time) {
+    return '恢复「$time」的备份吗？设置和同一条便签会恢复到备份时的版本，其他本地便签保留。';
+  }
+
+  @override
+  String get backupConfirm => '恢复';
+
+  @override
+  String get backupPartialWarning => '部分数据恢复失败，请检查相关权限。';
+
+  @override
+  String get backupStorageUnavailable => '当前设备不支持备份文件读写';
+
+  @override
+  String get cloudSync => '坚果云';
+
+  @override
+  String get cloudNotConfigured => '未配置';
+
+  @override
+  String cloudConfigured(String user) {
+    return '已连接：$user';
+  }
+
+  @override
+  String get cloudAutoUploadOn => '自动上传已开启';
+
+  @override
+  String get cloudAutoUploadOff => '自动上传已关闭';
+
+  @override
+  String get cloudServerLabel => '服务器地址';
+
+  @override
+  String get cloudDirLabel => '云端目录';
+
+  @override
+  String get cloudUserLabel => '账号（邮箱）';
+
+  @override
+  String get cloudPasswordLabel => '应用密码';
+
+  @override
+  String get cloudPasswordHint => '在坚果云「账户信息 → 安全选项 → 第三方应用管理」生成，不是登录密码';
+
+  @override
+  String get cloudAutoUpload => '导出后自动上传到坚果云';
+
+  @override
+  String get cloudTest => '测试连接';
+
+  @override
+  String get cloudTesting => '正在连接…';
+
+  @override
+  String get cloudTestOk => '坚果云连接成功';
+
+  @override
+  String get cloudSaved => '坚果云配置已保存';
+
+  @override
+  String get cloudSyncNow => '同步最新备份到坚果云';
+
+  @override
+  String get cloudSynced => '已同步最新备份到坚果云';
+
+  @override
+  String get cloudNoLocalBackup => '本地暂无备份，请先导出';
+
+  @override
+  String get cloudTestFailed => '连接失败，请检查地址、账号与应用密码';
+
+  @override
+  String get cloudSave => '保存配置';
+
+  @override
+  String get cloudClear => '清除配置';
+
+  @override
+  String get cloudCleared => '已清除坚果云配置';
+
+  @override
+  String get cloudPrivacyNote => '仅上传加密备份，包含便签（含回收站）、联系人及各项设置。换机恢复需要原备份密码。';
+
+  @override
+  String get cloudExportedAndUploaded => '已导出并同步到坚果云';
+
+  @override
+  String get cloudUploadFailed => '已导出，但坚果云同步失败';
+
+  @override
+  String get cloudOnlyBadge => '云端';
+
+  @override
+  String get cloudRequiredFields => '请填写账号和应用密码';
+
+  @override
+  String get backupDelete => '删除';
+
+  @override
+  String backupDeleteFailed(String error) {
+    return '删除失败：$error';
   }
 }

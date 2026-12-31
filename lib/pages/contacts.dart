@@ -14,10 +14,76 @@ import '../widgets/app_toast.dart';
 import '../widgets/glass.dart';
 import './sms_thread.dart';
 
+Future<bool?> showContactEditor(BuildContext context, ContactEditPage editor) {
+  return showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: 0.42),
+    builder: (_) => editor,
+  );
+}
+
+Future<bool> showEditContactForNumber(
+  BuildContext context,
+  String rawNumber, {
+  String? contactName,
+}) async {
+  final number = normalizePhoneNumber(rawNumber);
+  ContactEntry? match;
+  try {
+    final contacts = await const ContactsService().listContacts();
+    for (final contact in contacts) {
+      if (!contact.phones.any(
+        (phone) => number == null
+            ? phone == rawNumber.trim()
+            : normalizePhoneNumber(phone) == number,
+      )) {
+        continue;
+      }
+      // 同一个号码可能存了多次，优先打开当前显示的联系人。
+      match ??= contact;
+      if (contact.name == contactName) {
+        match = contact;
+        break;
+      }
+    }
+  } on PlatformException {
+    // 无法读取通讯录时，与联系人已删除的情况统一提示。
+  } on MissingPluginException {
+    // 当前平台没有通讯录服务。
+  }
+  if (!context.mounted) return false;
+  if (match == null) {
+    AppToast.show(context, AppLocalizations.of(context).contactsMissing);
+    return false;
+  }
+  final saved = await showContactEditor(
+    context,
+    ContactEditPage(contactId: match.id),
+  );
+  return saved == true;
+}
+
+Future<bool> showAddToExistingContact(
+  BuildContext context,
+  String number,
+) async {
+  final phone = number.trim();
+  if (phone.isEmpty) return false;
+  final saved = await Navigator.of(context).push<bool>(
+    MaterialPageRoute(builder: (_) => ContactsPage._addNumber(phone)),
+  );
+  return saved == true;
+}
+
 class ContactsPage extends StatefulWidget {
-  const ContactsPage({super.key, this.initialExpandedId});
+  const ContactsPage({super.key, this.initialExpandedId}) : _numberToAdd = null;
+
+  const ContactsPage._addNumber(this._numberToAdd) : initialExpandedId = null;
 
   final int? initialExpandedId;
+  final String? _numberToAdd;
 
   @override
   State<ContactsPage> createState() => _ContactsPageState();
@@ -264,21 +330,21 @@ class _ContactsPageState extends State<ContactsPage>
         ),
       ),
     );
-  }
-
-  Future<void> _edit(ContactEntry contact) async {
-    await _showEditor(ContactEditPage(contactId: contact.id));
     if (mounted) unawaited(_refresh());
   }
 
-  Future<void> _showEditor(Widget editor) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.42),
-      builder: (_) => editor,
+  Future<void> _edit(ContactEntry contact) async {
+    await showContactEditor(context, ContactEditPage(contactId: contact.id));
+    if (mounted) unawaited(_refresh());
+  }
+
+  Future<void> _selectContact(ContactEntry contact) async {
+    FocusScope.of(context).unfocus();
+    final saved = await showContactEditor(
+      context,
+      ContactEditPage(contactId: contact.id, initialPhone: widget._numberToAdd),
     );
+    if (mounted && saved == true) Navigator.of(context).pop(true);
   }
 
   Future<void> _delete(ContactEntry contact) async {
@@ -344,7 +410,7 @@ class _ContactsPageState extends State<ContactsPage>
   }
 
   Future<void> _openCreate() async {
-    await _showEditor(const ContactEditPage());
+    await showContactEditor(context, const ContactEditPage());
     if (mounted) unawaited(_refresh());
   }
 
@@ -370,6 +436,7 @@ class _ContactsPageState extends State<ContactsPage>
     final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
     final canAdd =
+        widget._numberToAdd == null &&
         ContactsService.isSupportedPlatform &&
         !_loading &&
         !_loadError &&
@@ -403,9 +470,6 @@ class _ContactsPageState extends State<ContactsPage>
   ) {
     final view = View.of(context);
     final statusBar = view.padding.top / view.devicePixelRatio;
-    final onHero = palette.main.computeLuminance() > 0.45
-        ? Brightness.dark
-        : Brightness.light;
     final showSearch =
         _supported && !_loading && !_loadError && _state.readGranted;
     return Stack(
@@ -414,12 +478,7 @@ class _ContactsPageState extends State<ContactsPage>
         GlassBackdrop(palette: palette),
         AnnotatedRegion<SystemUiOverlayStyle>(
           sized: false,
-          value: SystemUiOverlayStyle(
-            statusBarIconBrightness: onHero,
-            statusBarBrightness: onHero == Brightness.dark
-                ? Brightness.light
-                : Brightness.dark,
-          ),
+          value: AppPalette.overlayFor(palette.main),
           child: SafeArea(
             top: false,
             child: Center(
@@ -477,7 +536,9 @@ class _ContactsPageState extends State<ContactsPage>
               if (canPop) const SizedBox(width: 2),
               Expanded(
                 child: Text(
-                  l10n.contacts,
+                  widget._numberToAdd == null
+                      ? l10n.contacts
+                      : l10n.phoneSmsUpdateContact,
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
@@ -628,13 +689,17 @@ class _ContactsPageState extends State<ContactsPage>
         separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
           final contact = visible[index];
+          final picking = widget._numberToAdd != null;
           final expanded = _expandedId == contact.id;
           return KeyedSubtree(
             key: expanded ? _expandedKey : null,
             child: _ContactRow(
               contact: contact,
               expanded: expanded,
-              onTap: () => _toggleExpanded(contact),
+              picking: picking,
+              onTap: picking
+                  ? () => _selectContact(contact)
+                  : () => _toggleExpanded(contact),
               onCall: (phone) => unawaited(_call(phone)),
               onMessage: (phone) => unawaited(_message(contact, phone)),
               onEdit: () => unawaited(_edit(contact)),
@@ -669,6 +734,7 @@ class _ContactEditPageState extends State<ContactEditPage> {
 
   final TextEditingController _name = TextEditingController();
   final List<TextEditingController> _phones = [];
+  List<String> _existingPhones = const [];
   bool _loading = false;
   bool _missing = false;
   bool _saving = false;
@@ -712,13 +778,19 @@ class _ContactEditPageState extends State<ContactEditPage> {
       }
       _disposePhones();
       _name.text = contact.name;
-      if (contact.phones.isEmpty) {
-        _phones.add(TextEditingController());
-      } else {
-        for (final phone in contact.phones) {
-          _phones.add(TextEditingController(text: phone));
-        }
+      _existingPhones = contact.phones;
+      for (final phone in _existingPhones) {
+        _phones.add(TextEditingController(text: phone));
       }
+      final extra = widget.initialPhone?.trim() ?? '';
+      final normalized = normalizePhoneNumber(extra) ?? extra;
+      if (extra.isNotEmpty &&
+          !_existingPhones.any(
+            (phone) => (normalizePhoneNumber(phone) ?? phone) == normalized,
+          )) {
+        _phones.add(TextEditingController(text: extra));
+      }
+      if (_phones.isEmpty) _phones.add(TextEditingController());
       setState(() => _loading = false);
     } on PlatformException {
       if (mounted) {
@@ -778,7 +850,7 @@ class _ContactEditPageState extends State<ContactEditPage> {
     for (final controller in _phones) {
       final phone = controller.text.trim();
       if (phone.isEmpty) continue;
-      if (!_validPhone(phone)) {
+      if (!_existingPhones.contains(phone) && !_validPhone(phone)) {
         _showSnack(l10n.phoneSmsNumberInvalid);
         return;
       }
@@ -797,12 +869,17 @@ class _ContactEditPageState extends State<ContactEditPage> {
         _showSnack(l10n.contactsPermWriteDenied);
         return;
       }
-      await _service.saveContact(
+      final saved = await _service.saveContact(
         id: widget.contactId,
         name: name,
         phones: phones,
       );
       if (!mounted) return;
+      if (saved == null) {
+        setState(() => _saving = false);
+        _showSnack(l10n.contactSaveFailed);
+        return;
+      }
       Navigator.of(context).pop(true);
     } on PlatformException {
       if (mounted) {
@@ -1144,6 +1221,7 @@ class _ContactRow extends StatelessWidget {
   const _ContactRow({
     required this.contact,
     required this.expanded,
+    required this.picking,
     required this.onTap,
     required this.onCall,
     required this.onMessage,
@@ -1153,6 +1231,7 @@ class _ContactRow extends StatelessWidget {
 
   final ContactEntry contact;
   final bool expanded;
+  final bool picking;
   final VoidCallback onTap;
   final ValueChanged<String> onCall;
   final ValueChanged<String> onMessage;
@@ -1248,7 +1327,11 @@ class _ContactRow extends StatelessWidget {
                     ),
                   ),
                   Icon(
-                    expanded ? Icons.expand_less : Icons.expand_more,
+                    picking
+                        ? Icons.chevron_right
+                        : expanded
+                        ? Icons.expand_less
+                        : Icons.expand_more,
                     size: 22,
                     color: palette.mutedText,
                   ),

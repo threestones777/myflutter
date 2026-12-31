@@ -2,8 +2,10 @@ package com.example.myflutter
 
 import android.Manifest
 import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -12,10 +14,12 @@ import android.os.Looper
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.annotation.RequiresApi
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMethodCodec
 
 class MainActivity : FlutterActivity() {
     private data class Change(
@@ -35,6 +39,11 @@ class MainActivity : FlutterActivity() {
     private var pendingOpenRoute: Map<String, Any>? = null
     private var contactsChannel: MethodChannel? = null
     private var systemFontsChannel: MethodChannel? = null
+    private var notePrivacyChannel: MethodChannel? = null
+    private var rideChannel: MethodChannel? = null
+    private var securedForNote = false
+    private var backupChannel: MethodChannel? = null
+    private var pendingBackupWrite: Triple<String, ByteArray, MethodChannel.Result>? = null
     private var pendingContactsPermissions: MethodChannel.Result? = null
     private var pendingContactRoute: Map<String, Any>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -54,6 +63,31 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        rideChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "intaroado/ride_shortcuts",
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "open") {
+                    result.success(openRidePage(call.arguments as? String))
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
+        notePrivacyChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "intaroado/note_privacy",
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "setPrivate") {
+                    setNotePrivacy(call.arguments == true)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
         networkChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "intaroado/network_control",
@@ -140,13 +174,14 @@ class MainActivity : FlutterActivity() {
                     "requestSmsRole" -> requestSmsRole(result)
                     "getCallLog" -> {
                         val args = call.arguments as? Map<*, *>
+                        val missedOnly = args?.get("missedOnly") == true
                         val offset = ((args?.get("offset") as? Number)?.toInt() ?: 0)
                             .coerceAtLeast(0)
                         val limit = ((args?.get("limit") as? Number)?.toInt() ?: 50)
                             .coerceAtLeast(1)
                         Thread {
                             val page = try {
-                                PhoneSmsBridge.callLogPage(this, offset, limit)
+                                PhoneSmsBridge.callLogPage(this, offset, limit, missedOnly)
                             } catch (_: Exception) {
                                 null
                             }
@@ -188,6 +223,26 @@ class MainActivity : FlutterActivity() {
                             result.success(PhoneSmsBridge.conversations(this, limit))
                         } catch (_: Exception) {
                             result.error("read_failed", null, null)
+                        }
+                    }
+                    "getDailyMobileUsage" -> Thread {
+                        try {
+                            val calibratedAt = (call.arguments as? Number)?.toLong()
+                            val days = DailyMobileUsage.read(applicationContext, calibratedAt)
+                            mainHandler.post { result.success(days) }
+                        } catch (_: SecurityException) {
+                            mainHandler.post { result.error("permission_denied", null, null) }
+                        } catch (_: UnsupportedOperationException) {
+                            mainHandler.post { result.error("unsupported", null, null) }
+                        } catch (_: Exception) {
+                            mainHandler.post { result.error("read_failed", null, null) }
+                        }
+                    }.start()
+                    "openUsageAccessSettings" -> {
+                        if (DailyMobileUsage.openSettings(this)) {
+                            result.success(null)
+                        } else {
+                            result.error("settings_unavailable", null, null)
                         }
                     }
                     "getThread" -> {
@@ -247,6 +302,10 @@ class MainActivity : FlutterActivity() {
                                 result.error("delete_failed", null, null)
                             }
                         }
+                    }
+                    "getMessageThreadId" -> {
+                        val id = (call.arguments as? Number)?.toLong() ?: -1L
+                        result.success(if (id >= 0) PhoneSmsBridge.messageThreadId(this, id) else null)
                     }
                     "deleteConversation" -> {
                         val threadId = (call.arguments as? Number)?.toLong() ?: -1L
@@ -379,16 +438,126 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        val readerFonts = ReaderFontStore(applicationContext)
         systemFontsChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "intaroado/system_fonts",
+            StandardMethodCodec.INSTANCE,
+            flutterEngine.dartExecutor.binaryMessenger.makeBackgroundTaskQueue(),
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "currentFont" -> result.success(SystemFontsBridge.currentFont(cacheDir))
+                        "listFonts" -> result.success(readerFonts.list())
+                        "importFont" -> {
+                            val uri = Uri.parse(requireNotNull(call.argument<String>("uri")))
+                            val name = requireNotNull(call.argument<String>("name"))
+                            result.success(readerFonts.importFont(uri, name))
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (_: Exception) {
+                    result.error("font_unavailable", null, null)
+                }
+            }
+        }
+        backupChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "intaroado/backup",
+            StandardMethodCodec.INSTANCE,
+            flutterEngine.dartExecutor.binaryMessenger.makeBackgroundTaskQueue(),
         ).also { channel ->
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "listFonts" -> Thread {
-                        val fonts = SystemFontsBridge.listFonts()
-                        mainHandler.post { result.success(fonts) }
-                    }.start()
+                    "listBackups" -> {
+                        try {
+                            result.success(BackupBridge.list(this))
+                        } catch (error: Exception) {
+                            result.error("backup_list_failed", error.message, null)
+                        }
+                    }
+                    "writeBackup" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val name = args?.get("name") as? String
+                        val bytes = args?.get("bytes") as? ByteArray
+                        if (name == null || bytes == null ||
+                            !BackupBridge.backupNamePattern.matches(name)
+                        ) {
+                            result.error("invalid_backup", null, null)
+                        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                            !BackupBridge.hasPermission(this, write = true)
+                        ) {
+                            mainHandler.post {
+                                if (pendingBackupWrite != null || isFinishing || isDestroyed) {
+                                    result.error("backup_unavailable", null, null)
+                                    return@post
+                                }
+                                pendingBackupWrite = Triple(name, bytes, result)
+                                requestPermissions(
+                                    arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                                    BACKUP_STORAGE_CONSENT,
+                                )
+                            }
+                        } else {
+                            completeBackupWrite(name, bytes, result)
+                        }
+                    }
+                    "getCloudPassword", "getBackupPassword",
+                    "setCloudPassword", "setBackupPassword",
+                    "clearCloudPassword", "clearBackupPassword" -> {
+                        val slot = if (call.method.endsWith("BackupPassword")) {
+                            BackupBridge.PasswordSlot.BACKUP
+                        } else {
+                            BackupBridge.PasswordSlot.CLOUD
+                        }
+                        val password = (call.arguments as? Map<*, *>)?.get("password") as? String
+                        try {
+                            when {
+                                call.method.startsWith("get") -> result.success(slot.read(this))
+                                call.method.startsWith("clear") -> {
+                                    slot.clear(this)
+                                    result.success(null)
+                                }
+                                password.isNullOrEmpty() -> result.error("invalid_password", null, null)
+                                else -> {
+                                    slot.save(this, password)
+                                    result.success(null)
+                                }
+                            }
+                        } catch (_: Exception) {
+                            // 换机、重装或本机密钥失效时，回退为手动输入密码。
+                            if (call.method.startsWith("get")) {
+                                result.success(null)
+                            } else {
+                                result.error("keystore_error", null, null)
+                            }
+                        }
+                    }
+                    "readBackup" -> {
+                        val name = (call.arguments as? Map<*, *>)?.get("name") as? String
+                        if (name == null || !BackupBridge.backupNamePattern.matches(name)) {
+                            result.error("invalid_backup", null, null)
+                        } else {
+                            try {
+                                result.success(BackupBridge.read(this, name))
+                            } catch (error: Exception) {
+                                result.error("backup_read_failed", error.message, null)
+                            }
+                        }
+                    }
+                    "deleteBackup" -> {
+                        val name = (call.arguments as? Map<*, *>)?.get("name") as? String
+                        if (name == null || !BackupBridge.backupNamePattern.matches(name)) {
+                            result.error("invalid_backup", null, null)
+                        } else {
+                            try {
+                                result.success(BackupBridge.delete(this, name))
+                            } catch (error: Exception) {
+                                result.error("backup_delete_failed", error.message, null)
+                            }
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -518,7 +687,28 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun setNotePrivacy(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!enabled)
+        } else {
+            // Older versions don't offer a separate switch for the task preview.
+            val flag = WindowManager.LayoutParams.FLAG_SECURE
+            if (enabled && window.attributes.flags and flag == 0) {
+                window.addFlags(flag)
+                securedForNote = true
+            } else if (!enabled && securedForNote) {
+                window.clearFlags(flag)
+                securedForNote = false
+            }
+        }
+    }
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        rideChannel?.setMethodCallHandler(null)
+        rideChannel = null
+        notePrivacyChannel?.setMethodCallHandler(null)
+        notePrivacyChannel = null
+        setNotePrivacy(false)
         NetworkRules.listeners.remove(onNetworkChanged)
         CallBlockerStore.listeners.remove(onBlockLogChanged)
         networkChannel?.setMethodCallHandler(null)
@@ -531,6 +721,9 @@ class MainActivity : FlutterActivity() {
         contactsChannel = null
         systemFontsChannel?.setMethodCallHandler(null)
         systemFontsChannel = null
+        backupChannel?.setMethodCallHandler(null)
+        backupChannel = null
+        pendingBackupWrite = null
         pendingChange = null
         pendingRole = null
         pendingSmsRole = null
@@ -538,6 +731,24 @@ class MainActivity : FlutterActivity() {
         pendingDialerRole = null
         pendingContactsPermissions = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    private fun openRidePage(link: String?): Boolean {
+        val uri = Uri.parse(link ?: return false)
+        // 绑定目标应用，避免同协议的其他应用接管，也不回退到应用首页。
+        val target = when (uri.scheme to uri.host) {
+            "imeituan" to "www.meituan.com" -> "com.sankuai.meituan"
+            "hellobike" to "hellobike.com" -> "com.jingyao.easybike"
+            else -> return false
+        }
+        return try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(target))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -637,6 +848,20 @@ class MainActivity : FlutterActivity() {
             pendingContactsPermissions = null
             pending?.success(ContactsBridge.state(this))
         }
+        if (requestCode == BACKUP_STORAGE_CONSENT) {
+            val pending = pendingBackupWrite
+            pendingBackupWrite = null
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            if (pending == null) return
+            if (granted) {
+                Thread {
+                    completeBackupWrite(pending.first, pending.second, pending.third)
+                }.start()
+            } else {
+                pending.third.error("permission_denied", null, null)
+            }
+        }
         if (requestCode == SMS_PERMISSIONS_CONSENT) {
             val granted = permissions.indices.all {
                 grantResults[it] == PackageManager.PERMISSION_GRANTED
@@ -648,6 +873,20 @@ class MainActivity : FlutterActivity() {
                 pendingSmsRole = null
                 pending?.error("permission_denied", null, null)
             }
+        }
+    }
+
+    private fun completeBackupWrite(
+        name: String,
+        bytes: ByteArray,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            result.success(BackupBridge.write(this, name, bytes))
+        } catch (_: BackupBridge.BackupAlreadyExists) {
+            result.error("backup_exists", null, null)
+        } catch (error: Exception) {
+            result.error("backup_write_failed", error.message, null)
         }
     }
 
@@ -919,6 +1158,7 @@ class MainActivity : FlutterActivity() {
         const val DIALER_ROLE_CONSENT = 56
         const val PHONE_PERMISSIONS_CONSENT = 57
         const val CONTACTS_PERMISSIONS_CONSENT = 58
+        const val BACKUP_STORAGE_CONSENT = 59
         const val CALLS_MIME_TYPE = "vnd.android.cursor.dir/calls"
         const val CONTACTS_MIME_DIR = "vnd.android.cursor.dir/contact"
         const val CONTACT_MIME_ITEM = "vnd.android.cursor.item/contact"

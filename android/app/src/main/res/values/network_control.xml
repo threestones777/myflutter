@@ -1,4 +1,3 @@
 <resources>
     <string name="network_control_session">Network control</string>
-    <string name="network_control_notification">Local app network rules are active</string>
 </resources>

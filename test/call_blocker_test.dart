@@ -34,6 +34,15 @@ void main() {
     expect(normalizePrefix(''), isNull);
   });
 
+  test('短信发件人须为有效号码，不能把字母、邮箱或拨号指令中的数字当作号码', () {
+    expect(normalizeSmsSender(' +86 138 0013 8000 '), '13800138000');
+    expect(normalizeSmsSender('10086'), '10086');
+    expect(normalizeSmsSender('ABC12345'), isNull);
+    expect(normalizeSmsSender('12345@example.org'), isNull);
+    expect(normalizeSmsSender('*123#'), isNull);
+    expect(normalizeSmsSender(''), isNull);
+  });
+
   test('normalizes keywords', () {
     expect(normalizeKeyword('  拒收请回复R  '), '拒收请回复R');
     expect(normalizeKeyword('退订'), '退订');

@@ -5,7 +5,10 @@ import 'package:enough_convert/gbk.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'book_format.dart';
 import 'novel_file_store.dart';
+import 'reading_cache.dart';
+import 'reading_document.dart';
 import 'system_fonts.dart';
 
 /// 章节索引：只记录标题和正文区间，避免为整本书创建逐字对象。
@@ -23,10 +26,35 @@ class NovelChapter {
 
 /// 解析结果：正文常驻内存（约几 MB），章节只做轻量索引。
 class ParsedNovel {
-  const ParsedNovel({required this.text, required this.chapters});
+  const ParsedNovel({
+    required this.text,
+    required this.chapters,
+    this.document,
+  });
+
+  factory ParsedNovel.fromDocument(
+    ReadingDocument document, {
+    String Function(int)? pageLabel,
+  }) {
+    return ParsedNovel(
+      text: '',
+      document: document,
+      chapters: [
+        for (final (index, section) in document.sections.indexed)
+          NovelChapter(
+            title: pageLabel != null && section.title == (index + 1).toString()
+                ? pageLabel(index + 1)
+                : section.title,
+            contentStart: 0,
+            end: 0,
+          ),
+      ],
+    );
+  }
 
   final String text;
   final List<NovelChapter> chapters;
+  final ReadingDocument? document;
 }
 
 /// 书架上的书籍信息。
@@ -36,6 +64,7 @@ class NovelBook {
     required this.path,
     required this.title,
     required this.author,
+    this.cover,
   });
 
   /// 进度存储使用的唯一标识。
@@ -45,6 +74,8 @@ class NovelBook {
   final String path;
   final String title;
   final String author;
+  final Uint8List? cover;
+  BookFormat get format => BookFormat.fromPath(path) ?? BookFormat.txt;
 }
 
 /// 阅读进度：章节下标 + 章内句子/字下标，用于精确恢复到上一页。
@@ -68,7 +99,7 @@ class NovelProgress {
   final double percent;
 }
 
-/// txt 小说加载、解码、章节解析与阅读进度存储。
+/// 本地书籍导入、分格式加载与阅读进度存储。
 class NovelService {
   NovelService._();
 
@@ -90,31 +121,41 @@ class NovelService {
     multiLine: true,
   );
 
-  /// 列出用户导入的 txt（按导入时间从旧到新，新添加的排在后面）。
+  /// 逐本读取缩略图，避免同时打开大量 PDF。单个坏文件仍可在书架上删除。
   static Future<List<NovelBook>> listBooks() async {
-    try {
-      final paths = await NovelFileStore.listFiles();
-      return paths.map(_bookFromFile).toList(growable: false);
-    } on Object {
-      // 不支持文件系统的平台返回空书架。
-      return const <NovelBook>[];
+    final books = <NovelBook>[];
+    for (final path in await NovelFileStore.listFiles()) {
+      try {
+        books.add(await _describe(path));
+      } on Object {
+        books.add(_bookFromFile(path));
+      }
     }
+    return books;
   }
 
-  static String _stripExtension(String fileName) {
-    const extension = '.txt';
-    return fileName.toLowerCase().endsWith(extension)
-        ? fileName.substring(0, fileName.length - extension.length)
-        : fileName;
+  static Future<NovelBook> _describe(String path) async {
+    final format = BookFormat.fromPath(path)!;
+    if (format == BookFormat.txt) return _bookFromFile(path);
+    final info = await readBookInfo(path, format);
+    return _bookFromFile(path, info);
   }
 
-  static NovelBook _bookFromFile(String path) {
+  static NovelBook _bookFromFile(String path, [ReadingDocument? info]) {
     final fileName = path.split(RegExp(r'[/\\]')).last;
-    final baseName = _stripExtension(fileName);
+    final baseName = fileName.substring(0, fileName.lastIndexOf('.')).trim();
     final quoted = RegExp(r'《([^《》]*)》').firstMatch(baseName);
     String title;
     String author;
-    if (quoted != null && quoted.group(1)!.trim().isNotEmpty) {
+    final format = BookFormat.fromPath(path);
+    if (format != BookFormat.txt) {
+      title = info?.title?.trim() ?? '';
+      author = info?.author?.trim() ?? '';
+      // 不把文档生成器写入的默认 creator 当成作者。
+      if (format == BookFormat.docx && author.toLowerCase() == 'apache poi') {
+        author = '';
+      }
+    } else if (quoted != null && quoted.group(1)!.trim().isNotEmpty) {
       // 书名号内的书名可能包含 '_'，优先整体提取，剩余部分作为作者。
       title = quoted.group(0)!.trim();
       author = baseName
@@ -128,6 +169,7 @@ class NovelService {
       author = parts.length > 1 ? parts.sublist(1).join('_').trim() : '';
     }
     return NovelBook(
+      cover: info?.cover,
       id: 'file:$path',
       path: path,
       title: title.isEmpty ? baseName : title,
@@ -135,21 +177,34 @@ class NovelService {
     );
   }
 
-  /// 把用户选择的 txt 保存到应用目录，返回导入后的书籍信息。
   static Future<NovelBook> importBook({
     required Uint8List bytes,
     required String fileName,
-  }) async {
-    final savedPath = await NovelFileStore.importBytes(bytes, fileName);
-    return _bookFromFile(savedPath);
+  }) => importStream(Stream.value(bytes), fileName);
+
+  static Future<NovelBook> importStream(
+    Stream<List<int>> data,
+    String fileName,
+  ) async {
+    final path = await NovelFileStore.importStream(data, fileName);
+    try {
+      return await _describe(path);
+    } on Object {
+      // 只撤销本次创建的副本，不动用户选中的原件。
+      await NovelFileStore.deleteFile(path);
+      rethrow;
+    }
   }
 
-  /// 删除导入的 txt 以及对应阅读进度；成功时返回 null。
+  /// 删除导入的书籍以及对应阅读进度；成功时返回 null。
   static Future<String?> deleteBook(NovelBook book) async {
     try {
       await NovelFileStore.deleteFile(book.path);
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_progressKey(book.id));
+      if (book.format == BookFormat.pdf) {
+        await prefs.remove('novel_pdf_reflow_${book.id}');
+      }
       if (prefs.getString(_lastReadKey) == book.id) {
         await prefs.remove(_lastReadKey);
       }
@@ -167,9 +222,33 @@ class NovelService {
   }
 
   /// 读取并解析整本小说。解码和正则匹配都放到 isolate，避免首开卡顿。
-  static Future<ParsedNovel> load(NovelBook book) async {
+  static Future<ParsedNovel> load(
+    NovelBook book, {
+    String Function(int)? pageLabel,
+  }) async {
+    if (book.format != BookFormat.txt) {
+      return ParsedNovel.fromDocument(
+        await loadReadingDocument(book.path, book.format),
+        pageLabel: book.format == BookFormat.pdf ? pageLabel : null,
+      );
+    }
     final bytes = await NovelFileStore.readBytes(book.path);
     return compute(parseNovelBytes, bytes);
+  }
+
+  /// 纵向滚动与分页使用相同的块下标，图片和表格也能作为进度锚点。
+  static List<ReadingBlock> chapterBlocks(ParsedNovel novel, int index) {
+    if (novel.chapters.isEmpty) return const [];
+    final safe = index.clamp(0, novel.chapters.length - 1);
+    final blocks = novel.document?.sections[safe].blocks;
+    if (blocks != null) return blocks;
+    return [
+      for (final line in chapterText(
+        novel,
+        safe,
+      ).split('\n').map((line) => line.trim()))
+        if (line.isNotEmpty) ReadingBlock(text: line),
+    ];
   }
 
   /// 取某一章的正文文本（不含章节标题）。
@@ -179,6 +258,16 @@ class NovelService {
     }
     final safeIndex = chapterIndex.clamp(0, novel.chapters.length - 1).toInt();
     final chapter = novel.chapters[safeIndex];
+    final blocks = novel.document?.sections[safeIndex].blocks;
+    if (blocks != null) {
+      return blocks
+          .map(
+            (block) =>
+                block.table?.map((row) => row.join('\t')).join('\n') ??
+                (block.image == null ? block.text : '\uFFFC'),
+          )
+          .join('\n');
+    }
     final start = chapter.contentStart.clamp(0, novel.text.length).toInt();
     final end = chapter.end.clamp(start, novel.text.length).toInt();
     return novel.text.substring(start, end);

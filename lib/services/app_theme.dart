@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// InTaroAdo theme palette. The seven colors come from the design spec
@@ -97,6 +98,20 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// 状态栏图标在 GlassBackdrop 上的明暗。
   Brightness get backdropIconBrightness =>
       isDark ? Brightness.light : Brightness.dark;
+
+  /// 透明标题栏要指定其下方实际绘制的底色。这里只设置顶部状态栏。
+  static SystemUiOverlayStyle overlayFor(Color background) {
+    final brightness = ThemeData.estimateBrightnessForColor(background);
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarBrightness: brightness,
+      statusBarIconBrightness: brightness == Brightness.light
+          ? Brightness.dark
+          : Brightness.light,
+    );
+  }
+
+  SystemUiOverlayStyle get backdropOverlay => overlayFor(bg);
 
   /// 毛玻璃表面的半透明填充色。
   Color get glassFill => _glassBase.withValues(alpha: isDark ? 0.68 : 0.80);
@@ -296,7 +311,7 @@ class AppPalettes {
   }
 }
 
-ThemeData buildAppTheme(AppPalette palette) {
+ThemeData buildAppTheme(AppPalette palette, {String? fontFamily}) {
   final scheme =
       ColorScheme.fromSeed(
         seedColor: palette.main,
@@ -316,6 +331,7 @@ ThemeData buildAppTheme(AppPalette palette) {
       );
 
   return ThemeData(
+    fontFamily: fontFamily,
     colorScheme: scheme,
     scaffoldBackgroundColor: palette.bg,
     canvasColor: palette.bg,
@@ -343,11 +359,16 @@ ThemeData buildAppTheme(AppPalette palette) {
       backgroundColor: palette.surface,
       surfaceTintColor: Colors.transparent,
       titleTextStyle: TextStyle(
+        fontFamily: fontFamily,
         color: palette.text,
         fontSize: 18,
         fontWeight: FontWeight.w600,
       ),
-      contentTextStyle: TextStyle(color: palette.textSecondary, fontSize: 14),
+      contentTextStyle: TextStyle(
+        fontFamily: fontFamily,
+        color: palette.textSecondary,
+        fontSize: 14,
+      ),
     ),
     cardTheme: CardThemeData(
       color: palette.surface,

@@ -8,7 +8,9 @@ import 'package:intaroado/pages/home_page.dart';
 import 'package:intaroado/pages/language_provider.dart';
 import 'package:intaroado/pages/network_control.dart';
 import 'package:intaroado/pages/phone_sms.dart';
+import 'package:intaroado/pages/sms_thread.dart';
 import 'package:intaroado/pages/theme_provider.dart';
+import 'package:intaroado/services/app_theme.dart';
 import 'package:intaroado/services/call_blocker_service.dart';
 import 'package:intaroado/services/contacts_service.dart';
 import 'package:intaroado/services/phone_sms_service.dart';
@@ -28,6 +30,7 @@ void main() {
   late bool contactsGranted;
   late Map<String, String> contactNames;
   late bool writeContactsGranted;
+  late bool readContactsGranted;
   late Map<Object?, Object?>? savedContact;
   late List<String> dialed;
   late List<Map<Object?, Object?>> sent;
@@ -105,7 +108,7 @@ void main() {
     'contactsGranted': contactsGranted,
   };
 
-  void installHandler() {
+  void installHandler({bool ignoresMissedOnly = false}) {
     phoneDefault = false;
     smsDefault = true;
     callLogGranted = true;
@@ -115,6 +118,7 @@ void main() {
     contactNames = {};
     callLogEntries = List.of(baseCallLog);
     writeContactsGranted = false;
+    readContactsGranted = false;
     savedContact = null;
     dialed = [];
     sent = [];
@@ -156,14 +160,14 @@ void main() {
             case 'getState':
               return {
                 'supported': true,
-                'readGranted': false,
+                'readGranted': readContactsGranted,
                 'writeGranted': writeContactsGranted,
               };
             case 'requestPermissions':
               if (call.arguments == 'write') writeContactsGranted = true;
               return {
                 'supported': true,
-                'readGranted': false,
+                'readGranted': readContactsGranted,
                 'writeGranted': writeContactsGranted,
               };
             case 'listContacts':
@@ -178,6 +182,12 @@ void main() {
               final args = Map<Object?, Object?>.from(call.arguments as Map);
               savedContact = args;
               final phones = (args['phones'] as List).cast<String>();
+              if (args['id'] != null) {
+                final original = contacts().firstWhere(
+                  (item) => item['id'] == args['id'],
+                );
+                contactNames.removeWhere((_, name) => name == original['name']);
+              }
               for (final phone in phones) {
                 contactNames[phone] = args['name'] as String;
               }
@@ -205,11 +215,17 @@ void main() {
               final args = call.arguments as Map?;
               final offset = (args?['offset'] as num?)?.toInt() ?? 0;
               final limit = (args?['limit'] as num?)?.toInt() ?? 50;
-              final all = callLogGranted
-                  ? callLogEntries
-                  : <Map<String, Object>>[];
+              final missedOnly =
+                  !ignoresMissedOnly && args?['missedOnly'] == true;
+              final all = callLogEntries.where((entry) {
+                if (!callLogGranted || deletedCalls.contains(entry['id'])) {
+                  return false;
+                }
+                return !missedOnly || const {3, 5, 6}.contains(entry['type']);
+              }).toList();
               final entries = all.skip(offset).take(limit).toList();
               return {
+                if (!ignoresMissedOnly) 'missedOnly': missedOnly,
                 'entries': entries,
                 'hasMore': offset + entries.length < all.length,
                 'total': all.length,
@@ -233,6 +249,7 @@ void main() {
               };
             case 'getConversations':
               return conversations
+                  .where((item) => !deletedThreads.contains(item['threadId']))
                   .map(
                     (item) => {
                       ...item,
@@ -251,6 +268,8 @@ void main() {
             case 'deleteCallLogEntry':
               deletedCalls.add((call.arguments as num).toInt());
               return null;
+            case 'getMessageThreadId':
+              return call.arguments == 1001 ? 19 : null;
             case 'deleteConversation':
               deletedThreads.add((call.arguments as num).toInt());
               return null;
@@ -420,6 +439,242 @@ void main() {
     expect(find.text('13800000119'), findsOneWidget);
   });
 
+  Future<void> chooseCallFilter(WidgetTester tester, String filter) async {
+    await tester.tap(find.byKey(const ValueKey('call-log-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('call-log-filter-$filter')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('未接包含未接、拒接和拦截，跨页筛选并按筛选结果计数', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    callLogEntries = [
+      for (var i = 0; i < 101; i++)
+        {
+          'id': 1000 + i,
+          'number': '1380000${i.toString().padLeft(4, '0')}',
+          'date': now - i * 60000,
+          'duration': 0,
+          'type': i < 50 ? 2 : [3, 5, 6][i % 3],
+        },
+    ];
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+    expect(find.text('全部'), findsOneWidget);
+    expect(find.text('101'), findsOneWidget);
+    expect(find.text('13800000050'), findsNothing);
+
+    await chooseCallFilter(tester, 'missed');
+    expect(find.text('未接'), findsOneWidget);
+    expect(find.text('51'), findsOneWidget);
+    expect(find.text('13800000000'), findsNothing);
+    expect(find.text('13800000050'), findsOneWidget);
+    expect(find.text('13800000100'), findsNothing);
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -4000));
+    await tester.pumpAndSettle();
+    expect(find.text('13800000100'), findsOneWidget);
+  });
+
+  testWidgets('旧版 Android 忽略未接筛选时，跨页排除呼入和呼出，切回全部恢复总数', (tester) async {
+    installHandler(ignoresMissedOnly: true);
+    addTearDown(resetHandler);
+    sizeView(tester);
+    callLogEntries = [
+      for (var i = 0; i < 101; i++)
+        {
+          'id': 1000 + i,
+          'number': '1380000${i.toString().padLeft(4, '0')}',
+          'date': now - i * 60000,
+          'duration': 0,
+          'type': switch (i) {
+            50 => 3,
+            72 => 5,
+            100 => 6,
+            _ => i.isEven ? 2 : 1,
+          },
+        },
+    ];
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+    expect(find.text('101'), findsOneWidget);
+
+    await chooseCallFilter(tester, 'missed');
+    expect(find.text('未接'), findsOneWidget);
+    expect(find.text('101'), findsNothing);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('13800000000'), findsNothing);
+    expect(find.text('13800000001'), findsNothing);
+    expect(find.text('13800000050'), findsOneWidget);
+    expect(find.text('13800000072'), findsOneWidget);
+    expect(find.text('13800000100'), findsOneWidget);
+
+    await chooseCallFilter(tester, 'all');
+    expect(find.text('全部'), findsOneWidget);
+    expect(find.text('101'), findsOneWidget);
+    expect(find.text('13800000000'), findsOneWidget);
+    expect(find.text('13800000001'), findsOneWidget);
+  });
+
+  testWidgets('旧版 Android 首屏恰好全是未接时，仍按筛选后的数量和偏移分页', (_) async {
+    installHandler(ignoresMissedOnly: true);
+    addTearDown(resetHandler);
+    callLogEntries = [
+      for (var i = 0; i < 503; i++)
+        {
+          ...baseCallLog.last,
+          'id': i,
+          'type': i < 50 || i == 502
+              ? 3
+              : i.isEven
+              ? 1
+              : 2,
+        },
+    ];
+    const service = PhoneSmsService();
+    final first = await service.getCallLog(missedOnly: true);
+    expect(first.total, 51);
+    expect(first.entries, hasLength(50));
+    expect(first.hasMore, isTrue);
+    final next = await service.getCallLog(missedOnly: true, offset: 50);
+    expect(next.total, 51);
+    expect(next.entries.single.id, 502);
+    expect(next.hasMore, isFalse);
+  });
+
+  testWidgets('旧版 Android 忽略未接筛选且没有未接时显示空列表', (tester) async {
+    installHandler(ignoresMissedOnly: true);
+    addTearDown(resetHandler);
+    sizeView(tester);
+    callLogEntries.removeLast();
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+
+    await chooseCallFilter(tester, 'missed');
+    expect(find.text('还没有未接来电。'), findsOneWidget);
+    expect(find.text('10086'), findsNothing);
+    expect(find.text('13500135000'), findsNothing);
+    await chooseCallFilter(tester, 'all');
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('10086'), findsOneWidget);
+  });
+
+  testWidgets('切到短信后返回并刷新，保留未接分类并显示新增来电', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    phoneDefault = true;
+    tester.view.physicalSize = const Size(320, 680);
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+    await chooseCallFilter(tester, 'missed');
+    await tester.tap(find.byKey(const ValueKey('phone-sms-mode-sms')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('call-log-filter')), findsNothing);
+    expect(find.text('10086'), findsOneWidget);
+
+    callLogEntries.insert(0, {
+      ...baseCallLog.last,
+      'number': '95566',
+      'id': 13,
+    });
+    PhoneSmsService.incomingOpen.value = const PhoneSmsOpenTarget(
+      kind: PhoneSmsOpenTarget.kindCalls,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('未接'), findsOneWidget);
+    expect(find.text('95566'), findsOneWidget);
+    expect(find.text('95555'), findsOneWidget);
+    expect(find.text('10086'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('未接分类全选只删除未接记录，清空后仍可切回全部', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+    await chooseCallFilter(tester, 'missed');
+    expect(find.text('95555'), findsOneWidget);
+    expect(find.text('10086'), findsNothing);
+    for (final key in [
+      'phone-sms-batch-delete',
+      'phone-sms-select-all',
+      'phone-sms-delete-selected',
+      'batch-delete-confirm',
+    ]) {
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+    expect(deletedCalls, [12]);
+    expect(find.text('还没有未接来电。'), findsOneWidget);
+
+    await chooseCallFilter(tester, 'all');
+    expect(find.text('全部'), findsOneWidget);
+    expect(find.text('10086'), findsOneWidget);
+    expect(find.text('13500135000'), findsOneWidget);
+    expect(find.text('95555'), findsNothing);
+  });
+
+  testWidgets('通话和短信列表无底部遮罩且延伸到屏幕底部，末行可滚至悬浮按钮上方', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 34);
+    tester.view.viewPadding = tester.view.padding;
+    phoneDefault = true;
+    callLogEntries = [
+      for (var i = 0; i < 24; i++)
+        {...baseCallLog.first, 'id': 100 + i, 'number': '135001350$i'},
+    ];
+    final originalCount = conversations.length;
+    addTearDown(() => conversations.length = originalCount);
+    for (var i = 0; i < 24; i++) {
+      conversations.add({
+        ...conversations.first,
+        'threadId': 100 + i,
+        'address': '135001350$i',
+      });
+    }
+    await tester.pumpWidget(
+      localizedApp(HomePage(), theme: buildAppTheme(AppPalettes.festive)),
+    );
+    await tester.pumpAndSettle();
+
+    final glass = find.byKey(const ValueKey('nav-glass-surface'));
+    final page = find.byType(PhoneSmsPage);
+    final list = find.byType(ListView).first;
+    for (final mode in ['call', 'sms']) {
+      await tester.tap(find.byKey(ValueKey('phone-sms-mode-$mode')));
+      await tester.pumpAndSettle();
+      final navTop = tester.getTopLeft(glass).dy;
+      expect(tester.getBottomLeft(list).dy, tester.getBottomLeft(page).dy);
+      expect(
+        find.descendant(of: page, matching: find.byType(ShaderMask)),
+        findsNothing,
+      );
+      await tester.drag(list, const Offset(0, -2400));
+      await tester.pumpAndSettle();
+      final button = find.byKey(
+        ValueKey(
+          mode == 'call'
+              ? 'phone-sms-dialpad-entry'
+              : 'phone-sms-new-message-entry',
+        ),
+      );
+      expect(navTop - tester.getBottomLeft(button).dy, closeTo(30, .01));
+      expect(
+        tester.getBottomLeft(find.text('13500135023')).dy,
+        lessThan(tester.getTopLeft(button).dy),
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('keeps the phone page alive across tab switches', (tester) async {
     installHandler();
     addTearDown(resetHandler);
@@ -447,6 +702,155 @@ void main() {
     expect(find.byType(PhoneSmsPage), findsOneWidget);
     expect(find.text('10086'), findsOneWidget);
     expect(stateCalls, initialLoads);
+  });
+
+  testWidgets('从通讯页进入拨号盘按玻璃背景切换状态栏，返回后恢复主题色顶栏', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.padding = const FakeViewPadding(top: 24);
+    for (final (palette, listIcons, dialIcons) in [
+      (AppPalettes.breakfast, Brightness.dark, Brightness.dark),
+      (AppPalettes.sky, Brightness.light, Brightness.dark),
+      (AppPalettes.concrete, Brightness.light, Brightness.light),
+    ]) {
+      await tester.pumpWidget(
+        localizedApp(const PhoneSmsPage(), theme: buildAppTheme(palette)),
+      );
+      await tester.pumpAndSettle();
+      expect(SystemChrome.latestStyle!.statusBarIconBrightness, listIcons);
+      await tester.tap(find.byKey(const ValueKey('phone-sms-dialpad-entry')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('dialpad-number')), findsOneWidget);
+      final style = SystemChrome.latestStyle!;
+      expect(style.statusBarColor, Colors.transparent);
+      expect(style.statusBarIconBrightness, dialIcons, reason: palette.nameZh);
+      expect(style.statusBarBrightness, palette.brightness);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(SystemChrome.latestStyle!.statusBarIconBrightness, listIcons);
+    }
+  });
+
+  testWidgets('短信阅读页状态栏随顶栏切换，返回后恢复列表配色', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    tester.view.padding = const FakeViewPadding(top: 24);
+    for (final palette in AppPalettes.all) {
+      await tester.pumpWidget(
+        localizedApp(const PhoneSmsPage(), theme: buildAppTheme(palette)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('phone-sms-mode-sms')));
+      await tester.pumpAndSettle();
+      final listIcons = SystemChrome.latestStyle!.statusBarIconBrightness;
+      await tester.tap(find.text('10086'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('thread-input')), findsOneWidget);
+      final style = SystemChrome.latestStyle!;
+      expect(style.statusBarColor, Colors.transparent);
+      expect(
+        style.statusBarIconBrightness,
+        palette.isDark ? Brightness.light : Brightness.dark,
+        reason: palette.nameZh,
+      );
+      expect(style.statusBarBrightness, palette.brightness);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(SystemChrome.latestStyle!.statusBarIconBrightness, listIcons);
+    }
+  });
+
+  testWidgets('已保存联系人的短信关闭菜单后，点左上角返回区一次回到短信列表', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+    tester.view.viewPadding = tester.view.padding;
+    contactNames['10086'] = '示例联系人';
+    await tester.pumpWidget(
+      localizedApp(HomePage(), theme: buildAppTheme(AppPalettes.festive)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('phone-sms-mode-sms')));
+    await tester.pumpAndSettle();
+    for (final x in [32.0, 6.0, 58.0]) {
+      await tester.tap(find.text('示例联系人'));
+      await tester.pumpAndSettle();
+      if (x == 32) {
+        await tester.enterText(
+          find.byKey(const ValueKey('thread-input')),
+          '草稿',
+        );
+        final oldBar = tester.element(find.byType(AppBar));
+        unawaited(tester.binding.reassembleApplication());
+        await tester.pumpAndSettle();
+        expect(oldBar.mounted, isFalse);
+        expect(find.text('草稿'), findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('thread-call')), findsOneWidget);
+      expect(find.byKey(const ValueKey('thread-more')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('thread-more')));
+      await tester.pumpAndSettle();
+      expect(find.text('编辑联系人'), findsOneWidget);
+      await tester.tapAt(const Offset(120, 400));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('thread-input')));
+      await tester.pumpAndSettle();
+      final center = tester.getCenter(find.byType(BackButton));
+      await tester.tapAt(Offset(x, center.dy));
+      await tester.pumpAndSettle();
+      expect(find.byType(SmsThreadPage), findsNothing, reason: 'x = $x');
+      expect(find.text('快递已到驿站'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+    expect(sent, isEmpty);
+    expect(dialed, isEmpty);
+  });
+
+  testWidgets('短信标题分行，窄屏大字和键盘下输入框仍可多行编辑', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.padding = const FakeViewPadding(top: 24);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    const name = '例子通讯录中很长的联系人名称';
+    const number = '13500135000';
+    await tester.pumpWidget(
+      localizedApp(const SmsThreadPage(address: number, contactName: name)),
+    );
+    await tester.pumpAndSettle();
+    final bar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(
+      tester.getSize(find.byWidget(bar.flexibleSpace!)),
+      tester.getSize(find.byType(AppBar)),
+    );
+    expect(
+      tester.getBottomLeft(find.text(name)).dy,
+      lessThan(tester.getTopLeft(find.text(number)).dy),
+    );
+    expect(find.text('广东 汕头 移动'), findsOneWidget);
+    final composer = find.byKey(const ValueKey('thread-composer'));
+    final input = find.byKey(const ValueKey('thread-input'));
+    final send = find.byKey(const ValueKey('thread-send'));
+    final initial = tester.getRect(composer);
+    expect(initial.left, greaterThan(0));
+    expect(initial.right, lessThan(320));
+    expect(tester.widget<IconButton>(send).onPressed, isNull);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+    await tester.enterText(input, '第一行\n第二行\n第三行\n第四行');
+    await tester.pumpAndSettle();
+    final expanded = tester.getRect(composer);
+    expect(expanded.bottom, lessThanOrEqualTo(400));
+    expect(expanded.height, greaterThan(initial.height));
+    expect(expanded.contains(tester.getCenter(send)), isTrue);
+    expect(tester.widget<IconButton>(send).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('shows recents, dials, and sends messages', (tester) async {
@@ -497,6 +901,7 @@ void main() {
     expect(readThreads, contains(1));
 
     await tester.enterText(find.byKey(const ValueKey('thread-input')), '收到，谢谢');
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('thread-send')));
     await tester.pumpAndSettle();
     expect(sent, hasLength(1));
@@ -523,6 +928,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('13800138000'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('thread-input')), '你好');
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('thread-send')));
     await tester.pumpAndSettle();
     expect(sent, hasLength(2));
@@ -567,6 +973,235 @@ void main() {
     expect(find.byKey(const ValueKey('thread-input')), findsOneWidget);
   });
 
+  Future<void> openThreadMenu(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('thread-more')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapThreadMenu(WidgetTester tester, String label) async {
+    await openThreadMenu(tester);
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+  }
+
+  void expectSavedContactMenu() {
+    expect(find.text('编辑联系人'), findsOneWidget);
+    expect(find.text('删除'), findsOneWidget);
+    expect(find.text('新建联系人'), findsNothing);
+    expect(find.text('更新已有联系人'), findsNothing);
+    expect(find.text('添加到黑名单'), findsNothing);
+    expect(find.text('移出黑名单'), findsNothing);
+  }
+
+  testWidgets('已存号码的短信菜单直接编辑对应联系人，改名后刷新标题并保留全部号码', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    contactNames = {'01055500001': '示例联系人', '10086': '示例联系人'};
+    await tester.pumpWidget(
+      localizedApp(const SmsThreadPage(address: '10086', threadId: 1)),
+    );
+    await tester.pumpAndSettle();
+    await openThreadMenu(tester);
+    expectSavedContactMenu();
+    await tester.tap(find.text('编辑联系人'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ContactsPage), findsNothing);
+    expect(
+      tester.widget<ContactEditPage>(find.byType(ContactEditPage)).contactId,
+      9,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('contact-name-input')),
+      '新名称',
+    );
+    await tester.tap(find.byKey(const ValueKey('contact-save')));
+    await tester.pumpAndSettle();
+    expect(savedContact?['id'], 9);
+    expect(savedContact?['phones'], ['01055500001', '10086']);
+    expect(find.text('新名称'), findsOneWidget);
+    expect(find.text('示例联系人'), findsNothing);
+    expect(savedBlockRules, isEmpty);
+    expect(deletedThreads, isEmpty);
+  });
+
+  testWidgets('已存的带国家码短信号码可直接编辑，菜单不显示移出黑名单', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    contactNames['13500135000'] = '示例联系人';
+    blockedNumbers.add('13500135000');
+    await tester.pumpWidget(
+      localizedApp(
+        const SmsThreadPage(address: '+86 135 0013 5000', contactName: '示例联系人'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openThreadMenu(tester);
+    expectSavedContactMenu();
+    await tester.tap(find.text('编辑联系人'));
+    await tester.pumpAndSettle();
+    expect(find.text('13500135000'), findsOneWidget);
+    expect(savedContact, isNull);
+    expect(blockedNumbers, {'13500135000'});
+  });
+
+  testWidgets('短信联系人查询完成前不弹出陌生号码菜单，换号后恢复陌生号码操作', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    contactNames['10086'] = '示例联系人';
+    final gate = contactNamesGate = Completer<void>();
+    await tester.pumpWidget(
+      localizedApp(const SmsThreadPage(address: '10086', threadId: 1)),
+    );
+    await openThreadMenu(tester);
+    expect(find.text('添加到黑名单'), findsNothing);
+    expect(find.text('新建联系人'), findsNothing);
+    gate.complete();
+    await tester.pumpAndSettle();
+    await tapThreadMenu(tester, '编辑联系人');
+    await tester.enterText(
+      find.byKey(const ValueKey('contact-phone-input-0')),
+      '10010',
+    );
+    await tester.tap(find.byKey(const ValueKey('contact-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('示例联系人'), findsNothing);
+    expect(find.text('10086'), findsOneWidget);
+    await openThreadMenu(tester);
+    expect(find.text('新建联系人'), findsOneWidget);
+    expect(find.text('更新已有联系人'), findsOneWidget);
+    expect(find.text('添加到黑名单'), findsOneWidget);
+    expect(find.text('编辑联系人'), findsNothing);
+  });
+
+  testWidgets('短信顶栏可以拨号、新建联系人，保存后立刻更新姓名', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.pumpWidget(
+      localizedApp(const SmsThreadPage(address: '10086', threadId: 1)),
+    );
+    await tester.pumpAndSettle();
+    expect(dialed, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('thread-call')));
+    await tester.pumpAndSettle();
+    expect(dialed, ['10086']);
+    await tapThreadMenu(tester, '新建联系人');
+    expect(find.byType(ContactEditPage), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ContactEditPage),
+        matching: find.text('10086'),
+      ),
+      findsOneWidget,
+    );
+    expect(savedContact, isNull);
+    await tester.enterText(
+      find.byKey(const ValueKey('contact-name-input')),
+      '示例客服',
+    );
+    await tester.tap(find.byKey(const ValueKey('contact-save')));
+    await tester.pumpAndSettle();
+    expect(savedContact!['phones'], ['10086']);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('示例客服')),
+      findsOneWidget,
+    );
+    await openThreadMenu(tester);
+    expectSavedContactMenu();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('短信菜单可选择已有联系人并追加号码，原号码保留', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    readContactsGranted = true;
+    contactNames['01055500001'] = '示例联系人';
+    await tester.pumpWidget(
+      localizedApp(const SmsThreadPage(address: '10086', threadId: 1)),
+    );
+    await tester.pumpAndSettle();
+    await tapThreadMenu(tester, '更新已有联系人');
+    await tester.tap(find.byKey(const ValueKey('contact-row-9')));
+    await tester.pumpAndSettle();
+    expect(savedContact, isNull);
+    await tester.tap(find.byKey(const ValueKey('contact-save')));
+    await tester.pumpAndSettle();
+    expect(savedContact!['id'], 9);
+    expect(savedContact!['phones'], ['01055500001', '10086']);
+    expect(find.byType(ContactsPage), findsNothing);
+    expect(find.text('示例联系人'), findsOneWidget);
+    await openThreadMenu(tester);
+    expectSavedContactMenu();
+  });
+
+  testWidgets('短信菜单复用黑名单，未设默认短信时提示设置，支持移出', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    blockedNumbers.add('10016');
+    await tester.pumpWidget(
+      localizedApp(const SmsThreadPage(address: '+86 10086', threadId: 1)),
+    );
+    await tester.pumpAndSettle();
+    await tapThreadMenu(tester, '添加到黑名单');
+    expect(blockedNumbers, {'10016', '10086'});
+    expect(find.textContaining('请在骚扰拦截中开启短信拦截'), findsOneWidget);
+    await tapThreadMenu(tester, '移出黑名单');
+    expect(blockedNumbers, {'10016'});
+    expect(savedBlockRules, hasLength(2));
+    expect(deletedThreads, isEmpty);
+  });
+
+  testWidgets('短信菜单删除整段会话须确认，删除后返回并刷新列表', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('phone-sms-mode-sms')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('10086'));
+    await tester.pumpAndSettle();
+    await tapThreadMenu(tester, '删除');
+    expect(find.textContaining('与 10086 的全部短信'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('conversation-delete-cancel')));
+    await tester.pumpAndSettle();
+    expect(deletedThreads, isEmpty);
+    expect(find.byType(SmsThreadPage), findsOneWidget);
+    await tapThreadMenu(tester, '删除');
+    await tester.tap(find.byKey(const ValueKey('conversation-delete-confirm')));
+    await tester.pumpAndSettle();
+    expect(deletedThreads, [1]);
+    expect(deletedMessages, isEmpty);
+    expect(find.byType(SmsThreadPage), findsNothing);
+    expect(find.text('您的套餐余额为 10 元'), findsNothing);
+    expect(find.text('快递已到驿站'), findsOneWidget);
+  });
+
+  testWidgets('新会话先发送再删除时，按保存后的短信 ID 查找所属会话', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    await tester.pumpWidget(
+      localizedApp(const SmsThreadPage(address: '10600002')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('thread-input')), '测试');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('thread-send')));
+    await tester.pumpAndSettle();
+    await tapThreadMenu(tester, '删除');
+    await tester.tap(find.byKey(const ValueKey('conversation-delete-confirm')));
+    await tester.pumpAndSettle();
+    expect(deletedThreads, [19]);
+    expect(find.text('测试'), findsNothing);
+  });
+
   testWidgets('copies codes and opens links from message bubbles', (
     tester,
   ) async {
@@ -606,6 +1241,8 @@ void main() {
     await tester.tap(find.text('10086'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('显示原文'));
+    await tester.pumpAndSettle();
     await tester.tapOnText(find.textRange.ofSubstring('234567'));
     await tester.pumpAndSettle();
     expect(copied, '234567');
@@ -712,6 +1349,93 @@ void main() {
     expect(find.text(received), findsNothing);
     expect(find.byKey(deleteKey), findsNothing);
     expect(find.text(sentBody), findsOneWidget);
+  });
+
+  testWidgets('通话记录发短信可按带区号的号码打开已保存联系人的历史会话', (tester) async {
+    installHandler();
+    smsGranted = false;
+    addTearDown(resetHandler);
+    sizeView(tester);
+    callLogEntries[1] = {...baseCallLog[1], 'number': '+86 10086'};
+    contactNames = {'+86 10086': '示例客服', '10086': '示例客服'};
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+    final sms = find.byKey(const ValueKey('call-action-sms-11'));
+    expect(sms, findsNothing);
+    await tester.tap(find.text('示例客服'));
+    await tester.pumpAndSettle();
+    await tester.tap(sms);
+    await tester.pumpAndSettle();
+    expect(permissionKinds, contains('sms'));
+    expect(
+      tester.widget<SmsThreadPage>(find.byType(SmsThreadPage)).threadId,
+      1,
+    );
+    expect(find.text('示例客服'), findsOneWidget);
+    expect(find.text('欢迎使用中国移动'), findsOneWidget);
+    expect(readThreads, [1]);
+    expect(sent, isEmpty);
+    expect(dialed, isEmpty);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(SmsThreadPage), findsNothing);
+    expect(sms, findsOneWidget);
+  });
+
+  testWidgets('未接记录发短信预填陌生号码，返回保留分类，批量选择时隐藏操作', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    phoneDefault = true;
+    tester.view.physicalSize = const Size(320, 700);
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+    await chooseCallFilter(tester, 'missed');
+    await tester.tap(find.text('95555'));
+    await tester.pumpAndSettle();
+    final actions = [
+      for (final action in ['copy', 'sms', 'add', 'block', 'delete'])
+        find.byKey(ValueKey('call-action-$action-12')),
+    ];
+    final centers = actions.map(tester.getCenter).toList();
+    expect(centers.map((p) => p.dy).toSet(), hasLength(1));
+    expect(centers[1].dx, inExclusiveRange(centers[0].dx, centers[2].dx));
+    await tester.tap(actions[1]);
+    await tester.pumpAndSettle();
+    final thread = tester.widget<SmsThreadPage>(find.byType(SmsThreadPage));
+    expect(thread.address, '95555');
+    expect(thread.threadId, isNull);
+    final input = tester.widget<TextField>(
+      find.byKey(const ValueKey('thread-input')),
+    );
+    expect(input.controller!.text, isEmpty);
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(readThreads, isEmpty);
+    expect(sent, isEmpty);
+    expect(dialed, isEmpty);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('未接'), findsOneWidget);
+    expect(find.text('95555'), findsOneWidget);
+    expect(find.text('10086'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('phone-sms-batch-delete')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('call-select-12')), findsOneWidget);
+    expect(actions[1], findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('不可发送短信的来电不展示发短信操作', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    callLogEntries[1] = {...baseCallLog[1], 'number': '未知号码'};
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('未知号码'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('call-action-copy-11')), findsOneWidget);
+    expect(find.byKey(const ValueKey('call-action-sms-11')), findsNothing);
   });
 
   testWidgets('expands call actions for calling back, adding or deleting', (
@@ -861,6 +1585,73 @@ void main() {
     expect(find.text('已将 95555 移出骚扰拦截'), findsOneWidget);
     expect(find.byTooltip('骚扰拦截'), findsOneWidget);
   });
+
+  for (final saved in [true, false]) {
+    testWidgets('短信会话展开后可复制并拨打${saved ? '已保存联系人的号码' : '陌生号码'}', (tester) async {
+      installHandler();
+      addTearDown(resetHandler);
+      sizeView(tester);
+      tester.view.physicalSize = const Size(320, 700);
+      if (saved) contactNames['10086'] = '示例客服';
+      callGranted = saved;
+      final copied = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('phone-sms-mode-sms')));
+      await tester.pumpAndSettle();
+      expect(find.text(saved ? '示例客服' : '10086'), findsOneWidget);
+      final copy = find.byKey(const ValueKey('conversation-action-copy-1'));
+      final call = find.byKey(const ValueKey('conversation-action-call-1'));
+      expect(copy, findsNothing);
+      expect(call, findsNothing);
+      await tester.tap(find.byKey(const ValueKey('conversation-expand-1')));
+      await tester.pumpAndSettle();
+
+      final buttons = [
+        copy,
+        call,
+        find.byKey(
+          ValueKey(
+            saved ? 'conversation-action-edit-1' : 'conversation-action-add-1',
+          ),
+        ),
+        if (!saved) find.byKey(const ValueKey('conversation-action-block-1')),
+        find.byKey(const ValueKey('conversation-delete-1')),
+      ];
+      final centers = buttons.map(tester.getCenter).toList();
+      expect(centers.map((p) => p.dy).toSet(), hasLength(1));
+      for (var i = 1; i < centers.length; i++) {
+        expect(centers[i].dx, greaterThan(centers[i - 1].dx));
+      }
+      expect(copied, isEmpty);
+      await tester.tap(copy);
+      await tester.pumpAndSettle();
+      expect(copied, ['10086']);
+      expect(find.text('号码已复制'), findsOneWidget);
+      expect(dialed, isEmpty);
+
+      await tester.tap(call);
+      await tester.pumpAndSettle();
+      expect(dialed, ['10086']);
+      if (!saved) expect(permissionKinds, contains('call'));
+      expect(find.byType(SmsThreadPage), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(readThreads, isEmpty);
+      expect(deletedThreads, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('expands conversation actions for adding contact and blocking', (
     tester,
@@ -1343,6 +2134,31 @@ void main() {
 
     expect(find.text('欢迎使用中国移动'), findsOneWidget);
     expect(readThreads, contains(1));
+  });
+
+  testWidgets('加载中同一会话先后收到两次打开请求，点击返回不会留在重复的短信页', (tester) async {
+    installHandler();
+    addTearDown(resetHandler);
+    sizeView(tester);
+    final gate = stateGate = Completer<void>();
+    await tester.pumpWidget(localizedApp(const PhoneSmsPage()));
+    PhoneSmsService.incomingOpen.value = const PhoneSmsOpenTarget(
+      kind: 'sms',
+      address: '10086',
+    );
+    PhoneSmsService.incomingOpen.value = const PhoneSmsOpenTarget(
+      kind: 'sms',
+      address: '10086',
+      threadId: 1,
+    );
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('欢迎使用中国移动'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(SmsThreadPage), findsNothing);
+    expect(find.text('快递已到驿站'), findsOneWidget);
+    expect(readThreads, [1]);
   });
 
   testWidgets('handles notification taps while the page is open', (

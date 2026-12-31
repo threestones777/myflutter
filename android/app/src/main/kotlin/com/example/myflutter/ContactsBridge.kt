@@ -97,8 +97,8 @@ internal object ContactsBridge {
         } catch (error: Exception) {
             Log.w(TAG, "Could not read the contact numbers", error)
             null
-        }
-        phoneCursor?.use { rows ->
+        } ?: return null
+        phoneCursor.use { rows ->
             while (rows.moveToNext()) {
                 val number = rows.getString(0)?.trim().orEmpty()
                 if (number.isNotEmpty() && !phones.contains(number)) phones.add(number)
@@ -119,8 +119,19 @@ internal object ContactsBridge {
         if (id == null || id <= 0) {
             return create(context, trimmedName, numbers)
         }
+        // Adding a sender from an SMS must preserve structured names, labels
+        // and the original phone rows, including those on linked contacts.
+        val current = get(context, id) ?: throw IllegalStateException("Contact not found")
+        val existing = current["phones"] as List<*>
+        val appendOnly = current["name"] == trimmedName &&
+            numbers.take(existing.size) == existing
+        if (appendOnly && numbers.size == existing.size) return current
         val rawId = rawContactId(context, id)
             ?: throw IllegalStateException("Contact not found")
+        if (appendOnly) {
+            for (number in numbers.drop(existing.size)) insertPhone(context, rawId, number)
+            return get(context, id)
+        }
         updateName(context, rawId, trimmedName)
         val resolver = context.contentResolver
         resolver.delete(
@@ -224,6 +235,7 @@ internal object ContactsBridge {
             put(Phone.TYPE, Phone.TYPE_MOBILE)
         }
         context.contentResolver.insert(Data.CONTENT_URI, values)
+            ?: throw IllegalStateException("Could not add the phone number")
     }
 
     fun delete(context: Context, id: Long) {

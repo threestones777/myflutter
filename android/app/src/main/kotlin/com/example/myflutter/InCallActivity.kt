@@ -108,11 +108,13 @@ class InCallActivity : Activity() {
     private var activeSheetKind: String? = null
 
     private val mediumTypeface: Typeface by lazy {
-        Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Typeface.create(Typeface.DEFAULT, 500, false)
+        } else {
+            Typeface.DEFAULT
+        }
     }
-    private val boldTypeface: Typeface by lazy {
-        Typeface.create("sans-serif", Typeface.BOLD)
-    }
+    private val boldTypeface: Typeface = Typeface.DEFAULT_BOLD
 
     private var inPip = false
     private var pipAutoEnter: Boolean? = null

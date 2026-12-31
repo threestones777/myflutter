@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intaroado/l10n/app_localizations.dart';
 import 'package:intaroado/pages/language_provider.dart';
 import 'package:intaroado/pages/mine_page.dart';
 import 'package:intaroado/pages/theme_provider.dart';
 import 'package:intaroado/services/app_theme.dart';
+import 'package:intaroado/services/backup_service.dart';
 import 'package:intaroado/services/lunar_calendar.dart';
 import 'package:intaroado/services/splash_blessings.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +18,7 @@ Future<void> pumpMine(
   Locale locale = const Locale('zh'),
   AppPalette palette = AppPalettes.festive,
   Size size = const Size(390, 844),
+  BackupService? backupService,
 }) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -37,8 +40,8 @@ Future<void> pumpMine(
         ],
         theme: buildAppTheme(palette),
         home: Scaffold(
-          endDrawer: const MineSettingsDrawer(),
-          body: MinePage(now: now),
+          endDrawer: MineSettingsDrawer(backupService: backupService),
+          body: MinePage(now: now, notesStore: backupService?.notesStore),
         ),
       ),
     ),
@@ -198,9 +201,69 @@ void main() {
     expect(find.text('幸运色'), findsNothing);
     expect(find.text('幸运数字'), findsNothing);
     expect(find.text('距元旦还有 9 天'), findsOneWidget);
+    final rides = tester.getRect(
+      find.byKey(const ValueKey('mine-ride-shortcuts')),
+    );
+    final data = tester.getRect(find.byKey(const ValueKey('mine-mobile-data')));
+    expect(rides.top, greaterThan(data.bottom));
+    expect(find.text('美团单车'), findsOneWidget);
+    expect(find.text('哈啰骑行'), findsOneWidget);
+    final notes = tester.getRect(
+      find.byKey(const ValueKey('mine-quick-notes')),
+    );
+    expect(find.text('快速便签'), findsOneWidget);
+    expect(notes.top, greaterThan(rides.bottom));
+    expect(
+      notes.bottom,
+      lessThan(
+        tester.getTopLeft(find.byKey(const ValueKey('mine-settings'))).dy,
+      ),
+    );
     expect(find.text('InTaroAdo'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  const rideChannel = MethodChannel('intaroado/ride_shortcuts');
+  const meituanLink = 'imeituan://www.meituan.com/bike/home';
+  const helloLink = 'hellobike://hellobike.com/hb/ride/page/home?isFlutter=1';
+
+  testWidgets('点击骑行入口只向对应平台发送一次打开请求', (tester) async {
+    final calls = <(String, Object?)>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(rideChannel, (call) async {
+      calls.add((call.method, call.arguments));
+      return true;
+    });
+    await pumpMine(tester, now: DateTime(2026, 12, 30));
+    for (final provider in ['meituan', 'hello']) {
+      await tester.tap(find.byKey(ValueKey('ride-$provider')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const ValueKey('app-toast')), findsNothing);
+    }
+    expect(calls, [('open', meituanLink), ('open', helloLink)]);
+  });
+
+  testWidgets('骑行页无法打开或平台异常时提示安装或更新对应应用', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(rideChannel, (call) async {
+      if (call.arguments == helloLink) throw PlatformException(code: 'failed');
+      return false;
+    });
+    await pumpMine(tester, now: DateTime(2026, 12, 30));
+    for (final (provider, message) in [
+      ('meituan', '无法打开美团单车，请安装或更新美团'),
+      ('hello', '无法打开哈啰骑行，请安装或更新哈啰'),
+    ]) {
+      await tester.tap(find.byKey(ValueKey('ride-$provider')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(message), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('app-toast')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('问候语随时间切换', (tester) async {
@@ -232,16 +295,40 @@ void main() {
     expect(find.text('2026 第 1 天'), findsOneWidget);
     expect(find.text('“${first.quoteZh}”'), findsOneWidget);
     expect(find.text(first.wishZh), findsOneWidget);
-    expect(find.text('距元旦还有 365 天'), findsOneWidget);
+    expect(find.text('元旦假期中'), findsOneWidget);
 
     await pumpMine(tester, now: DateTime(2026, 1, 2, 9, 0));
     expect(find.text('“${second.quoteZh}”'), findsOneWidget);
     expect(find.text(second.wishZh), findsOneWidget);
+    expect(find.text('元旦假期中'), findsOneWidget);
+    expect(find.text('01.02'), findsOneWidget);
 
     await pumpMine(tester, now: DateTime(2025, 12, 31, 23, 0));
     expect(find.text('2025 第 365 天'), findsOneWidget);
     expect(find.text('“${last.quoteZh}”'), findsOneWidget);
     expect(find.text('距元旦还有 1 天'), findsOneWidget);
+    expect(find.text('2026'), findsOneWidget);
+    expect(find.text('01.01'), findsOneWidget);
+  });
+
+  testWidgets('节日卡片日期和假期状态随自然日更新', (tester) async {
+    for (final (date, target, label) in [
+      (DateTime(2026, 1, 4), '02.15', '距春节还有 42 天'),
+      (DateTime(2026, 2, 15), '02.15', '春节假期中'),
+      (DateTime(2027, 1, 2), '01.02', '元旦假期中'),
+      (DateTime(2027, 1, 4), '02.05', '距春节还有 32 天'),
+      (DateTime(2027, 2, 5), '02.05', '春节假期中'),
+      (DateTime(2027, 2, 9), '02.09', '春节假期中'),
+      (DateTime(2027, 2, 14), '04.03', '距清明节还有 48 天'),
+      (DateTime(2025, 10, 8), '10.08', '中秋国庆假期中'),
+      (DateTime(2027, 9, 15), '09.15', '今天是中秋节'),
+      (DateTime(2031, 9, 30), '10.01', '距中秋国庆还有 1 天'),
+    ]) {
+      await pumpMine(tester, now: date, size: const Size(320, 568));
+      expect(find.text(target), findsOneWidget);
+      expect(find.text(label), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('英文环境展示英文我的页文案', (tester) async {
@@ -259,6 +346,7 @@ void main() {
     expect(find.text('Good afternoon, 王振磊'), findsOneWidget);
     expect(find.text(blessing.wishEn), findsOneWidget);
     expect(find.text('TODAY’S BLESSING'), findsOneWidget);
+    expect(find.text('Quick notes'), findsOneWidget);
     expect(find.text('Day 357 of 2026'), findsOneWidget);
     expect(find.text('“${blessing.quoteEn}”'), findsOneWidget);
     expect(find.text('— ${blessing.fromEn}'), findsOneWidget);
@@ -266,7 +354,22 @@ void main() {
     expect(find.text('Avoid'), findsNothing);
     expect(find.text('Lucky color'), findsNothing);
     expect(find.text('Lucky number'), findsNothing);
-    expect(find.text('9 day(s) to New Year'), findsOneWidget);
+    expect(find.text('9 days to New Year'), findsOneWidget);
+    await pumpMine(
+      tester,
+      locale: const Locale('en'),
+      now: DateTime(2027, 6, 8),
+      size: const Size(320, 568),
+    );
+    expect(find.text('1 day to Dragon Boat Festival'), findsOneWidget);
+    expect(find.text('06.09'), findsOneWidget);
+    expect(find.text('Meituan Bike'), findsOneWidget);
+    expect(find.text('Hello Bike'), findsOneWidget);
+    final left = tester.getRect(find.byKey(const ValueKey('ride-meituan')));
+    final right = tester.getRect(find.byKey(const ValueKey('ride-hello')));
+    expect(left.right, lessThanOrEqualTo(right.left));
+    expect(left.center.dy, closeTo(right.center.dy, .01));
+    expect(left.width, closeTo(right.width, .01));
     expect(tester.takeException(), isNull);
   });
 

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import 'app_theme.dart';
+import 'mobile_data_plan.dart';
 import 'phone_attribution.dart';
 
 class PhoneSmsService {
@@ -46,10 +47,49 @@ class PhoneSmsService {
     return granted ?? false;
   }
 
-  Future<CallLogPage> getCallLog({int offset = 0, int limit = 50}) async {
+  Future<CallLogPage> getCallLog({
+    int offset = 0,
+    int limit = 50,
+    bool missedOnly = false,
+  }) async {
+    final page = await _readCallPage(offset, limit, missedOnly);
+    if (!missedOnly ||
+        (page.missedOnly && page.entries.every((e) => e.isMissed))) {
+      return page;
+    }
+
+    // 热重载时旧版 Android 仍可能返回全部通话。此时分页偏移也是按全部
+    // 通话计算的，必须从头按原始页读取，筛选后再计算未接总数和当前页。
+    final entries = <CallLogEntry>[];
+    var total = 0;
+    var rawOffset = 0;
+    while (true) {
+      final raw = await _readCallPage(rawOffset, 500, false);
+      for (final entry in raw.entries) {
+        if (!entry.isMissed) continue;
+        if (total >= offset && entries.length < limit) entries.add(entry);
+        total++;
+      }
+      rawOffset += raw.entries.length;
+      if (!raw.hasMore || raw.entries.isEmpty || rawOffset >= raw.total) break;
+    }
+    return CallLogPage(
+      entries: entries,
+      total: total,
+      hasMore: offset + entries.length < total,
+      missedOnly: true,
+    );
+  }
+
+  Future<CallLogPage> _readCallPage(
+    int offset,
+    int limit,
+    bool missedOnly,
+  ) async {
     final map = await channel.invokeMapMethod<Object?, Object?>('getCallLog', {
       'offset': offset,
       'limit': limit,
+      'missedOnly': missedOnly,
     });
     final entries = ((map?['entries'] as List?) ?? const [])
         .whereType<Map>()
@@ -61,6 +101,7 @@ class PhoneSmsService {
       entries: entries,
       hasMore: map?['hasMore'] == true,
       total: total,
+      missedOnly: map?['missedOnly'] == true,
     );
   }
 
@@ -108,6 +149,23 @@ class PhoneSmsService {
         .toList();
   }
 
+  Future<List<MobileUsageDay>> getDailyMobileUsage({
+    DateTime? calibratedAt,
+  }) async {
+    if (!isSupportedPlatform) throw UnsupportedError('Android only');
+    final rows = await channel.invokeListMethod<Object?>(
+      'getDailyMobileUsage',
+      calibratedAt?.millisecondsSinceEpoch,
+    );
+    if (rows == null || rows.isEmpty) {
+      throw const FormatException('Missing daily usage');
+    }
+    return rows.map(MobileUsageDay.fromPlatform).toList(growable: false);
+  }
+
+  Future<void> openUsageAccessSettings() =>
+      channel.invokeMethod<void>('openUsageAccessSettings');
+
   Future<List<SmsMessage>> getThread(int threadId) async {
     final list = await channel.invokeListMethod<Object?>('getThread', {
       'threadId': threadId,
@@ -126,6 +184,9 @@ class PhoneSmsService {
 
   Future<void> deleteConversation(int threadId) =>
       channel.invokeMethod<void>('deleteConversation', threadId);
+
+  Future<int?> getMessageThreadId(int messageId) =>
+      channel.invokeMethod<int>('getMessageThreadId', messageId);
 
   Future<void> deleteMessage(int id) =>
       channel.invokeMethod<void>('deleteMessage', id);
@@ -248,11 +309,13 @@ class CallLogPage {
     required this.entries,
     required this.hasMore,
     required this.total,
+    this.missedOnly = false,
   });
 
   final List<CallLogEntry> entries;
   final bool hasMore;
   final int total;
+  final bool missedOnly;
 }
 
 class CallLogEntry {
@@ -280,6 +343,9 @@ class CallLogEntry {
   static const typeVoicemail = 4;
   static const typeRejected = 5;
   static const typeBlocked = 6;
+
+  bool get isMissed =>
+      type == typeMissed || type == typeRejected || type == typeBlocked;
 
   final int id;
   final String number;

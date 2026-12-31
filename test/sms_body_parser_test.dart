@@ -50,6 +50,40 @@ void main() {
     );
   });
 
+  test('验证码不会选到更近的手机尾号、订单号或链接中的数字', () {
+    for (final text in [
+      '您尾号1234，验证码为： 003912，请勿泄露。',
+      '订单5678 的验证码是 003912，切勿转发验证码。',
+      '登录验证码：003912，请查看 https://example.org/4321',
+      'Your verification code is 003912. Do not share it.',
+      '003912 is your OTP.',
+    ]) {
+      final segments = parseSmsBody(text);
+      expect(segments.map((s) => s.text).join(), text);
+      expect(
+        segments
+            .where((s) => s.kind == SmsBodySegmentKind.code)
+            .map((s) => s.text),
+        ['003912'],
+        reason: text,
+      );
+    }
+  });
+
+  test('不把提醒中的服务电话或部分字母数字串当成数字验证码', () {
+    for (final text in [
+      '请勿告诉他人验证码，如有疑问请拨打10086。',
+      '验证码：A12345Z',
+      '访问 https://example.org/otp/012345 或致电 10086',
+    ]) {
+      expect(
+        parseSmsBody(text).where((s) => s.kind == SmsBodySegmentKind.code),
+        isEmpty,
+        reason: text,
+      );
+    }
+  });
+
   test('returns a single text segment for plain bodies', () {
     final segments = parseSmsBody('您的套餐余额为 10 元');
     expect(segments, hasLength(1));

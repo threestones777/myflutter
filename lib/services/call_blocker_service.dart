@@ -37,6 +37,35 @@ class CallBlockerService {
     return CallBlockerState.fromMap(map ?? const {});
   }
 
+  /// 通讯列表与短信详情共用完整号码规则，不改变拦截总开关。
+  Future<CallBlockerState> setNumberBlocked(
+    String number, {
+    required bool blocked,
+  }) async {
+    final state = await getState();
+    if (!state.supported) throw PlatformException(code: 'unsupported');
+    final numbers = {...state.exactNumbers};
+    if (blocked) {
+      numbers.add(number);
+      // 与 Android 的 MAX_NUMBERS 一致，防止排序后挤掉已有规则。
+      if (numbers.length > 200) throw PlatformException(code: 'list_full');
+    } else {
+      numbers.remove(number);
+    }
+    final saved = await saveRules(
+      prefixes: state.prefixes,
+      exactNumbers: numbers.toList()..sort(),
+      whitelist: state.whitelist.where((n) => !blocked || n != number).toList(),
+      citiesMobile: state.citiesMobile,
+      citiesLandline: state.citiesLandline,
+      keywords: state.keywords,
+    );
+    if (saved.exactNumbers.contains(number) != blocked) {
+      throw PlatformException(code: 'save_failed');
+    }
+    return saved;
+  }
+
   Future<CallBlockerState> saveRules({
     required List<String> prefixes,
     required List<String> exactNumbers,
@@ -72,6 +101,13 @@ class CallBlockerService {
       handler == null ? null : (call) async => handler(call),
     );
   }
+}
+
+// 不把字母发件人、邮箱或带拨号指令的地址截成另一个电话号码。
+String? normalizeSmsSender(String raw) {
+  final address = raw.trim();
+  if (!RegExp(r'^\+?[0-9() -]+$').hasMatch(address)) return null;
+  return normalizePhoneNumber(address);
 }
 
 String? normalizePhoneNumber(String? raw) {

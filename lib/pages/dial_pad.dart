@@ -81,105 +81,97 @@ class _DialPadPageState extends State<DialPadPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
-    final onMain = palette.backdropIconBrightness;
     final onBackdrop = palette.onBackdrop;
     final muted = onBackdrop.withValues(alpha: 0.7);
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle(
-        statusBarIconBrightness: onMain,
-        statusBarBrightness: onMain == Brightness.dark
-            ? Brightness.light
-            : Brightness.dark,
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          GlassBackdrop(palette: palette),
-          Scaffold(
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        GlassBackdrop(palette: palette),
+        Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            systemOverlayStyle: palette.backdropOverlay,
             backgroundColor: Colors.transparent,
-            appBar: AppBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              foregroundColor: onBackdrop,
-              title: Text(l10n.phoneSmsDialPad),
-            ),
-            body: SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: const Alignment(0, 0.35),
-                            child: Text(
-                              _number.isEmpty ? '' : _number,
-                              key: const ValueKey('dialpad-number'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 32,
-                                fontWeight: FontWeight.w600,
-                                color: onBackdrop,
-                                letterSpacing: 1.2,
-                              ),
+            elevation: 0,
+            foregroundColor: onBackdrop,
+            title: Text(l10n.phoneSmsDialPad),
+          ),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: const Alignment(0, 0.35),
+                          child: Text(
+                            _number.isEmpty ? '' : _number,
+                            key: const ValueKey('dialpad-number'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 32,
+                              fontWeight: FontWeight.w600,
+                              color: onBackdrop,
+                              letterSpacing: 1.2,
                             ),
                           ),
                         ),
-                        for (final row in _keys)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: Row(
-                              children: [
-                                for (final key in row)
-                                  Expanded(
-                                    child: _DialKey(
-                                      label: key,
-                                      onTap: () => _append(key),
-                                      foreground: onBackdrop,
-                                    ),
+                      ),
+                      for (final row in _keys)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Row(
+                            children: [
+                              for (final key in row)
+                                Expanded(
+                                  child: _DialKey(
+                                    label: key,
+                                    onTap: () => _append(key),
+                                    foreground: onBackdrop,
                                   ),
-                              ],
+                                ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _PadAction(
+                              key: const ValueKey('dialpad-message'),
+                              icon: Icons.sms_outlined,
+                              label: l10n.phoneSmsSendSms,
+                              color: muted,
+                              onTap: _message,
                             ),
                           ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _PadAction(
-                                key: const ValueKey('dialpad-message'),
-                                icon: Icons.sms_outlined,
-                                label: l10n.phoneSmsSendSms,
-                                color: muted,
-                                onTap: _message,
-                              ),
+                          _CallButton(busy: _busy, onTap: _call),
+                          Expanded(
+                            child: _PadAction(
+                              key: const ValueKey('dialpad-backspace'),
+                              icon: Icons.backspace_outlined,
+                              label: l10n.phoneSmsBackspace,
+                              color: muted,
+                              onTap: _number.isEmpty ? null : _backspace,
+                              onLongPress: _number.isEmpty
+                                  ? null
+                                  : () => setState(() => _number = ''),
                             ),
-                            _CallButton(busy: _busy, onTap: _call),
-                            Expanded(
-                              child: _PadAction(
-                                key: const ValueKey('dialpad-backspace'),
-                                icon: Icons.backspace_outlined,
-                                label: l10n.phoneSmsBackspace,
-                                color: muted,
-                                onTap: _number.isEmpty ? null : _backspace,
-                                onLongPress: _number.isEmpty
-                                    ? null
-                                    : () => setState(() => _number = ''),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

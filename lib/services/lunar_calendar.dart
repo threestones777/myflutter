@@ -251,6 +251,29 @@ int _yearDays(int year) {
 final DateTime _lunarEpoch = DateTime.utc(1900, 1, 31);
 final DateTime _lunarLastDay = DateTime.utc(2100, 12, 31);
 
+/// 农历普通月的日期对应的公历日期。传统节日不在同名的闰月重复计算。
+DateTime? solarDateForLunar(int year, int month, int day) {
+  if (year < 1900 ||
+      year > 2100 ||
+      month < 1 ||
+      month > 12 ||
+      day < 1 ||
+      day > _monthDays(year, month)) {
+    return null;
+  }
+  var offset = day - 1;
+  for (var y = 1900; y < year; y++) {
+    offset += _yearDays(y);
+  }
+  final leap = _leapMonth(year);
+  for (var m = 1; m < month; m++) {
+    offset += _monthDays(year, m);
+    if (m == leap) offset += _leapDays(year);
+  }
+  final solar = _lunarEpoch.add(Duration(days: offset));
+  return solar.isAfter(_lunarLastDay) ? null : solar;
+}
+
 /// 将公历日期换算为农历日期，超出 1900-01-31 至 2100-12-31 范围时返回 null。
 LunarDate? lunarDateFor(DateTime date) {
   final solar = DateTime.utc(date.year, date.month, date.day);

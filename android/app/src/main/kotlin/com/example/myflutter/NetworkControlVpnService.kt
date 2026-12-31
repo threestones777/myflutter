@@ -26,8 +26,8 @@ import kotlin.concurrent.thread
 class NetworkControlVpnService : VpnService() {
     companion object {
         private const val TAG = "NetworkControlVpn"
-        private const val CHANNEL_ID = "network_control_v2"
-        private const val LEGACY_CHANNEL_ID = "network_control"
+        private const val CHANNEL_ID = "network_control_v3"
+        private val LEGACY_CHANNEL_IDS = arrayOf("network_control", "network_control_v2")
         private const val NOTIFICATION_ID = 37
         private const val EXTRA_RESTORE = "restore"
         private var pendingUpdate: Update? = null
@@ -276,23 +276,25 @@ class NetworkControlVpnService : VpnService() {
         val title = getString(R.string.network_control_session)
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             val manager = getSystemService(NotificationManager::class.java)
-            manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
+            for (legacyId in LEGACY_CHANNEL_IDS) {
+                manager.deleteNotificationChannel(legacyId)
+            }
             manager.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
                     title,
-                    NotificationManager.IMPORTANCE_LOW,
+                    NotificationManager.IMPORTANCE_MIN,
                 ).apply { setShowBadge(false) },
             )
             Notification.Builder(this, CHANNEL_ID)
         } else {
-            Notification.Builder(this)
+            Notification.Builder(this).setPriority(Notification.PRIORITY_MIN)
         }
         val notification = builder
             .setSmallIcon(android.R.drawable.stat_sys_warning)
-            .setContentTitle(title)
-            .setContentText(getString(R.string.network_control_notification))
+            .setContentTitle("")
             .setContentIntent(notificationIntent())
+            .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
             .build()
         startForeground(NOTIFICATION_ID, notification)

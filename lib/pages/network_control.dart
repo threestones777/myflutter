@@ -254,16 +254,11 @@ class _NetworkControlPageState extends State<NetworkControlPage>
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final canPop = Navigator.of(context).canPop();
-    final onBackground = palette.backdropIconBrightness;
     final onMain = palette.onMain.computeLuminance() > 0.45
         ? Brightness.dark
         : Brightness.light;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle(
-        statusBarIconBrightness: onBackground,
-        statusBarBrightness: onBackground == Brightness.dark
-            ? Brightness.light
-            : Brightness.dark,
+      value: palette.backdropOverlay.copyWith(
         systemNavigationBarIconBrightness: onMain,
       ),
       child: Scaffold(

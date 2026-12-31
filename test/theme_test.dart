@@ -33,10 +33,13 @@ void main() {
       final preferences = await SharedPreferences.getInstance();
       final provider = ThemeProvider(preferences);
 
-      expect(provider.mode, ThemeMode.system);
+      expect(provider.mode, ThemeMode.light);
       expect(provider.dayPalette.id, 'breakfast');
       expect(provider.nightPalette.id, 'concrete');
-      expect(provider.isAuto, isTrue);
+
+      // 旧版本保存的自动模式按白天模式处理。
+      await preferences.setString('themeMode', 'system');
+      expect(ThemeProvider(preferences).mode, ThemeMode.light);
 
       await provider.setMode(ThemeMode.dark);
       expect(provider.mode, ThemeMode.dark);
@@ -60,33 +63,29 @@ void main() {
       expect(provider.dayPalette.id, 'sky');
       expect(provider.nightPalette.id, 'starry');
 
-      await provider.setMode(ThemeMode.system);
-      expect(provider.isAuto, isTrue);
-      expect(preferences.getString('themeMode'), 'system');
-
       await provider.selectDayPalette('spring');
-      expect(provider.mode, ThemeMode.system);
+      expect(provider.mode, ThemeMode.light);
+      expect(preferences.getString('themeMode'), 'light');
       expect(preferences.getString('dayThemeId'), 'spring');
       expect(provider.dayPalette.nameZh, '春意盎然');
       expect(provider.dayPalette.main, const Color(0xFF558118));
       expect(provider.dayPalette.accent, const Color(0xFFCF2A64));
 
       final restored = ThemeProvider(preferences);
-      expect(restored.mode, ThemeMode.system);
+      expect(restored.mode, ThemeMode.light);
       expect(restored.dayPalette.id, 'spring');
+      expect(restored.nightPalette.id, 'starry');
 
       await preferences.setString('dayThemeId', 'maldives');
       expect(ThemeProvider(preferences).dayPalette.id, 'spring');
-      expect(restored.nightPalette.id, 'starry');
 
-      await provider.selectDayPalette('sky');
       await provider.selectNightPalette('starry');
       await provider.setMode(ThemeMode.dark);
       await provider.resetDefaults();
-      expect(provider.mode, ThemeMode.system);
+      expect(provider.mode, ThemeMode.light);
       expect(provider.dayPalette.id, 'breakfast');
       expect(provider.nightPalette.id, 'concrete');
-      expect(preferences.getString('themeMode'), 'system');
+      expect(preferences.getString('themeMode'), 'light');
       expect(preferences.getString('dayThemeId'), 'breakfast');
       expect(preferences.getString('nightThemeId'), 'concrete');
     },
@@ -114,17 +113,17 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     await openHome(tester, preferences);
-    expect(currentMode(tester), ThemeMode.system);
+    expect(currentMode(tester), ThemeMode.light);
     expect(find.byIcon(Icons.menu), findsNothing);
 
     await tapAndAnimate(tester, find.byKey(const ValueKey('nav-mine')));
     expect(find.text('设置'), findsOneWidget);
-    expect(find.textContaining('自动 · 元气早餐 / 建筑狂魔'), findsNothing);
+    expect(find.textContaining('白天 · 元气早餐'), findsNothing);
 
     // 在设置抽屉中打开主题设置。
     await tapAndAnimate(tester, find.byKey(const ValueKey('mine-settings')));
     expect(find.byKey(const ValueKey('mine-settings-drawer')), findsOneWidget);
-    expect(find.textContaining('自动 · 元气早餐 / 建筑狂魔'), findsOneWidget);
+    expect(find.textContaining('白天 · 元气早餐'), findsOneWidget);
 
     await tapAndAnimate(
       tester,
@@ -132,12 +131,16 @@ void main() {
     );
     expect(find.text('显示模式'), findsOneWidget);
     expect(find.text('主题只改变配色与壁纸，不改动布局、字号与图标语义；点击色值可复制'), findsOneWidget);
-    // 自动模式展示全部主题。
+    // 已去除自动模式，仅保留白天 / 夜晚。
+    expect(find.byKey(const ValueKey('theme-mode-auto')), findsNothing);
+    expect(find.text('自动'), findsNothing);
+    // 白天模式只显示白天主题。
     expect(
       find.byKey(const ValueKey('theme-option-breakfast')),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('theme-option-concrete')), findsOneWidget);
+    expect(find.byKey(const ValueKey('theme-option-concrete')), findsNothing);
+    expect(find.text('白天主题 · 当前生效'), findsOneWidget);
 
     // 夜晚模式只显示夜晚主题。
     await tapAndAnimate(tester, find.byKey(const ValueKey('theme-mode-night')));
@@ -158,6 +161,8 @@ void main() {
 
     // 白天模式只显示白天主题，并选择蓝天白云。
     await tapAndAnimate(tester, find.byKey(const ValueKey('theme-mode-day')));
+    expect(currentMode(tester), ThemeMode.light);
+    expect(preferences.getString('themeMode'), 'light');
     expect(find.text('仅显示白天主题'), findsOneWidget);
     expect(find.byKey(const ValueKey('theme-option-starry')), findsNothing);
     expect(find.byKey(const ValueKey('theme-option-sky')), findsOneWidget);
@@ -177,24 +182,12 @@ void main() {
       '蓝天白云',
     );
 
-    // 自动模式恢复展示全部主题，并跟随系统外观。
-    await tapAndAnimate(tester, find.byKey(const ValueKey('theme-mode-auto')));
-    expect(currentMode(tester), ThemeMode.system);
-    expect(preferences.getString('themeMode'), 'system');
-    expect(find.text('已显示全部主题，跟随系统外观'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('theme-option-breakfast')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('theme-option-starry')), findsOneWidget);
-
     // 滚动到配色卡：点击色值复制，恢复默认主题。
     await tester.drag(
       find.byKey(const ValueKey('theme-sheet-list')),
       const Offset(0, -600),
     );
     await tester.pumpAndSettle();
-    expect(find.text('全部主题 · 跟随系统（当前生效：白天主题）'), findsOneWidget);
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('theme-active-name'))).data,
       '蓝天白云',
@@ -205,10 +198,10 @@ void main() {
 
     await tapAndAnimate(tester, find.byKey(const ValueKey('theme-reset')));
     expect(find.text('已恢复默认主题'), findsOneWidget);
-    expect(preferences.getString('themeMode'), 'system');
+    expect(preferences.getString('themeMode'), 'light');
     expect(preferences.getString('dayThemeId'), 'breakfast');
     expect(preferences.getString('nightThemeId'), 'concrete');
-    expect(currentMode(tester), ThemeMode.system);
+    expect(currentMode(tester), ThemeMode.light);
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('theme-active-name'))).data,
       '元气早餐',
@@ -218,8 +211,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('显示模式'), findsNothing);
-    expect(find.textContaining('自动 · 元气早餐 / 建筑狂魔'), findsNothing);
+    expect(find.textContaining('白天 · 元气早餐'), findsNothing);
     await tapAndAnimate(tester, find.byKey(const ValueKey('mine-settings')));
-    expect(find.textContaining('自动 · 元气早餐 / 建筑狂魔'), findsOneWidget);
+    expect(find.textContaining('白天 · 元气早餐'), findsOneWidget);
   });
 }

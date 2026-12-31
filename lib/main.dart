@@ -11,6 +11,7 @@ import './pages/home_page.dart';
 import 'services/app_theme.dart';
 import 'services/phone_sms_service.dart';
 import 'services/splash_blessings.dart';
+import 'services/system_fonts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,19 +25,52 @@ Future<void> main() async {
   runApp(MyApp(preferences: preferences));
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key, this.preferences});
 
   final SharedPreferences? preferences;
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  AppLifecycleListener? _fontListener;
+  String? _systemFamily;
+  int _fontRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (SystemFontsService.supported) {
+      _fontListener = AppLifecycleListener(onResume: _refreshSystemFont);
+      unawaited(_refreshSystemFont());
+    }
+  }
+
+  Future<void> _refreshSystemFont() async {
+    final request = ++_fontRequest;
+    final family = await SystemFontsService.currentFamily();
+    if (!mounted || request != _fontRequest || family == _systemFamily) return;
+    setState(() => _systemFamily = family);
+  }
+
+  @override
+  void dispose() {
+    _fontListener?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (context) => LanguageProvider(preferences),
+          create: (context) => LanguageProvider(widget.preferences),
         ),
-        ChangeNotifierProvider(create: (context) => ThemeProvider(preferences)),
+        ChangeNotifierProvider(
+          create: (context) => ThemeProvider(widget.preferences),
+        ),
       ],
       builder: (context, _) {
         final locale = context.watch<LanguageProvider>().locale;
@@ -49,8 +83,14 @@ class MyApp extends StatelessWidget {
             ...GlobalMaterialLocalizations.delegates,
           ],
           title: 'InTaroAdo',
-          theme: buildAppTheme(themeProvider.dayPalette),
-          darkTheme: buildAppTheme(themeProvider.nightPalette),
+          theme: buildAppTheme(
+            themeProvider.dayPalette,
+            fontFamily: _systemFamily,
+          ),
+          darkTheme: buildAppTheme(
+            themeProvider.nightPalette,
+            fontFamily: _systemFamily,
+          ),
           themeMode: themeProvider.mode,
           builder: (context, child) =>
               _InCallThemeSync(child: child ?? const SizedBox.shrink()),

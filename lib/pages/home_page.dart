@@ -5,8 +5,9 @@ import 'package:intaroado/services/phone_sms_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_theme.dart';
+import '../services/notes_store.dart';
 import '../widgets/glass.dart';
-import '../widgets/protruding_bottom_bar.dart';
+import '../widgets/glass_bottom_bar.dart';
 import './mine_page.dart';
 import './novel_shelf.dart';
 import './phone_sms.dart';
@@ -16,21 +17,14 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage>
-    with SingleTickerProviderStateMixin {
+class _HomePageState extends State<HomePage> {
   int _currentIndex = 0;
   final Set<int> _visitedTabs = {0};
-  late final AnimationController _tabController;
-  double _tabFrom = 0;
+  final _notesStore = NotesStore();
 
   @override
   void initState() {
     super.initState();
-    _tabController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 320),
-      value: 1,
-    );
     PhoneSmsService.setEventHandler((call) async {
       if (!mounted) return;
       if (call.method == 'dialIntent' && call.arguments is String) {
@@ -56,69 +50,54 @@ class _HomePageState extends State<HomePage>
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _notesStore.dispose();
     super.dispose();
-  }
-
-  double get _tabPosition {
-    final t = Curves.easeOutCubic.transform(_tabController.value);
-    return _tabFrom + (_currentIndex - _tabFrom) * t;
   }
 
   void _selectTab(int index) {
     if (index == _currentIndex) return;
-    _tabFrom = _tabPosition;
     setState(() {
       _currentIndex = index;
       _visitedTabs.add(index);
     });
-    _tabController.forward(from: 0);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
-    final onMain = palette.onMain.computeLuminance() > 0.45
-        ? Brightness.dark
-        : Brightness.light;
-    final onBackground = palette.backdropIconBrightness;
 
     final List<Widget> pages = [
       const PhoneSmsPage(),
-      const MinePage(),
+      MinePage(notesStore: _notesStore),
       const NovelShelfPage(),
     ];
     final navItems = [
-      ProtrudingNavItem(
+      GlassNavItem(
         key: const ValueKey('nav-phone-sms'),
-        icon: Icons.phone,
+        icon: Icons.phone_outlined,
+        selectedIcon: Icons.phone_rounded,
         label: l10n.phoneSms,
       ),
-      ProtrudingNavItem(
+      GlassNavItem(
         key: const ValueKey('nav-mine'),
-        icon: Icons.person_outline,
-        activeIcon: Icons.person,
+        icon: Icons.person_outline_rounded,
+        selectedIcon: Icons.person_rounded,
         label: l10n.mine,
       ),
-      ProtrudingNavItem(
+      GlassNavItem(
         key: const ValueKey('nav-novels'),
-        icon: Icons.auto_stories,
+        icon: Icons.auto_stories_outlined,
+        selectedIcon: Icons.auto_stories_rounded,
         label: l10n.myNovels,
       ),
     ];
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle(
-        statusBarIconBrightness: onBackground,
-        statusBarBrightness: onBackground == Brightness.dark
-            ? Brightness.light
-            : Brightness.dark,
-        systemNavigationBarIconBrightness: onMain,
-      ),
+      value: palette.backdropOverlay,
       child: Scaffold(
         backgroundColor: palette.bg,
         extendBody: true,
-        endDrawer: const MineSettingsDrawer(),
+        endDrawer: MineSettingsDrawer(notesStore: _notesStore),
         endDrawerEnableOpenDragGesture: false,
         body: Stack(
           fit: StackFit.expand,
@@ -146,17 +125,12 @@ class _HomePageState extends State<HomePage>
             ),
           ],
         ),
-        bottomNavigationBar: AnimatedBuilder(
-          animation: _tabController,
-          builder: (context, _) {
-            return ProtrudingBottomNav(
-              position: _tabPosition,
-              currentIndex: _currentIndex,
-              palette: palette,
-              items: navItems,
-              onTap: _selectTab,
-            );
-          },
+        bottomNavigationBar: GlassBottomBar(
+          currentIndex: _currentIndex,
+          // 通讯和我的只模糊底栏区域，避免顶栏和头像的颜色映入选中项。
+          boundedBackdrop: _currentIndex == 0 || _currentIndex == 1,
+          items: navItems,
+          onTap: _selectTab,
         ),
       ),
     );

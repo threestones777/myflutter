@@ -5,7 +5,7 @@ import 'package:intaroado/main.dart' as app;
 import 'package:intaroado/pages/mine_page.dart';
 import 'package:intaroado/services/greeting.dart';
 import 'package:intaroado/services/splash_blessings.dart';
-import 'package:intaroado/widgets/protruding_bottom_bar.dart';
+import 'package:intaroado/widgets/glass_bottom_bar.dart';
 
 void main() {
   setUpAll(() async {
@@ -20,77 +20,109 @@ void main() {
     expect(Navigator.of(tester.element(find.text('通讯'))).canPop(), isFalse);
   });
 
-  testWidgets('Bottom bar bulge slides to whichever tab is selected', (
-    tester,
-  ) async {
+  testWidgets('重组组件树后我的和通讯仍只模糊底栏区域，小说保留折射', (tester) async {
+    await tester.pumpWidget(const app.MyApp());
+    await tester.pump();
+    final blur = find.ancestor(
+      of: find.byKey(const ValueKey('nav-glass-surface')),
+      matching: find.byType(BackdropFilter),
+    );
+    for (final tab in ['mine', 'phone-sms', 'novels', 'mine']) {
+      await tester.tap(find.byKey(ValueKey('nav-$tab')));
+      // 只推进底栏的切换动画，页面内的循环动画会持续请求新帧。
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      if (tab == 'mine') {
+        final reassembled = tester.binding.reassembleApplication();
+        await tester.pump();
+        await reassembled;
+      }
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.widget<BackdropFilter>(blur).filterConfig,
+        ImageFilterConfig.blur(
+          sigmaX: 11,
+          sigmaY: 11,
+          bounded: tab != 'novels',
+        ),
+      );
+    }
+  });
+
+  testWidgets('底栏图标和文字保持对齐，玻璃高光随选中项滑动', (tester) async {
     await tester.pumpWidget(const app.MyApp());
     await tester.pump();
 
-    expect(find.byType(BottomNavigationBar), findsNothing);
-    expect(find.byType(BottomAppBar), findsNothing);
-    final bar = find.byType(ProtrudingBottomNav);
+    final bar = find.byType(GlassBottomBar);
+    final lens = find.byKey(const ValueKey('nav-lens'));
+    final tabs = [
+      find.byKey(const ValueKey('nav-phone-sms')),
+      find.byKey(const ValueKey('nav-mine')),
+      find.byKey(const ValueKey('nav-novels')),
+    ];
+    const labels = ['通讯', '我的', '小说'];
     expect(bar, findsOneWidget);
+    expect(lens, findsOneWidget);
 
-    final phone = find.byKey(const ValueKey('nav-phone-sms'));
-    final mine = find.byKey(const ValueKey('nav-mine'));
-    final novels = find.byKey(const ValueKey('nav-novels'));
-    final indicator = find.byKey(const ValueKey('nav-active-button'));
-    expect(phone, findsOneWidget);
-    expect(mine, findsOneWidget);
-    expect(novels, findsOneWidget);
-    expect(indicator, findsOneWidget);
-
-    double barTop() => tester.getTopLeft(bar).dy;
     double centerX(Finder finder) => tester.getCenter(finder).dx;
-    void expectSameX(Finder a, Finder b) {
-      expect(centerX(a), closeTo(centerX(b), 0.01));
+
+    void checkLayout() {
+      final bounds = tester.getRect(bar);
+      final highlight = tester.getRect(lens);
+      expect(highlight.top, greaterThanOrEqualTo(bounds.top));
+      expect(highlight.bottom, lessThanOrEqualTo(bounds.bottom));
+      double? iconY;
+      double? labelY;
+      for (final (i, tab) in tabs.indexed) {
+        final icon = find.descendant(of: tab, matching: find.byType(Icon));
+        final label = find.descendant(of: tab, matching: find.text(labels[i]));
+        expect(icon, findsOneWidget);
+        expect(label, findsOneWidget);
+        expect(tester.getTopLeft(icon).dy, greaterThanOrEqualTo(bounds.top));
+        expect(
+          tester.getBottomLeft(label).dy,
+          lessThanOrEqualTo(bounds.bottom),
+        );
+        iconY ??= tester.getCenter(icon).dy;
+        labelY ??= tester.getCenter(label).dy;
+        expect(tester.getCenter(icon).dy, closeTo(iconY, 0.5));
+        expect(tester.getCenter(label).dy, closeTo(labelY, 0.5));
+        expect(centerX(label), closeTo(centerX(icon), 0.5));
+        expect(iconY, lessThan(labelY));
+      }
     }
 
-    // 默认选中「通讯」：圆形按钮在左侧凸起处。
-    expectSameX(indicator, phone);
-    expect(tester.getTopLeft(indicator).dy, lessThan(barTop()));
-    expect(find.byTooltip('通讯'), findsOneWidget);
+    void checkSelection(int selected) {
+      checkLayout();
+      expect(tester.widget<GlassBottomBar>(bar).boundedBackdrop, selected != 2);
+      expect(centerX(lens), closeTo(centerX(tabs[selected]), 0.5));
+      expect(find.byTooltip(labels[selected]), findsOneWidget);
+      for (final (i, tab) in tabs.indexed) {
+        expect(
+          tester.getSemantics(tab),
+          isSemantics(isSelected: i == selected),
+        );
+      }
+    }
 
-    // 切到「小说」：凸起和圆形按钮从左侧滑到右侧。
-    await tester.tap(novels);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    final toNovels = centerX(indicator);
-    expect(toNovels, greaterThan(centerX(phone)));
-    expect(toNovels, lessThan(centerX(novels)));
-    expect(tester.getTopLeft(indicator).dy, lessThan(barTop()));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump();
-    expectSameX(indicator, novels);
-    expect(tester.getTopLeft(indicator).dy, lessThan(barTop()));
-    expect(find.byTooltip('小说'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
-
-    // 切到「我的」：滑到中间并显示我的页面。
-    await tester.tap(mine);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    final toMine = centerX(indicator);
-    expect(toMine, lessThan(centerX(novels)));
-    expect(toMine, greaterThan(centerX(mine)));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump();
-    expectSameX(indicator, mine);
-    expect(tester.getTopLeft(indicator).dy, lessThan(barTop()));
-    expect(find.byType(MinePage), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
-    expect(find.byTooltip('我的'), findsOneWidget);
-
-    // 切回「通讯」：滑回左侧。
-    await tester.tap(phone);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(centerX(indicator), lessThan(centerX(mine)));
-    expect(centerX(indicator), greaterThan(centerX(phone)));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump();
-    expectSameX(indicator, phone);
-    expect(find.byType(MinePage), findsNothing);
+    checkSelection(0);
+    for (final next in [2, 1, 0]) {
+      final from = centerX(lens);
+      final to = centerX(tabs[next]);
+      await tester.tap(tabs[next]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      checkLayout();
+      expect(
+        centerX(lens),
+        inExclusiveRange(from < to ? from : to, from < to ? to : from),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      checkSelection(next);
+      expect(find.byType(MinePage), next == 1 ? findsOneWidget : findsNothing);
+      expect(find.byType(FloatingActionButton), findsNothing);
+    }
   });
 
   testWidgets('Mine tab shows profile, daily blessing and settings drawer', (
@@ -120,7 +152,8 @@ void main() {
     );
     expect(find.text('今日祝福'), findsOneWidget);
     expect(find.byKey(const ValueKey('mine-blessing')), findsOneWidget);
-    expect(find.textContaining('距元旦还有'), findsOneWidget);
+    expect(find.byKey(const ValueKey('mine-mobile-data')), findsOneWidget);
+    expect(find.byKey(const ValueKey('holiday-countdown')), findsOneWidget);
     expect(find.text('销售总额'), findsNothing);
     expect(find.text('SAR 800,000.00'), findsNothing);
     final card = find.byKey(const ValueKey('mine-card'));
@@ -134,7 +167,10 @@ void main() {
     expect(find.text('退出'), findsNothing);
 
     // 点击设置打开抽屉，语言、主题、退出位于抽屉内。
-    await tester.tap(find.byKey(const ValueKey('mine-settings')));
+    final settings = find.byKey(const ValueKey('mine-settings'));
+    await tester.ensureVisible(settings);
+    await tester.pump();
+    await tester.tap(settings);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     final drawer = find.byKey(const ValueKey('mine-settings-drawer'));

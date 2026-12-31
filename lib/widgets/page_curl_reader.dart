@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 
 import '../services/novel_service.dart';
+import '../services/reading_document.dart';
 import 'reader_settings.dart';
+import 'reading_block_view.dart';
 
 const double _padLeft = 22;
 const double _padTop = 30;
@@ -50,8 +53,7 @@ class NovelCurlReaderController {
   }
 }
 
-/// 仿真翻页阅读器：按当前字号/行距在内存中逐页排版，横向拖动时页面
-/// 从右下角卷起翻到左侧，松手后按拖动进度吸附到上一页或下一页。
+/// 逐页排版的阅读器。文档的覆盖翻页和仿真翻页共用相同的段落位置。
 class NovelCurlReader extends StatefulWidget {
   const NovelCurlReader({
     super.key,
@@ -135,21 +137,6 @@ class _NovelCurlReaderState extends State<NovelCurlReader>
     super.dispose();
   }
 
-  List<String> _chapterParagraphs(ParsedNovel novel, int index) {
-    final text = NovelService.chapterText(novel, index);
-    final paragraphs = <String>[];
-    for (final rawLine in text.split('\n')) {
-      final raw = rawLine.endsWith('\r')
-          ? rawLine.substring(0, rawLine.length - 1)
-          : rawLine;
-      final line = raw.trim();
-      if (line.isNotEmpty) {
-        paragraphs.add(line);
-      }
-    }
-    return paragraphs;
-  }
-
   _ChapterPaginator _paginatorFor(int chapter) {
     final count = widget.novel.chapters.length;
     final safe = count == 0 ? 0 : chapter.clamp(0, count - 1).toInt();
@@ -163,7 +150,7 @@ class _NovelCurlReaderState extends State<NovelCurlReader>
       chapterIndex: safe,
       spec: _spec!,
       title: novel.chapters.isEmpty ? '' : novel.chapters[safe].title,
-      paragraphs: _chapterParagraphs(novel, safe),
+      paragraphs: NovelService.chapterBlocks(novel, safe),
     );
     _paginators[safe] = paginator;
     while (_paginators.length > 4) {
@@ -382,7 +369,9 @@ class _NovelCurlReaderState extends State<NovelCurlReader>
     final generation = ++_animGeneration;
     _animating = true;
     final distance = (target - _p).abs();
-    final millis = (140 + 240 * distance).round().clamp(140, 380);
+    final millis = widget.settings.pageTurnMode == 0
+        ? (500 * distance).round().clamp(80, 500)
+        : (140 + 240 * distance).round().clamp(140, 380);
     _anim.duration = Duration(milliseconds: millis);
     _anim.value = _p;
     try {
@@ -500,7 +489,8 @@ class _NovelCurlReaderState extends State<NovelCurlReader>
     if (width <= 0) {
       return;
     }
-    final raw = (_dragDx.abs() / width).clamp(0.0, 1.0).toDouble();
+    // 手指拖回起点时，不能把反方向的位移继续算作翻页距离。
+    final raw = (-_dragDirection * _dragDx / width).clamp(0.0, 1.0);
     setState(() {
       _p = _dragDirection == 1 ? raw : 1 - raw;
     });
@@ -515,8 +505,10 @@ class _NovelCurlReaderState extends State<NovelCurlReader>
     final velocity = details.primaryVelocity ?? 0;
     final progress = scene.forward ? _p : 1 - _p;
     final toward = scene.forward ? velocity < 0 : velocity > 0;
+    final threshold = widget.settings.pageTurnMode == 0 ? 0.5 : 0.3;
     final commit =
-        progress > 0.3 || (toward && velocity.abs() > 380 && progress > 0.06);
+        progress >= threshold ||
+        (toward && velocity.abs() > 380 && progress > 0.06);
     _dragDirection = 0;
     final target = scene.forward ? (commit ? 1.0 : 0.0) : (commit ? 0.0 : 1.0);
     unawaited(_animateTo(target, commit: commit));
@@ -561,8 +553,14 @@ class _NovelCurlReaderState extends State<NovelCurlReader>
         }
         final scene = _scene;
         final empty = _paginator?.paragraphs.isEmpty ?? false;
+        final slide = widget.settings.pageTurnMode == 0;
+        Widget surface(_Page page) =>
+            _PageSurface(page: page, spec: spec, settings: widget.settings);
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
+          dragStartBehavior: slide
+              ? DragStartBehavior.down
+              : DragStartBehavior.start,
           onTapUp: _handleTapUp,
           onHorizontalDragStart: _handleDragStart,
           onHorizontalDragUpdate: _handleDragUpdate,
@@ -573,20 +571,38 @@ class _NovelCurlReaderState extends State<NovelCurlReader>
               fit: StackFit.expand,
               children: [
                 if (scene == null)
-                  _PageSurface(page: page, spec: spec)
+                  surface(page)
                 else ...[
-                  _PageSurface(page: scene.under.page, spec: spec),
-                  ClipPath(
-                    clipper: _FoldClipper(size: size, p: _p),
-                    child: _PageSurface(page: scene.turn.page, spec: spec),
-                  ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(
-                        painter: _CurlOverlayPainter(p: _p, spec: spec),
+                  IgnorePointer(child: surface(scene.under.page)),
+                  if (slide)
+                    Transform.translate(
+                      offset: Offset(-size.width * _p, 0),
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(
+                          boxShadow: [
+                            BoxShadow(
+                              color: Color(0x33000000),
+                              spreadRadius: 0.2,
+                              blurRadius: 10,
+                            ),
+                          ],
+                        ),
+                        child: IgnorePointer(child: surface(scene.turn.page)),
+                      ),
+                    )
+                  else ...[
+                    ClipPath(
+                      clipper: _FoldClipper(size: size, p: _p),
+                      child: IgnorePointer(child: surface(scene.turn.page)),
+                    ),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: _CurlOverlayPainter(p: _p, spec: spec),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
                 if (empty && widget.emptyLabel != null)
                   IgnorePointer(
@@ -703,9 +719,15 @@ class _PageBlock {
     required this.height,
     required this.partial,
     this.xOffset = 0,
-  });
+  }) : media = null;
 
-  final TextPainter painter;
+  _PageBlock.media(this.media, this.y, this.height)
+    : painter = null,
+      partial = false,
+      xOffset = 0;
+
+  final TextPainter? painter;
+  final ReadingBlock? media;
   final double y;
   final double height;
   final bool partial;
@@ -738,7 +760,7 @@ class _ChapterPaginator {
   final int chapterIndex;
   final _LayoutSpec spec;
   final String title;
-  final List<String> paragraphs;
+  final List<ReadingBlock> paragraphs;
 
   final List<_Page> _pages = <_Page>[];
   int _cursorSentence = 0;
@@ -747,8 +769,8 @@ class _ChapterPaginator {
 
   static const int _indentCharCount = 2;
 
-  double get _contentWidth => spec.width - _padLeft - _padRight;
-  double get _contentHeight => spec.height - _padTop - _padBottom;
+  double get _contentWidth => math.max(1, spec.width - _padLeft - _padRight);
+  double get _contentHeight => math.max(1, spec.height - _padTop - _padBottom);
 
   ReaderTheme get _theme => spec.theme;
 
@@ -756,6 +778,8 @@ class _ChapterPaginator {
     color: _theme.text,
     fontFamily: spec.fontFamily,
     fontSize: spec.fontSize,
+    fontWeight: paragraphs[_cursorSentence].bold ? FontWeight.bold : null,
+    fontStyle: paragraphs[_cursorSentence].italic ? FontStyle.italic : null,
     height: spec.lineHeight,
   );
 
@@ -890,7 +914,21 @@ class _ChapterPaginator {
       if (remaining <= 0.5) {
         break;
       }
-      final paragraph = paragraphs[_cursorSentence];
+      final block = paragraphs[_cursorSentence];
+      if (block.image != null || block.table != null) {
+        // 章首媒体随标题一起缩放，避免横屏时多出一张进度相同的标题页。
+        // 后续媒体整块放置，空间不足时移至下一页。
+        final height = math.min(
+          ReadingBlockView.previewHeight(block, _contentWidth),
+          _cursorSentence == 0 ? remaining : _contentHeight,
+        );
+        if (height > remaining && blocks.isNotEmpty) break;
+        blocks.add(_PageBlock.media(block, y, height));
+        _advanceParagraph();
+        y += height + spec.lineSpacing + _paragraphExtraGap;
+        continue;
+      }
+      final paragraph = block.text;
       if (_cursorWord > paragraph.length) {
         _cursorWord = paragraph.length;
       }
@@ -1087,7 +1125,7 @@ class _ChapterPaginator {
       return 0;
     }
     final sentence = page.startSentence.clamp(0, total - 1).toInt();
-    final length = paragraphs[sentence].length;
+    final length = paragraphs[sentence].text.length;
     final word = length == 0
         ? 0.0
         : (page.startWord / length).clamp(0.0, 0.999).toDouble();
@@ -1096,10 +1134,15 @@ class _ChapterPaginator {
 }
 
 class _PageSurface extends StatelessWidget {
-  const _PageSurface({required this.page, required this.spec});
+  const _PageSurface({
+    required this.page,
+    required this.spec,
+    required this.settings,
+  });
 
   final _Page page;
   final _LayoutSpec spec;
+  final ReaderSettings settings;
 
   @override
   Widget build(BuildContext context) {
@@ -1107,6 +1150,23 @@ class _PageSurface extends StatelessWidget {
       child: SizedBox.expand(
         child: CustomPaint(
           painter: _PagePainter(page: page, spec: spec),
+          child: Stack(
+            children: [
+              for (final block in page.blocks)
+                if (block.media case final media?)
+                  Positioned(
+                    top: _padTop + block.y,
+                    left: _padLeft,
+                    right: _padRight,
+                    height: block.height,
+                    child: ReadingBlockView(
+                      block: media,
+                      settings: settings,
+                      fontFamily: spec.fontFamily,
+                    ),
+                  ),
+            ],
+          ),
         ),
       ),
     );
@@ -1126,6 +1186,8 @@ class _PagePainter extends CustomPainter {
     canvas.save();
     canvas.translate(_padLeft, _padTop);
     for (final block in page.blocks) {
+      final painter = block.painter;
+      if (painter == null) continue;
       canvas.save();
       canvas.clipRect(
         Rect.fromLTWH(
@@ -1135,7 +1197,7 @@ class _PagePainter extends CustomPainter {
           block.height + 0.5,
         ),
       );
-      block.painter.paint(canvas, Offset(block.xOffset, block.y));
+      painter.paint(canvas, Offset(block.xOffset, block.y));
       canvas.restore();
     }
     canvas.restore();

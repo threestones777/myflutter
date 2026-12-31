@@ -13,8 +13,17 @@ final _linkPattern = RegExp(
   r'https?://[^\s\u4e00-\u9fff\uff00-\uffef]+',
   caseSensitive: false,
 );
-final _digitRunPattern = RegExp(r'(?<!\d)\d{4,8}(?!\d)');
-const _codeKeywords = ['验证码', '校验码', '动态码', '确认码', '动态密码'];
+final _digitRunPattern = RegExp(r'(?<![0-9a-zA-Z])\d{4,8}(?![0-9a-zA-Z])');
+final _codeKeyword = RegExp(
+  r'验证码|校验码|动态码|确认码|动态密码|动态口令|'
+  r'\b(?:otp|(?:verification|login|security)\s+code|one[- ]time (?:code|password|passcode))\b',
+  caseSensitive: false,
+);
+final _clauseBreak = RegExp(r'[，,。;；!?！？\d]');
+final _codePrefix = RegExp(
+  r'^[\s:：为是【】\[\]()（）-]*(?:is\s*:?\s*)?$',
+  caseSensitive: false,
+);
 const _trailingPunctuation = '.,;:!?)]}>\'"';
 
 List<SmsBodySegment> parseSmsBody(String body) {
@@ -31,25 +40,28 @@ List<SmsBodySegment> parseSmsBody(String body) {
     }
   }
 
-  for (final keyword in _codeKeywords) {
-    for (final hit in RegExp(RegExp.escape(keyword)).allMatches(body)) {
-      final low = max(0, hit.start - 16);
-      final high = min(body.length, hit.end + 16);
-      _Span? best;
-      var bestGap = 1 << 30;
-      for (final run in _digitRunPattern.allMatches(body, low)) {
-        if (run.start >= high) break;
-        if (_overlaps(spans, run.start, run.end)) continue;
-        final gap = run.end <= hit.start
-            ? hit.start - run.end
-            : (run.start >= hit.end ? run.start - hit.end : 0);
-        if (gap < bestGap) {
-          bestGap = gap;
-          best = _Span(run.start, run.end, SmsBodySegmentKind.code);
-        }
+  for (final hit in _codeKeyword.allMatches(body)) {
+    if (_overlaps(spans, hit.start, hit.end)) continue;
+    final low = max(0, hit.start - 16);
+    final high = min(body.length, hit.end + 16);
+    _Span? best;
+    var bestScore = 1 << 30;
+    for (final run in _digitRunPattern.allMatches(body, low)) {
+      if (run.start >= high) break;
+      if (_overlaps(spans, run.start, run.end)) continue;
+      final after = run.start >= hit.end;
+      final gap = after
+          ? body.substring(hit.end, run.start)
+          : body.substring(run.end, hit.start);
+      // 不跨分句猜测。尾号、订单号等可能比“验证码为：”后面的数字更近。
+      if (_clauseBreak.hasMatch(gap)) continue;
+      final score = after && _codePrefix.hasMatch(gap) ? -1 : gap.length;
+      if (score < bestScore) {
+        bestScore = score;
+        best = _Span(run.start, run.end, SmsBodySegmentKind.code);
       }
-      if (best != null) spans.add(best);
     }
+    if (best != null) spans.add(best);
   }
 
   if (spans.isEmpty) return [SmsBodySegment(SmsBodySegmentKind.text, body)];
